@@ -274,6 +274,8 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <uses-permission android:name="android.permission.VIBRATE" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
               <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
               <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -472,13 +474,7 @@ jobs:
 
                   requestStartupPermissions();
 
-                  try {
-                      PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                      if (pm != null) {
-                          wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Iqama:KeepTimersAlive");
-                          wakeLock.acquire();
-                      }
-                  } catch (Exception ignored) {}
+                  // AlarmManager wake-up alarms and the foreground Adhan service manage their own wake time.
 
                   if (getBridge() != null && getBridge().getWebView() != null) {
                       WebView webView = getBridge().getWebView();
@@ -521,9 +517,6 @@ jobs:
 
               @Override
               public void onDestroy() {
-                  if (wakeLock != null && wakeLock.isHeld()) {
-                      try { wakeLock.release(); } catch (Exception ignored) {}
-                  }
                   super.onDestroy();
               }
 
