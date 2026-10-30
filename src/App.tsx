@@ -517,6 +517,20 @@ export default function App() {
     }));
   };
 
+  const handleCurrentLocationForMosque = (lat: number, lng: number) => {
+    setPreferences((prev) => ({
+      ...prev,
+      useGps: true,
+      customCoords: {
+        lat,
+        lng,
+        cityName: currentCity.nameAr,
+        countryName: currentCountryName,
+        countryCode: currentCountryCode,
+      },
+    }));
+  };
+
   const handleAddCustomMosque = (mosque: CustomMosque) => {
     setPreferences((prev) => ({
       ...prev,
@@ -676,6 +690,7 @@ export default function App() {
             onUpdateAutoSilentSettings={handleUpdateAutoSilentSettings}
             customMosques={preferences.customMosques}
             onAddCustomMosque={handleAddCustomMosque}
+            onCurrentLocationDetected={handleCurrentLocationForMosque}
             onDeleteCustomMosque={handleDeleteCustomMosque}
             isSimulatedInsideMosque={isSimulatedInsideMosque}
             onToggleSimulateInside={() => setIsSimulatedInsideMosque((prev) => !prev)}
