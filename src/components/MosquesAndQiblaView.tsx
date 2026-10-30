@@ -732,6 +732,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onAddMosque={onAddCustomMosque}
+        onCurrentLocationDetected={onCurrentLocationDetected}
         defaultLat={userLat}
         defaultLng={userLng}
       />
