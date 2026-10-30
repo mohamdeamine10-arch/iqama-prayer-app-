@@ -652,6 +652,29 @@ export default function App() {
         onToggleMute={handleToggleGlobalMute}
       />
 
+      {(window as any).AndroidNative?.requestAddWidget && (
+        <div className="px-4 pt-2">
+          <button
+            onClick={() => {
+              try {
+                const result = (window as any).AndroidNative.requestAddWidget();
+                setToastMessage(result === 'OK'
+                  ? 'تم إرسال طلب إضافة ودجة إقامة إلى الشاشة الرئيسية'
+                  : result === 'UNSUPPORTED' || result === 'UNAVAILABLE'
+                    ? 'يمكنك إضافة الودجة من قائمة التطبيقات المصغّرة في الشاشة الرئيسية'
+                    : 'تعذر طلب إضافة الودجة');
+              } catch {
+                setToastMessage('تعذر طلب إضافة الودجة');
+              }
+              setTimeout(() => setToastMessage(null), 3500);
+            }}
+            className="w-full rounded-xl border border-[#D4AF37]/40 bg-[#103326] px-3 py-2 text-xs font-bold text-[#E5C358]"
+          >
+            ＋ إضافة ودجة إقامة إلى الشاشة الرئيسية
+          </button>
+        </div>
+      )}
+
       {showDndPermissionPrompt && (
         <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-5" dir="rtl">
           <div className="w-full max-w-sm rounded-3xl border border-[#D4AF37]/50 bg-[#0D221A] p-5 shadow-2xl">
