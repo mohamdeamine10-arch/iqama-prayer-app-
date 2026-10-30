@@ -812,7 +812,7 @@ jobs:
               # if the receiver cannot be registered, rather than shipping a silent
               # APK without a discoverable launcher widget.
               import re
-              s, count = re.subn(r'</application\\s*>', receiver + '\\n              </application>', s, count=1)
+              s, count = re.subn(r'</application\s*>', receiver + '\n              </application>', s, count=1)
               if count != 1:
                   raise SystemExit("ERROR: Could not register IqamaWidgetProvider in AndroidManifest.xml")
           p.write_text(s)
