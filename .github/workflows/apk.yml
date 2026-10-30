@@ -20,21 +20,537 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup Java 17
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
+
+      - name: Apply Latest Fixes to Web App
+        run: |
+          rm -f public/iqama-prayer-app.zip
+          python3 - << 'PYEOF'
+          import re
+
+          # 1. Remove APK button from Header.tsx
+          with open("src/components/Header.tsx", "r", encoding="utf-8") as f:
+              h = f.read()
+          h = re.sub(r'\{/\* Android Widget / APK Modal \*/\}\s*<button[\s\S]*?</button>', '', h)
+          with open("src/components/Header.tsx", "w", encoding="utf-8") as f:
+              f.write(h)
+
+          # 2. Remove ZIP & APK banners from SettingsView.tsx
+          with open("src/components/SettingsView.tsx", "r", encoding="utf-8") as f:
+              s = f.read()
+          s = re.sub(r'\{/\* Download Project ZIP for GitHub \*/\}\s*<a[\s\S]*?</a>', '', s)
+          s = re.sub(r'\{/\* APK Packaging Banner \*/\}\s*<div[\s\S]*?عرض الدليل ←</span>\s*</div>', '', s)
+          with open("src/components/SettingsView.tsx", "w", encoding="utf-8") as f:
+              f.write(s)
+
+          # 3. Fix storage.ts defaults (disable false autoSilent, unstick silent adhanSound & enable notifications)
+          with open("src/utils/storage.ts", "r", encoding="utf-8") as f:
+              st = f.read()
+          st = st.replace("notificationEnabled: false,", "notificationEnabled: true,")
+          st = st.replace("enabled: true,\n    radiusMeters: 100,", "enabled: false,\n    radiusMeters: 80,")
+          st = st.replace("const STORAGE_KEY = 'iqama_user_preferences_v2';", "const STORAGE_KEY = 'iqama_user_preferences_v3';")
+          with open("src/utils/storage.ts", "w", encoding="utf-8") as f:
+              f.write(st)
+
+          # 4. Fix silentModeService.ts (start 3 min after Adhan & require GPS/custom mosque)
+          with open("src/utils/silentModeService.ts", "r", encoding="utf-8") as f:
+              sm = f.read()
+          sm = sm.replace("const windowStartMs = prayerMs - 10 * 60 * 1000;", "const windowStartMs = prayerMs + 3 * 60 * 1000;")
+          sm = sm.replace("if (!settings.enabled) {", "if (!settings.enabled || customMosques.length === 0) {")
+          with open("src/utils/silentModeService.ts", "w", encoding="utf-8") as f:
+              f.write(sm)
+
+          # 5. Wire AndroidNative in audioNotification.ts if not already present
+          with open("src/utils/audioNotification.ts", "r", encoding="utf-8") as f:
+              an = f.read()
+          if "AndroidNative" not in an:
+              old_notif = "export function showPrayerNotification(title: string, body: string): void {"
+              new_notif = """export function showPrayerNotification(title: string, body: string): void {
+  const w = window as any;
+  if (w.AndroidNative && typeof w.AndroidNative.showNotification === 'function') {
+    try { w.AndroidNative.showNotification(title, body); return; } catch {}
+  }"""
+              an = an.replace(old_notif, new_notif)
+              with open("src/utils/audioNotification.ts", "w", encoding="utf-8") as f:
+                  f.write(an)
+
+          # 6. Wire pre-Adhan reminder, exact Adhan alarm & real phone silent mode in App.tsx if not already present
+          with open("src/App.tsx", "r", encoding="utf-8") as f:
+              ap = f.read()
+          if "scheduleAlarms" not in ap:
+              old_block_pattern = r'// Handle auto-silent toggle based on geofence[\s\S]*?// Today\'s prayer completion logs'
+              new_block = """// Handle auto-silent toggle based on geofence (controls actual Android phone ringer)
+  useEffect(() => {
+    const w = window as any;
+    if (geofenceStatus.shouldSilence) {
+      triggerHaptic('silent');
+      if (w.AndroidNative?.setRingerSilent) {
+        const res = w.AndroidNative.setRingerSilent(true);
+        if (res === 'NEEDS_DND_PERMISSION' && w.AndroidNative?.requestDndPermission) {
+          w.AndroidNative.requestDndPermission();
+        }
+      }
+      showPrayerNotification(
+        'تم تفعيل وضع المسجد الصامت',
+        `أنت الآن في ${geofenceStatus.closestMosque?.nameAr || 'المسجد'}. تم تحويل الهاتف لوضع الاهتزاز/الصامت.`
+      );
+    } else {
+      if (w.AndroidNative?.setRingerSilent && preferences.adhanSound !== 'silent') {
+        w.AndroidNative.setRingerSilent(false);
+      }
+    }
+  }, [geofenceStatus.shouldSilence]);
+
+  // Schedule Native Android Background Alarms & Foreground Checker
+  useEffect(() => {
+    const w = window as any;
+    const nowMs = Date.now();
+    const cityName = customCoordsName || currentCity.nameAr;
+    const scheduled: any[] = [];
+
+    prayerTimesData.prayers.forEach((p, idx) => {
+      if (!p.isPrayer) return;
+      const isAlarmOn = preferences.prayerAlarmToggles[p.id] ?? true;
+      if (!isAlarmOn) return;
+      const prayerMs = p.time.getTime();
+      if (preferences.advanceReminderMinutes > 0) {
+        const reminderMs = prayerMs - preferences.advanceReminderMinutes * 60000;
+        if (reminderMs > nowMs + 5000) {
+          scheduled.push({
+            id: 100 + idx,
+            triggerAtMs: reminderMs,
+            title: `اقترب موعد صلاة ${p.nameAr}`,
+            body: `متبقي ${preferences.advanceReminderMinutes} دقائق على أذان ${p.nameAr} (${p.timeFormatted}) في ${cityName}`,
+            isAdhan: false,
+            audioFile: '',
+          });
+        }
+      }
+      if (prayerMs > nowMs + 2000 && preferences.adhanSound !== 'silent') {
+        const soundForPrayer = p.id === 'fajr' && preferences.prayerAdhans?.fajr ? preferences.prayerAdhans.fajr : preferences.adhanSound;
+        const muezzin = findMuezzinById(soundForPrayer);
+        const audioFile = (muezzin?.audioPath || '/audio/makkah.mp3').replace('/audio/', '');
+        scheduled.push({
+          id: 200 + idx,
+          triggerAtMs: prayerMs,
+          title: `حان الآن موعد أذان ${p.nameAr}`,
+          body: `الله أكبر، حان وقت صلاة ${p.nameAr} في ${cityName}`,
+          isAdhan: true,
+          audioFile,
+        });
+      }
+    });
+
+    if (w.AndroidNative?.scheduleAlarms) {
+      try { w.AndroidNative.scheduleAlarms(JSON.stringify(scheduled)); } catch {}
+    }
+  }, [prayerTimesData.prayers, preferences.advanceReminderMinutes, preferences.adhanSound, preferences.prayerAdhans, preferences.prayerAlarmToggles]);
+
+  // Foreground Pre-Adhan & Exact Prayer Alarm Checker
+  useEffect(() => {
+    const nowMs = currentTime.getTime();
+    const cityName = customCoordsName || currentCity.nameAr;
+
+    for (const prayer of prayerTimesData.prayers) {
+      if (!prayer.isPrayer) continue;
+      const isAlarmOn = preferences.prayerAlarmToggles[prayer.id] ?? true;
+      if (!isAlarmOn) continue;
+
+      const prayerMs = prayer.time.getTime();
+      const diffSeconds = Math.floor((prayerMs - nowMs) / 1000);
+
+      if (preferences.advanceReminderMinutes > 0) {
+        const targetSec = preferences.advanceReminderMinutes * 60;
+        if (diffSeconds <= targetSec && diffSeconds >= targetSec - 45) {
+          const remKey = `rem-${prayer.id}-${prayer.time.toISOString()}`;
+          if (lastTriggeredPrayerRef.current !== remKey) {
+            lastTriggeredPrayerRef.current = remKey;
+            showPrayerNotification(`اقترب موعد صلاة ${prayer.nameAr}`, `متبقي ${preferences.advanceReminderMinutes} دقائق على أذان ${prayer.nameAr}`);
+            if (preferences.vibrate) triggerHaptic('alarm');
+          }
+        }
+      }
+
+      const elapsedMs = nowMs - prayerMs;
+      if (elapsedMs >= -2000 && elapsedMs <= 55000) {
+        const triggerKey = `adhan-${prayer.id}-${prayer.time.toISOString()}`;
+        if (lastTriggeredPrayerRef.current !== triggerKey) {
+          lastTriggeredPrayerRef.current = triggerKey;
+          showPrayerNotification(`حان الآن موعد أذان ${prayer.nameAr}`, `الله أكبر، حان وقت صلاة ${prayer.nameAr} في ${cityName}`);
+          if (preferences.vibrate) triggerHaptic('alarm');
+          if (preferences.adhanSound !== 'silent' && !geofenceStatus.shouldSilence) {
+            const soundForPrayer = prayer.id === 'fajr' && preferences.prayerAdhans?.fajr ? preferences.prayerAdhans.fajr : preferences.adhanSound;
+            playAdhanByType(soundForPrayer, preferences.customAdhanAudio?.dataUrl);
+          }
+        }
+      }
+    }
+  }, [currentTime, prayerTimesData.prayers, preferences, currentCity.nameAr, customCoordsName, geofenceStatus.shouldSilence]);
+
+  // Today's prayer completion logs"""
+              ap = re.sub(old_block_pattern, new_block, ap)
+              ap = ap.replace(
+                  "const handleToggleGlobalMute = () => {\n    triggerHaptic('tap');\n    setPreferences((prev) => ({\n      ...prev,\n      adhanSound: prev.adhanSound === 'silent' ? 'makkah_haram' : 'silent',\n    }));\n  };",
+                  "const handleToggleGlobalMute = () => {\n    triggerHaptic('tap');\n    const willBeSilent = preferences.adhanSound !== 'silent';\n    const w = window as any;\n    if (w.AndroidNative?.setRingerSilent) {\n      const r = w.AndroidNative.setRingerSilent(willBeSilent);\n      if (willBeSilent && r === 'NEEDS_DND_PERMISSION' && w.AndroidNative?.requestDndPermission) w.AndroidNative.requestDndPermission();\n    }\n    setPreferences((prev) => ({\n      ...prev,\n      adhanSound: willBeSilent ? 'silent' : 'makkah_haram',\n    }));\n  };"
+              )
+              with open("src/App.tsx", "w", encoding="utf-8") as f:
+                  f.write(ap)
+          PYEOF
 
       - name: Build Web App & Create Android Project
         run: |
-          rm -f public/iqama-prayer-app.zip
-          npm install
+          npm install --legacy-peer-deps
           npm run build
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "إقامة" "com.iqama.prayertimes" --web-dir dist
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.iqama.prayertimes",
+            "appName": "إقامة",
+            "webDir": "dist"
+          }
+          EOF
           npx cap add android
           npx cap sync android
+
+      - name: Inject Native Android Alarms, Notifications & Silent Mode Bridge
+        run: |
+          cat << 'EOF' > android/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.VIBRATE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:supportsRtl="true"
+                  android:theme="@style/AppTheme">
+
+                  <activity
+                      android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+                      android:name=".MainActivity"
+                      android:label="@string/title_activity_main"
+                      android:theme="@style/AppTheme.NoActionBarLaunch"
+                      android:launchMode="singleTask"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <receiver
+                      android:name=".PrayerAlarmReceiver"
+                      android:enabled="true"
+                      android:exported="false" />
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/iqama/prayertimes/PrayerAlarmReceiver.java
+          package com.iqama.prayertimes;
+
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.res.AssetFileDescriptor;
+          import android.media.AudioAttributes;
+          import android.media.MediaPlayer;
+          import android.os.Build;
+          import android.os.PowerManager;
+          import androidx.core.app.NotificationCompat;
+
+          public class PrayerAlarmReceiver extends BroadcastReceiver {
+              private static MediaPlayer bgPlayer;
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                  PowerManager.WakeLock wl = null;
+                  if (pm != null) {
+                      wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Iqama:PrayerAlarmWakeLock");
+                      wl.acquire(180000L);
+                  }
+
+                  String title = intent.getStringExtra("title");
+                  String body = intent.getStringExtra("body");
+                  boolean isAdhan = intent.getBooleanExtra("isAdhan", false);
+                  String audioFile = intent.getStringExtra("audioFile");
+
+                  if (title == null) title = "تطبيق إقامة";
+                  if (body == null) body = "حان موعد الصلاة";
+
+                  showSystemNotification(context, title, body);
+
+                  if (isAdhan && audioFile != null && !audioFile.isEmpty()) {
+                      playAssetAdhan(context, audioFile);
+                  }
+              }
+
+              public static void stopBgAdhan() {
+                  if (bgPlayer != null) {
+                      try {
+                          if (bgPlayer.isPlaying()) bgPlayer.stop();
+                          bgPlayer.release();
+                      } catch (Exception ignored) {}
+                      bgPlayer = null;
+                  }
+              }
+
+              private void playAssetAdhan(Context context, String audioFile) {
+                  stopBgAdhan();
+                  try {
+                      AssetFileDescriptor afd = context.getAssets().openFd("public/audio/" + audioFile);
+                      bgPlayer = new MediaPlayer();
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                          bgPlayer.setAudioAttributes(new AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_ALARM)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                              .build());
+                      }
+                      bgPlayer.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                      afd.close();
+                      bgPlayer.prepare();
+                      bgPlayer.start();
+                  } catch (Exception ignored) {}
+              }
+
+              public static void showSystemNotification(Context context, String title, String body) {
+                  NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm == null) return;
+                  String channelId = "iqama_prayer_alerts";
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel channel = new NotificationChannel(
+                          channelId,
+                          "تنبيهات الصلاة والأذان",
+                          NotificationManager.IMPORTANCE_HIGH
+                      );
+                      channel.enableVibration(true);
+                      channel.setVibrationPattern(new long[]{0, 400, 200, 400});
+                      nm.createNotificationChannel(channel);
+                  }
+
+                  Intent openIntent = new Intent(context, MainActivity.class);
+                  openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      flags |= PendingIntent.FLAG_IMMUTABLE;
+                  }
+                  PendingIntent pi = PendingIntent.getActivity(context, 0, openIntent, flags);
+
+                  NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                      .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                      .setContentTitle(title)
+                      .setContentText(body)
+                      .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                      .setAutoCancel(true)
+                      .setVibrate(new long[]{0, 400, 200, 400})
+                      .setContentIntent(pi);
+
+                  nm.notify((int) (System.currentTimeMillis() % 100000), builder.build());
+              }
+          }
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/iqama/prayertimes/MainActivity.java
+          package com.iqama.prayertimes;
+
+          import android.Manifest;
+          import android.app.AlarmManager;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.media.AudioManager;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.PowerManager;
+          import android.provider.Settings;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.BridgeActivity;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class MainActivity extends BridgeActivity {
+              public static boolean isAppInForeground = true;
+              private PowerManager.WakeLock wakeLock;
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+                      }
+                  }
+
+                  try {
+                      PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                      if (pm != null) {
+                          wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Iqama:KeepTimersAlive");
+                          wakeLock.acquire();
+                      }
+                  } catch (Exception ignored) {}
+
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      WebView webView = getBridge().getWebView();
+                      webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
+                      webView.addJavascriptInterface(new IqamaNativeBridge(this), "AndroidNative");
+                  }
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  isAppInForeground = true;
+              }
+
+              @Override
+              public void onPause() {
+                  super.onPause();
+                  isAppInForeground = false;
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().onResume();
+                      getBridge().getWebView().resumeTimers();
+                  }
+              }
+
+              @Override
+              public void onDestroy() {
+                  if (wakeLock != null && wakeLock.isHeld()) {
+                      try { wakeLock.release(); } catch (Exception ignored) {}
+                  }
+                  super.onDestroy();
+              }
+
+              public class IqamaNativeBridge {
+                  private final Context context;
+
+                  public IqamaNativeBridge(Context ctx) {
+                      this.context = ctx;
+                  }
+
+                  @JavascriptInterface
+                  public void showNotification(String title, String body) {
+                      PrayerAlarmReceiver.showSystemNotification(context, title, body);
+                  }
+
+                  @JavascriptInterface
+                  public boolean hasDndPermission() {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                          return nm != null && nm.isNotificationPolicyAccessGranted();
+                      }
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public void requestDndPermission() {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          Intent intent = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          context.startActivity(intent);
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public String setRingerSilent(boolean enable) {
+                      try {
+                          AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+                          NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                          if (am == null) return "ERROR";
+
+                          if (enable) {
+                              try {
+                                  am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE);
+                                  return "OK";
+                              } catch (SecurityException se) {
+                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                                      return "NEEDS_DND_PERMISSION";
+                                  }
+                                  return "NEEDS_DND_PERMISSION";
+                              }
+                          } else {
+                              try {
+                                  am.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
+                                  return "OK";
+                              } catch (SecurityException se) {
+                                  return "NEEDS_DND_PERMISSION";
+                              }
+                          }
+                      } catch (Exception e) {
+                          return "NEEDS_DND_PERMISSION";
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void scheduleAlarms(String alarmsJson) {
+                      try {
+                          AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                          if (alarmManager == null) return;
+
+                          JSONArray arr = new JSONArray(alarmsJson);
+                          int baseFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                              baseFlags |= PendingIntent.FLAG_IMMUTABLE;
+                          }
+
+                          for (int i = 0; i < arr.length(); i++) {
+                              JSONObject obj = arr.getJSONObject(i);
+                              int id = obj.getInt("id");
+                              long triggerAtMs = obj.getLong("triggerAtMs");
+                              String title = obj.getString("title");
+                              String body = obj.getString("body");
+                              boolean isAdhan = obj.getBoolean("isAdhan");
+                              String audioFile = obj.optString("audioFile", "");
+
+                              Intent intent = new Intent(context, PrayerAlarmReceiver.class);
+                              intent.putExtra("title", title);
+                              intent.putExtra("body", body);
+                              intent.putExtra("isAdhan", isAdhan);
+                              intent.putExtra("audioFile", audioFile);
+
+                              PendingIntent pi = PendingIntent.getBroadcast(context, id, intent, baseFlags);
+                              try {
+                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                      alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                                  } else {
+                                      alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                                  }
+                              } catch (SecurityException se) {
+                                  alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                              }
+                          }
+                      } catch (Exception ignored) {}
+                  }
+              }
+          }
+          EOF
 
       - name: Build APK with Gradle
         run: |
@@ -50,10 +566,9 @@ jobs:
           path: iqama-prayer-app.apk
 
       - name: Publish APK to GitHub Releases
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release delete v1.0.0 -y || true
-          git tag -f v1.0.0
-          git push origin -f v1.0.0
+          gh release delete v1.0.0 -y --cleanup-tag || true
           gh release create v1.0.0 iqama-prayer-app.apk --title "تطبيق إقامة للأندرويد (APK)" --notes "نسخة جاهزة للتثبيت المباشر على هواتف أندرويد (APK)"
