@@ -13,7 +13,7 @@ function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2:
 
 /**
  * Checks whether the current time is inside a prayer window:
- * From 10 minutes before Adhan until durationMinutes after Adhan (default 35 minutes).
+ * From 5 minutes before Adhan until durationMinutes after Adhan (default 35 minutes).
  */
 export function isCurrentTimeInPrayerWindow(
   now: Date,
@@ -25,7 +25,7 @@ export function isCurrentTimeInPrayerWindow(
   for (const prayer of prayers) {
     if (!prayer.isPrayer) continue; // Skip sunrise
     const prayerMs = prayer.time.getTime();
-    const windowStartMs = prayerMs - 10 * 60 * 1000; // 10 min before
+    const windowStartMs = prayerMs - 5 * 60 * 1000; // 5 min before
     const windowEndMs = prayerMs + durationMinutes * 60 * 1000; // e.g. 35 min after
 
     if (nowMs >= windowStartMs && nowMs <= windowEndMs) {
