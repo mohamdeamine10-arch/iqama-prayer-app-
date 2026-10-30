@@ -22,25 +22,25 @@ layout = Path("android/app/src/main/res/layout/iqama_widget.xml")
 x = layout.read_text(encoding="utf-8")
 # Remove the mosque button completely from the native widget.
 start = x.find('android:id="@+id/widget_mosque_button"')
-if start < 0:
-    raise SystemExit("Could not find mosque button in widget layout.")
-tag_start = x.rfind("<", 0, start)
-tag_open_end = x.find(">", start)
-if tag_start < 0 or tag_open_end < 0:
-    raise SystemExit("Could not locate mosque button XML start tag.")
-opening = x[tag_start:tag_open_end + 1]
-if opening.rstrip().endswith("/>"):
-    tag_end = tag_open_end + 1
-else:
-    match = re.match(r"<([A-Za-z0-9_]+)", opening)
-    if not match:
-        raise SystemExit("Could not parse mosque button XML tag.")
-    closing = "</" + match.group(1) + ">"
-    close_start = x.find(closing, tag_open_end + 1)
-    if close_start < 0:
-        raise SystemExit("Could not locate mosque button XML closing tag.")
-    tag_end = close_start + len(closing)
-x = x[:tag_start] + x[tag_end:]
+# The workflow may already have removed this view. Treat that as the desired state.
+if start >= 0:
+    tag_start = x.rfind("<", 0, start)
+    tag_open_end = x.find(">", start)
+    if tag_start < 0 or tag_open_end < 0:
+        raise SystemExit("Could not locate mosque button XML start tag.")
+    opening = x[tag_start:tag_open_end + 1]
+    if opening.rstrip().endswith("/>"):
+        tag_end = tag_open_end + 1
+    else:
+        match = re.match(r"<([A-Za-z0-9_]+)", opening)
+        if not match:
+            raise SystemExit("Could not parse mosque button XML tag.")
+        closing = "</" + match.group(1) + ">"
+        close_start = x.find(closing, tag_open_end + 1)
+        if close_start < 0:
+            raise SystemExit("Could not locate mosque button XML closing tag.")
+        tag_end = close_start + len(closing)
+    x = x[:tag_start] + x[tag_end:]
 # Add Iqama time beneath prayer time.
 if 'widget_iqama_time' not in x:
     # YAML block scalars strip workflow indentation; match the XML element structurally.
@@ -85,15 +85,12 @@ if 'widget_iqama_time' not in j:
     j = j[:prayer_binding.end()] + iqama_binding + j[prayer_binding.end():]
 # Replace the old mosque/status block with a status based on the actual prayer alarm toggle.
 old = '''                      boolean silent = data.optBoolean("silentActive", false);
-                      String mosque = data.optString("mosqueName", "");
-                      views.setTextViewText(R.id.widget_status, silent ? "🕌 الصامت مفعّل داخل المسجد" : "✓ التنبيه مفعّل");
-                      views.setTextViewText(R.id.widget_mosque_button, silent && !mosque.isEmpty() ? "🕌 " + mosque : "🕌 المسجد الحالي");
+                      views.setTextViewText(R.id.widget_status, silent ? "الصامت مفعّل داخل المسجد" : "✓ التنبيه مفعّل");
 
                       Intent open = new Intent(context, MainActivity.class);
                       open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                       PendingIntent openPi = PendingIntent.getActivity(context, 8100 + id, open, flags());
-                      views.setOnClickPendingIntent(R.id.widget_root, openPi);
-                      views.setOnClickPendingIntent(R.id.widget_mosque_button, openPi);'''
+                      views.setOnClickPendingIntent(R.id.widget_root, openPi);'''
 new = '''                      boolean alarmEnabled = data.optBoolean("alarmEnabled", true);
                       views.setTextViewText(R.id.widget_status, alarmEnabled ? "✓ التنبيه مفعّل" : "○ التنبيه غير مفعّل");
 
@@ -104,9 +101,9 @@ new = '''                      boolean alarmEnabled = data.optBoolean("alarmEnab
 if old in j:
     j = j.replace(old, new, 1)
 else:
-    # Some prior workflow revisions may already have removed part of this block.
-    j = re.sub(r'\s*String mosque = data\.optString\("mosqueName", ""\);\s*views\.setTextViewText\(R\.id\.widget_status,[\s\S]*?views\.setOnClickPendingIntent\(R\.id\.widget_mosque_button, openPi\);',
-               '\n                      boolean alarmEnabled = data.optBoolean("alarmEnabled", true);\n                      views.setTextViewText(R.id.widget_status, alarmEnabled ? "✓ التنبيه مفعّل" : "○ التنبيه غير مفعّل");\n                      Intent open = new Intent(context, MainActivity.class);\n                      open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);\n                      PendingIntent openPi = PendingIntent.getActivity(context, 8100 + id, open, flags());\n                      views.setOnClickPendingIntent(R.id.widget_root, openPi);', j, count=1)
+    # Handle the previous workflow variant which still displayed silent status.
+    j = re.sub(r'\s*boolean silent = data\.optBoolean\("silentActive", false\);\s*views\.setTextViewText\(R\.id\.widget_status,[^\n]*\);',
+               '\n                      boolean alarmEnabled = data.optBoolean("alarmEnabled", true);\n                      views.setTextViewText(R.id.widget_status, alarmEnabled ? "✓ التنبيه مفعّل" : "○ التنبيه غير مفعّل");', j, count=1)
 if 'widget_mosque_button' in j:
     raise SystemExit("Mosque action reference remains in provider; refusing to build.")
 provider.write_text(j, encoding="utf-8")
