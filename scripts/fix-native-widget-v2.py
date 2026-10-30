@@ -65,7 +65,7 @@ if 'widget_iqama_time' not in x:
         + indent + '    android:layout_height="wrap_content"\n'
         + indent + '    android:text="الإقامة --:--"\n'
         + indent + '    android:textColor="#D9CCA7"\n'
-        + indent + '    android:textSize="16sp"\n'
+        + indent + '    android:textSize="20sp"\n'
         + indent + '    android:maxLines="1" />'
     )
     x = x[:prayer_view.end()] + iqama_view + x[prayer_view.end():]
