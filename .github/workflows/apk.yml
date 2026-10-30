@@ -959,7 +959,6 @@ jobs:
               </LinearLayout>
           </LinearLayout>
           EOF
-          EOF
 
           cat << 'EOF' > android/app/src/main/java/com/iqama/prayertimes/IqamaWidgetProvider.java
           package com.iqama.prayertimes;
