@@ -937,7 +937,7 @@ jobs:
                       android:layout_weight="1"
                       android:text="الجمعة، 30 أكتوبر"
                       android:textColor="#D9CCA7"
-                      android:textSize="11sp"
+                      android:textSize="14sp"
                       android:maxLines="1"
                       android:ellipsize="end" />
                   <TextView
@@ -946,7 +946,7 @@ jobs:
                       android:layout_height="wrap_content"
                       android:text="17 جمادى الأولى 1447 هـ"
                       android:textColor="#E5C358"
-                      android:textSize="11sp"
+                      android:textSize="14sp"
                       android:maxLines="1" />
               </LinearLayout>
               <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="7dp" android:layout_marginBottom="7dp" android:background="#244A39" />
@@ -955,10 +955,11 @@ jobs:
                   android:layout_height="0dp"
                   android:layout_weight="1"
                   android:gravity="center_vertical"
+                  android:layoutDirection="ltr"
                   android:orientation="horizontal">
                   <FrameLayout
-                      android:layout_width="132dp"
-                      android:layout_height="132dp">
+                      android:layout_width="160dp"
+                      android:layout_height="160dp">
                       <ImageView
                           android:id="@+id/widget_progress_ring"
                           android:layout_width="match_parent"
@@ -976,14 +977,14 @@ jobs:
                               android:layout_height="wrap_content"
                               android:text="الوقت الآن"
                               android:textColor="#D9CCA7"
-                              android:textSize="11sp" />
+                              android:textSize="14sp" />
                           <Chronometer
                               android:id="@+id/widget_clock"
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
                               android:format="%s"
                               android:textColor="#FAF8F5"
-                              android:textSize="22sp"
+                              android:textSize="28sp"
                               android:textStyle="bold"
                               android:fontFamily="monospace" />
                           <TextView
@@ -992,7 +993,7 @@ jobs:
                               android:layout_height="wrap_content"
                               android:text="انقضى 0%"
                               android:textColor="#E5C358"
-                              android:textSize="11sp" />
+                              android:textSize="14sp" />
                       </LinearLayout>
                   </FrameLayout>
                   <LinearLayout
@@ -1006,14 +1007,14 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="الصلاة القادمة"
                           android:textColor="#D9CCA7"
-                          android:textSize="12sp" />
+                          android:textSize="15sp" />
                       <TextView
                           android:id="@+id/widget_prayer_name"
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content"
                           android:text="المغرب"
                           android:textColor="#FAF8F5"
-                          android:textSize="26sp"
+                          android:textSize="34sp"
                           android:textStyle="bold" />
                       <TextView
                           android:id="@+id/widget_prayer_time"
@@ -1021,7 +1022,7 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="17:51"
                           android:textColor="#E5C358"
-                          android:textSize="24sp"
+                          android:textSize="30sp"
                           android:textStyle="bold"
                           android:fontFamily="monospace" />
                       <LinearLayout
@@ -1034,13 +1035,13 @@ jobs:
                               android:layout_height="wrap_content"
                               android:text="متبقي: "
                               android:textColor="#D9CCA7"
-                              android:textSize="11sp" />
+                              android:textSize="14sp" />
                           <Chronometer
                               android:id="@+id/widget_countdown"
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
                               android:textColor="#00C99A"
-                              android:textSize="15sp"
+                              android:textSize="19sp"
                               android:textStyle="bold"
                               android:format="%s" />
                       </LinearLayout>
@@ -1059,21 +1060,21 @@ jobs:
                       android:layout_weight="1"
                       android:text="✓ التنبيه مفعّل"
                       android:textColor="#00C99A"
-                      android:textSize="10sp"
+                      android:textSize="13sp"
                       android:maxLines="1"
                       android:ellipsize="end" />
                   <TextView
                       android:id="@+id/widget_adhan_button"
                       android:layout_width="wrap_content"
-                      android:layout_height="32dp"
+                      android:layout_height="40dp"
                       android:layout_marginStart="5dp"
                       android:gravity="center"
-                      android:paddingLeft="9dp"
-                      android:paddingRight="9dp"
+                      android:paddingLeft="12dp"
+                      android:paddingRight="12dp"
                       android:background="#234A38"
                       android:text="◖ سماع الأذان"
                       android:textColor="#E5C358"
-                      android:textSize="10sp" />
+                      android:textSize="13sp" />
               </LinearLayout>
           </LinearLayout>
           EOF
