@@ -939,21 +939,21 @@ jobs:
                       <ImageView android:id="@+id/widget_progress_ring" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="نسبة الوقت المنقضي" android:scaleType="fitCenter" />
                       <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
                           <TextView android:id="@+id/widget_now_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الوقت الآن" android:textColor="#D9CCA7" android:textSize="18sp" />
-                          <Chronometer android:id="@+id/widget_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format="%s" android:textColor="#FAF8F5" android:textSize="34sp" android:textStyle="bold" android:fontFamily="monospace" />
+                          <Chronometer android:id="@+id/widget_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format="%s" android:singleLine="true" android:textColor="#FAF8F5" android:textSize="34sp" android:textStyle="bold" android:fontFamily="monospace" />
                           <TextView android:id="@+id/widget_progress_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="انقضى 0%" android:textColor="#E5C358" android:textSize="18sp" />
                       </LinearLayout>
                   </FrameLayout>
                   <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.15" android:gravity="center" android:orientation="vertical">
                       <TextView android:id="@+id/widget_prayer_heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الصلاة القادمة" android:textColor="#D9CCA7" android:textSize="22sp" />
                       <TextView android:id="@+id/widget_prayer_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الفجر" android:textColor="#FAF8F5" android:textSize="42sp" android:textStyle="bold" />
-                      <TextView android:id="@+id/widget_prayer_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05:32" android:textColor="#E5C358" android:textSize="36sp" android:textStyle="bold" android:fontFamily="monospace" />
+                      <TextView android:id="@+id/widget_prayer_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05:32" android:textColor="#E5C358" android:textSize="36sp" android:singleLine="true" android:textStyle="bold" android:fontFamily="monospace" />
                       <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
                           <TextView android:id="@+id/widget_iqama_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الإقامة" android:textColor="#D9CCA7" android:textSize="18sp" />
                           <TextView android:id="@+id/widget_iqama_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#D9CCA7" android:textSize="18sp" />
                       </LinearLayout>
                       <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
                           <TextView android:id="@+id/widget_countdown_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="متبقي: " android:textColor="#D9CCA7" android:textSize="18sp" />
-                          <Chronometer android:id="@+id/widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#00C99A" android:textSize="24sp" android:textStyle="bold" android:format="%s" />
+                          <Chronometer android:id="@+id/widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#00C99A" android:textSize="24sp" android:singleLine="true" android:ellipsize="end" android:textStyle="bold" android:format="%s" />
                       </LinearLayout>
                   </LinearLayout>
               </LinearLayout>
@@ -1019,10 +1019,10 @@ jobs:
                       int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight);
                       float density = context.getResources().getDisplayMetrics().density;
                       int availableWidthDp = Math.max(120, Math.min(minWidth, maxWidth) - 16);
-                      int availableHeightDp = Math.max(100, maxHeight - 32);
-                      int ringDp = Math.max(112, Math.min(availableHeightDp, (int)(availableWidthDp * 0.92f)));
+                      int availableHeightDp = Math.max(100, Math.min(minHeight, maxHeight) - 24);
+                      int ringDp = Math.max(96, Math.min(availableHeightDp, (int)(availableWidthDp * 0.43f)));
                       int ringSize = (int) (ringDp * density);
-                      float scale = Math.max(0.90f, Math.min(1.85f, availableHeightDp / 150f));
+                      float scale = Math.max(0.78f, Math.min(1.0f, Math.min(availableWidthDp / 300f, availableHeightDp / 190f)));
                       views.setTextViewTextSize(R.id.widget_now_label, TypedValue.COMPLEX_UNIT_SP, 16f * scale);
                       views.setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, 30f * scale);
                       views.setTextViewTextSize(R.id.widget_progress_label, TypedValue.COMPLEX_UNIT_SP, 16f * scale);
