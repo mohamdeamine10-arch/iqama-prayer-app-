@@ -43,21 +43,28 @@ else:
 x = x[:tag_start] + x[tag_end:]
 # Add Iqama time beneath prayer time.
 if 'widget_iqama_time' not in x:
-    anchor = '''                      android:fontFamily="monospace" />
-                      <LinearLayout'''
-    replacement = '''                      android:fontFamily="monospace" />
-                      <TextView
-                          android:id="@+id/widget_iqama_time"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:text="الإقامة --:--"
-                          android:textColor="#D9CCA7"
-                          android:textSize="11sp"
-                          android:maxLines="1" />
-                      <LinearLayout'''
-    if anchor not in x:
-        raise SystemExit("Could not locate prayer time insertion point in widget layout.")
-    x = x.replace(anchor, replacement, 1)
+    # YAML block scalars strip the workflow indentation before this XML is
+    # written to disk, so match the prayer TextView structurally, not by
+    # assuming a fixed number of leading spaces.
+    prayer_view = re.search(
+        r'<TextView\\s+android:id="@\\+id/widget_prayer_time"[\\s\\S]*?android:fontFamily="monospace"\\s*/>',
+        x
+    )
+    if not prayer_view:
+        raise SystemExit("Could not locate widget_prayer_time TextView in generated widget layout.")
+    line_start = x.rfind("\\n", 0, prayer_view.start()) + 1
+    indent = re.match(r"[ \\t]*", x[line_start:prayer_view.start()]).group(0)
+    iqama_view = (
+        "\\n" + indent + '<TextView\\n'
+        + indent + '    android:id="@+id/widget_iqama_time"\\n'
+        + indent + '    android:layout_width="wrap_content"\\n'
+        + indent + '    android:layout_height="wrap_content"\\n'
+        + indent + '    android:text="الإقامة --:--"\\n'
+        + indent + '    android:textColor="#D9CCA7"\\n'
+        + indent + '    android:textSize="11sp"\\n'
+        + indent + '    android:maxLines="1" />'
+    )
+    x = x[:prayer_view.end()] + iqama_view + x[prayer_view.end():]
 # Make remaining actions share available width and keep RTL alignment.
 x = x.replace('android:orientation="horizontal">\n                  <TextView\n                      android:id="@+id/widget_status"', 'android:orientation="horizontal"\n                  android:layoutDirection="rtl">\n                  <TextView\n                      android:id="@+id/widget_status"', 1)
 layout.write_text(x, encoding="utf-8")
