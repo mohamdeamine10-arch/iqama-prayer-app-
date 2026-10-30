@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, MapPin, Navigation, Plus, Check } from 'lucide-react';
 import { CustomMosque } from '../types';
 import { triggerHaptic } from '../utils/audioNotification';
@@ -29,6 +29,13 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
   const [hasWomenSection, setHasWomenSection] = useState(true);
   const [hasParking, setHasParking] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setLat(defaultLat.toFixed(5));
+      setLng(defaultLng.toFixed(5));
+    }
+  }, [isOpen, defaultLat, defaultLng]);
 
   if (!isOpen) return null;
 
