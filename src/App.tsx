@@ -64,8 +64,6 @@ export default function App() {
   // Prayer alarm fired tracking
   const lastTriggeredPrayerRef = useRef<string | null>(null);
 
-  // Previous sound mode saved before entering silent mosque
-  const previousSoundModeRef = useRef<string>(preferences.adhanSound);
 
   // Subscribe to audio state
   useEffect(() => {
@@ -222,7 +220,7 @@ export default function App() {
   useEffect(() => {
     const native = (window as any).AndroidNative;
     if (geofenceStatus.shouldSilence) {
-      if (native?.setRingerSilent) {
+      if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
         try {
           const result = native.setRingerSilent(true);
           if (result === 'OK' && !ringerSilentByMosqueRef.current) {
