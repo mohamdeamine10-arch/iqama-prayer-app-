@@ -808,8 +808,10 @@ jobs:
                   </receiver>
           '''
           if 'android:name=".IqamaWidgetProvider"' not in s:
-              import re
-              match = re.search(r'(?m)^(\\s*)</application>\\s*
+              if "</application>" not in s:
+                  raise SystemExit("Could not find </application> in generated AndroidManifest.xml")
+              s = s.replace("</application>", receiver + "              </application>", 1)
+          p.write_text(s)
           # Use the mosque silhouette as the Android notification small icon.
           for name in ["PrayerAlarmReceiver.java", "AdhanPlaybackService.java"]:
               f=Path("android/app/src/main/java/com/iqama/prayertimes")/name
