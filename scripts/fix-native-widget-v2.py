@@ -70,10 +70,19 @@ layout.write_text(x, encoding="utf-8")
 provider = Path("android/app/src/main/java/com/iqama/prayertimes/IqamaWidgetProvider.java")
 j = provider.read_text(encoding="utf-8")
 if 'widget_iqama_time' not in j:
-    anchor = '                      views.setTextViewText(R.id.widget_prayer_time, data.optString("prayerTime", "--:--"));'
-    if anchor not in j:
-        raise SystemExit("Could not locate prayer time binding in widget provider.")
-    j = j.replace(anchor, anchor + '\n                      views.setTextViewText(R.id.widget_iqama_time, "الإقامة " + data.optString("iqamaTime", "--:--"));', 1)
+    # Provider Java is generated with a different indentation level than the patch script.
+    prayer_binding = re.search(
+        r'(?m)^(\\s*)views\\.setTextViewText\\(R\\.id\\.widget_prayer_time,\\s*data\\.optString\\("prayerTime",\\s*"--:--"\\)\\);',
+        j
+    )
+    if not prayer_binding:
+        raise SystemExit("Could not locate widget_prayer_time binding in generated provider Java.")
+    indent = prayer_binding.group(1)
+    iqama_binding = (
+        "\\n" + indent
+        + 'views.setTextViewText(R.id.widget_iqama_time, "الإقامة " + data.optString("iqamaTime", "--:--"));'
+    )
+    j = j[:prayer_binding.end()] + iqama_binding + j[prayer_binding.end():]
 # Replace the old mosque/status block with a status based on the actual prayer alarm toggle.
 old = '''                      boolean silent = data.optBoolean("silentActive", false);
                       String mosque = data.optString("mosqueName", "");
