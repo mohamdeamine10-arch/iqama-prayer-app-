@@ -7,6 +7,7 @@ interface AddMosqueModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAddMosque: (mosque: CustomMosque) => void;
+  onCurrentLocationDetected: (lat: number, lng: number) => void;
   defaultLat: number;
   defaultLng: number;
 }
@@ -15,6 +16,7 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
   isOpen,
   onClose,
   onAddMosque,
+  onCurrentLocationDetected,
   defaultLat,
   defaultLng,
 }) => {
@@ -38,6 +40,7 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
         setIsLocating(false);
         setLat(pos.coords.latitude.toFixed(5));
         setLng(pos.coords.longitude.toFixed(5));
+        onCurrentLocationDetected(pos.coords.latitude, pos.coords.longitude);
         triggerHaptic('tap');
       },
       () => {
