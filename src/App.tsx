@@ -229,6 +229,7 @@ export default function App() {
   const dndPromptedRef = useRef(false);
   // Manual cancellation stays in effect until the user leaves this mosque/prayer window.
   const manualSilentDismissedRef = useRef(false);
+  const [manualSilentDismissed, setManualSilentDismissed] = useState(false);
 
   const handleCancelMosqueSilent = () => {
     const native = (window as any).AndroidNative;
@@ -241,6 +242,7 @@ export default function App() {
       if (result === 'OK') {
         ringerSilentByMosqueRef.current = false;
         manualSilentDismissedRef.current = true;
+        setManualSilentDismissed(true);
         setToastMessage('تم إلغاء الصامت يدوياً واستعادة وضع الرنين');
       } else if (result === 'NEEDS_DND_PERMISSION') {
         setShowDndPermissionPrompt(true);
@@ -257,6 +259,7 @@ export default function App() {
     const native = (window as any).AndroidNative;
     if (!geofenceStatus.shouldSilence) {
       manualSilentDismissedRef.current = false;
+      setManualSilentDismissed(false);
     }
     if (geofenceStatus.shouldSilence && !manualSilentDismissedRef.current) {
       if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
@@ -308,7 +311,7 @@ export default function App() {
       prayerTime: next.timeFormatted,
       countdownMs: Math.max(0, prayerTimesData.countdownFormatted.hours * 3600000 + prayerTimesData.countdownFormatted.minutes * 60000 + prayerTimesData.countdownFormatted.seconds * 1000),
       progressPercent: Math.max(0, Math.min(100, Math.round(prayerTimesData.progressRatio * 100))),
-      silentActive: geofenceStatus.shouldSilence,
+      silentActive: geofenceStatus.shouldSilence && !manualSilentDismissed,
       mosqueName: geofenceStatus.closestMosque?.nameAr || '',
       adhanAudio: (findMuezzinById(preferences.adhanSound)?.audioPath || '/audio/makkah.mp3').replace('/audio/', ''),
     };
@@ -316,7 +319,7 @@ export default function App() {
       native.updatePrayerWidget(JSON.stringify(data));
       (window as any).__iqamaWidgetLastUpdate = currentTime.getTime();
     } catch {}
-  }, [currentTime, prayerTimesData.nextPrayer, prayerTimesData.countdownFormatted, prayerTimesData.progressRatio, gregorianDate.formatted, hijriDate.formatted, geofenceStatus.shouldSilence, geofenceStatus.closestMosque?.nameAr, preferences.adhanSound]);
+  }, [currentTime, prayerTimesData.nextPrayer, prayerTimesData.countdownFormatted, prayerTimesData.progressRatio, gregorianDate.formatted, hijriDate.formatted, geofenceStatus.shouldSilence, manualSilentDismissed, geofenceStatus.closestMosque?.nameAr, preferences.adhanSound]);
 
   // Keep a stable key for the day's prayer times. The clock ticks every second,
   // but native alarms must only be replaced when a prayer time or setting changes.
@@ -669,7 +672,7 @@ export default function App() {
       )}
 
       {/* Persistent Auto-Silent Banner if inside mosque */}
-      {geofenceStatus.shouldSilence && (
+      {geofenceStatus.shouldSilence && !manualSilentDismissed && (
         <div className="bg-gradient-to-r from-emerald-950 via-[#103023] to-emerald-950 border-b border-emerald-500/50 px-4 py-2 text-xs flex items-center justify-between text-emerald-200 shadow-md">
           <div className="flex items-center gap-2">
             <VolumeX className="w-4 h-4 text-emerald-400 animate-pulse shrink-0" />
