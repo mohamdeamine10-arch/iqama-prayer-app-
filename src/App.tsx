@@ -50,6 +50,7 @@ export default function App() {
   const [isAdhanModalOpen, setIsAdhanModalOpen] = useState(false);
   const [adhanModalPrayerId, setAdhanModalPrayerId] = useState<PrayerId | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showDndPermissionPrompt, setShowDndPermissionPrompt] = useState(false);
 
   // Live Time
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -226,6 +227,7 @@ export default function App() {
           if (result === 'OK' && !ringerSilentByMosqueRef.current) {
             ringerSilentByMosqueRef.current = true;
             dndPromptedRef.current = false;
+            setShowDndPermissionPrompt(false);
             triggerHaptic('silent');
             showPrayerNotification(
               '🕌 تم تفعيل الصامت داخل المسجد',
@@ -233,11 +235,7 @@ export default function App() {
             );
           } else if (result === 'NEEDS_DND_PERMISSION' && !dndPromptedRef.current) {
             dndPromptedRef.current = true;
-            showPrayerNotification(
-              'يلزم السماح لتطبيق إقامة',
-              'افتح صلاحية الوصول إلى وضع عدم الإزعاج حتى يتمكن التطبيق من تحويل الهاتف إلى صامت داخل المسجد.'
-            );
-            try { native.requestDndPermission?.(); } catch {}
+            setShowDndPermissionPrompt(true);
           }
         } catch {}
       }
@@ -248,14 +246,39 @@ export default function App() {
           ringerSilentByMosqueRef.current = false;
           dndPromptedRef.current = false;
           triggerHaptic('tap');
+          setShowDndPermissionPrompt(false);
           showPrayerNotification(
-            'تم استعادة وضع الرنين',
-            'خرجت من نطاق المسجد، وأعاد تطبيق إقامة وضع الصوت السابق للهاتف.'
+            'انتهت فترة الصامت التلقائي',
+            'انتهت خدمة الصامت داخل المسجد، وتمت استعادة وضع الرنين السابق للهاتف.'
           );
         }
       } catch {}
     }
   }, [geofenceStatus.shouldSilence, currentTime]);
+
+  // Send live prayer information to the native Android home-screen widget.
+  useEffect(() => {
+    const native = (window as any).AndroidNative;
+    if (!native?.updatePrayerWidget) return;
+    if (currentTime.getSeconds() !== 0 && currentTime.getTime() - (window as any).__iqamaWidgetLastUpdate < 55000) return;
+    const next = prayerTimesData.nextPrayer;
+    const data = {
+      currentTime: currentTime.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+      gregorianDate: gregorianDate.formatted,
+      hijriDate: hijriDate.formatted,
+      prayerName: next.nameAr,
+      prayerTime: next.timeFormatted,
+      countdownMs: Math.max(0, prayerTimesData.countdownFormatted.hours * 3600000 + prayerTimesData.countdownFormatted.minutes * 60000 + prayerTimesData.countdownFormatted.seconds * 1000),
+      progressPercent: Math.max(0, Math.min(100, Math.round(prayerTimesData.progressRatio * 100))),
+      silentActive: geofenceStatus.shouldSilence,
+      mosqueName: geofenceStatus.closestMosque?.nameAr || '',
+      adhanAudio: (findMuezzinById(preferences.adhanSound)?.audioPath || '/audio/makkah.mp3').replace('/audio/', ''),
+    };
+    try {
+      native.updatePrayerWidget(JSON.stringify(data));
+      (window as any).__iqamaWidgetLastUpdate = currentTime.getTime();
+    } catch {}
+  }, [currentTime, prayerTimesData.nextPrayer, prayerTimesData.countdownFormatted, prayerTimesData.progressRatio, gregorianDate.formatted, hijriDate.formatted, geofenceStatus.shouldSilence, geofenceStatus.closestMosque?.nameAr, preferences.adhanSound]);
 
   // Keep a stable key for the day's prayer times. The clock ticks every second,
   // but native alarms must only be replaced when a prayer time or setting changes.
@@ -588,6 +611,18 @@ export default function App() {
         onToggleMute={handleToggleGlobalMute}
       />
 
+      {showDndPermissionPrompt && (
+        <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-5" dir="rtl">
+          <div className="w-full max-w-sm rounded-3xl border border-[#D4AF37]/50 bg-[#0D221A] p-5 shadow-2xl">
+            <div className="mx-auto mb-3 w-14 h-14 rounded-2xl bg-[#184232] border border-[#D4AF37]/40 flex items-center justify-center text-[#E5C358] text-3xl">🕌</div>
+            <h3 className="text-lg font-extrabold text-[#FAF8F5] text-center">تفعيل الصامت التلقائي</h3>
+            <p className="mt-2 text-sm leading-7 text-[#D9CCA7] text-center">حتى يتمكن تطبيق إقامة من تحويل الهاتف إلى صامت داخل المسجد ثم استعادة الرنين، يحتاج إلى إذن «عدم الإزعاج» من أندرويد. لن يتم تغيير هذا الإعداد دون موافقتك.</p>
+            <button onClick={() => { try { (window as any).AndroidNative?.requestDndPermission?.(); } catch {} }} className="mt-4 w-full rounded-xl bg-[#D4AF37] py-3 font-bold text-[#07130F]">فتح شاشة السماح</button>
+            <button onClick={() => setShowDndPermissionPrompt(false)} className="mt-2 w-full rounded-xl border border-[#315744] py-2.5 text-[#D9CCA7]">لاحقاً</button>
+          </div>
+        </div>
+      )}
+
       {/* Floating Toast Message */}
       {toastMessage && (
         <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-[#143327] border border-[#D4AF37] text-[#FAF8F5] text-xs font-bold shadow-xl animate-in fade-in duration-150">
@@ -613,7 +648,6 @@ export default function App() {
           <button
             onClick={() => {
               setIsSimulatedInsideMosque(false);
-              setPreferences((prev) => ({ ...prev, adhanSound: 'makkah_haram' }));
             }}
             className="px-2.5 py-1 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 text-[11px] font-bold text-emerald-200 border border-emerald-600/40 shrink-0"
           >
