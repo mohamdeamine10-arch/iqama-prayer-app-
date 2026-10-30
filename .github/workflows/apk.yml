@@ -295,6 +295,8 @@ jobs:
               <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
               <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
               <application
                   android:allowBackup="true"
@@ -321,6 +323,11 @@ jobs:
                       android:name=".PrayerAlarmReceiver"
                       android:enabled="true"
                       android:exported="false" />
+                  <service
+                      android:name=".AdhanPlaybackService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="mediaPlayback" />
               </application>
           </manifest>
           EOF
@@ -364,7 +371,13 @@ jobs:
                   showSystemNotification(context, title, body);
 
                   if (isAdhan && audioFile != null && !audioFile.isEmpty()) {
-                      playAssetAdhan(context, audioFile);
+                      Intent serviceIntent = new Intent(context, AdhanPlaybackService.class);
+                      serviceIntent.setAction(AdhanPlaybackService.ACTION_PLAY);
+                      serviceIntent.putExtra("audioFile", audioFile);
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(serviceIntent);
+                          else context.startService(serviceIntent);
+                      } catch (Exception ignored) {}
                   }
               }
 
@@ -570,11 +583,19 @@ jobs:
                           }
 
                           if (enable) {
-                              am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE);
+                              android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
+                              if (!prefs.getBoolean("silent_active", false)) {
+                                  prefs.edit().putInt("previous_ringer_mode", am.getRingerMode()).putBoolean("silent_active", true).apply();
+                              }
+                              am.setRingerMode(AudioManager.RINGER_MODE_SILENT);
                               runOnUiThread(() -> Toast.makeText(context, "تم تحويل الهاتف إلى وضع الاهتزاز والصامت", Toast.LENGTH_SHORT).show());
                               return "OK";
                           } else {
-                              am.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
+                              android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
+                              if (prefs.getBoolean("silent_active", false)) {
+                                  am.setRingerMode(prefs.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
+                                  prefs.edit().putBoolean("silent_active", false).apply();
+                              }
                               runOnUiThread(() -> Toast.makeText(context, "تمت استعادة وضع الصوت العام للهاتف", Toast.LENGTH_SHORT).show());
                               return "OK";
                           }
@@ -625,6 +646,88 @@ jobs:
                       } catch (Exception ignored) {}
                   }
               }
+          }
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/iqama/prayertimes/AdhanPlaybackService.java
+          package com.iqama.prayertimes;
+          import android.app.*;
+          import android.content.Intent;
+          import android.content.res.AssetFileDescriptor;
+          import android.media.AudioAttributes;
+          import android.media.MediaPlayer;
+          import android.os.Build;
+          import android.os.IBinder;
+          import androidx.core.app.NotificationCompat;
+
+          public class AdhanPlaybackService extends Service {
+              public static final String ACTION_PLAY = "com.iqama.prayertimes.PLAY_ADHAN";
+              public static final String ACTION_STOP = "com.iqama.prayertimes.STOP_ADHAN";
+              private static final String CHANNEL = "iqama_adhan_playback";
+              private static final int NOTIFICATION_ID = 7401;
+              private MediaPlayer player;
+
+              @Override public void onCreate() {
+                  super.onCreate();
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      if (nm != null && nm.getNotificationChannel(CHANNEL) == null)
+                          nm.createNotificationChannel(new NotificationChannel(CHANNEL, "تشغيل الأذان", NotificationManager.IMPORTANCE_LOW));
+                  }
+              }
+
+              @Override public int onStartCommand(Intent intent, int flags, int startId) {
+                  if (intent == null || ACTION_STOP.equals(intent.getAction())) {
+                      stopPlayback(); stopForeground(true); stopSelf(); return START_NOT_STICKY;
+                  }
+                  startForeground(NOTIFICATION_ID, buildNotification());
+                  String file = intent.getStringExtra("audioFile");
+                  if (file == null || file.trim().isEmpty()) {
+                      stopForeground(true); stopSelf(); return START_NOT_STICKY;
+                  }
+                  playAsset(file);
+                  return START_NOT_STICKY;
+              }
+
+              private Notification buildNotification() {
+                  Intent open = new Intent(this, MainActivity.class);
+                  open.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                  if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+                  PendingIntent pi = PendingIntent.getActivity(this, NOTIFICATION_ID, open, flags);
+                  return new NotificationCompat.Builder(this, CHANNEL)
+                      .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                      .setContentTitle("تطبيق إقامة").setContentText("الأذان قيد التشغيل")
+                      .setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).build();
+              }
+
+              private void playAsset(String file) {
+                  stopPlayback();
+                  try {
+                      String name = file.substring(file.lastIndexOf('/') + 1);
+                      AssetFileDescriptor afd = getAssets().openFd("public/audio/" + name);
+                      player = new MediaPlayer();
+                      player.setAudioAttributes(new AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_ALARM)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+                      player.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                      afd.close();
+                      player.setOnCompletionListener(mp -> finishPlayback());
+                      player.setOnErrorListener((mp, what, extra) -> { finishPlayback(); return true; });
+                      player.prepare(); player.start();
+                  } catch (Exception e) { finishPlayback(); }
+              }
+
+              private void finishPlayback() { stopPlayback(); stopForeground(true); stopSelf(); }
+              private void stopPlayback() {
+                  if (player != null) {
+                      try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) {}
+                      try { player.release(); } catch (Exception ignored) {}
+                      player = null;
+                  }
+              }
+              @Override public void onDestroy() { stopPlayback(); super.onDestroy(); }
+              @Override public IBinder onBind(Intent intent) { return null; }
           }
           EOF
 
