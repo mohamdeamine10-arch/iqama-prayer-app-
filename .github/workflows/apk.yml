@@ -588,9 +588,8 @@ jobs:
                               return "OK";
                           }
                       } catch (Exception e) {
-                          requestDndPermission();
-                          return "NEEDS_DND_PERMISSION";
-                      }
+                           return "ERROR: " + e.getMessage();
+                       }
                   }
 
                   @JavascriptInterface
