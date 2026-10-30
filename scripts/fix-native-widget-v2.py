@@ -43,25 +43,23 @@ else:
 x = x[:tag_start] + x[tag_end:]
 # Add Iqama time beneath prayer time.
 if 'widget_iqama_time' not in x:
-    # YAML block scalars strip the workflow indentation before this XML is
-    # written to disk, so match the prayer TextView structurally, not by
-    # assuming a fixed number of leading spaces.
+    # YAML block scalars strip workflow indentation; match the XML element structurally.
     prayer_view = re.search(
-        r'<TextView\\s+android:id="@\\+id/widget_prayer_time"[\\s\\S]*?android:fontFamily="monospace"\\s*/>',
+        r'<TextView\s+android:id="@\+id/widget_prayer_time"[\s\S]*?android:fontFamily="monospace"\s*/>',
         x
     )
     if not prayer_view:
         raise SystemExit("Could not locate widget_prayer_time TextView in generated widget layout.")
-    line_start = x.rfind("\\n", 0, prayer_view.start()) + 1
-    indent = re.match(r"[ \\t]*", x[line_start:prayer_view.start()]).group(0)
+    line_start = x.rfind("\n", 0, prayer_view.start()) + 1
+    indent = re.match(r"[ \t]*", x[line_start:prayer_view.start()]).group(0)
     iqama_view = (
-        "\\n" + indent + '<TextView\\n'
-        + indent + '    android:id="@+id/widget_iqama_time"\\n'
-        + indent + '    android:layout_width="wrap_content"\\n'
-        + indent + '    android:layout_height="wrap_content"\\n'
-        + indent + '    android:text="الإقامة --:--"\\n'
-        + indent + '    android:textColor="#D9CCA7"\\n'
-        + indent + '    android:textSize="11sp"\\n'
+        "\n" + indent + '<TextView\n'
+        + indent + '    android:id="@+id/widget_iqama_time"\n'
+        + indent + '    android:layout_width="wrap_content"\n'
+        + indent + '    android:layout_height="wrap_content"\n'
+        + indent + '    android:text="الإقامة --:--"\n'
+        + indent + '    android:textColor="#D9CCA7"\n'
+        + indent + '    android:textSize="11sp"\n'
         + indent + '    android:maxLines="1" />'
     )
     x = x[:prayer_view.end()] + iqama_view + x[prayer_view.end():]
