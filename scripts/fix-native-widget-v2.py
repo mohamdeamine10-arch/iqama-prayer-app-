@@ -24,11 +24,23 @@ x = layout.read_text(encoding="utf-8")
 start = x.find('android:id="@+id/widget_mosque_button"')
 if start < 0:
     raise SystemExit("Could not find mosque button in widget layout.")
-tag_start = x.rfind('<TextView', 0, start)
-tag_end = x.find('</TextView>', start)
-if tag_start < 0 or tag_end < 0:
-    raise SystemExit("Mosque button XML is malformed.")
-x = x[:tag_start] + x[tag_end + len('</TextView>'):]
+tag_start = x.rfind("<", 0, start)
+tag_open_end = x.find(">", start)
+if tag_start < 0 or tag_open_end < 0:
+    raise SystemExit("Could not locate mosque button XML start tag.")
+opening = x[tag_start:tag_open_end + 1]
+if opening.rstrip().endswith("/>"):
+    tag_end = tag_open_end + 1
+else:
+    match = re.match(r"<([A-Za-z0-9_]+)", opening)
+    if not match:
+        raise SystemExit("Could not parse mosque button XML tag.")
+    closing = "</" + match.group(1) + ">"
+    close_start = x.find(closing, tag_open_end + 1)
+    if close_start < 0:
+        raise SystemExit("Could not locate mosque button XML closing tag.")
+    tag_end = close_start + len(closing)
+x = x[:tag_start] + x[tag_end:]
 # Add Iqama time beneath prayer time.
 if 'widget_iqama_time' not in x:
     anchor = '''                      android:fontFamily="monospace" />
