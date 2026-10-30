@@ -55,10 +55,10 @@ jobs:
           if "AndroidNative" not in an:
               old_notif = "export function showPrayerNotification(title: string, body: string): void {"
               new_notif = """export function showPrayerNotification(title: string, body: string): void {
-  const w = window as any;
-  if (w.AndroidNative && typeof w.AndroidNative.showNotification === 'function') {
-    try { w.AndroidNative.showNotification(title, body); return; } catch {}
-  }"""
+            const w = window as any;
+            if (w.AndroidNative && typeof w.AndroidNative.showNotification === 'function') {
+              try { w.AndroidNative.showNotification(title, body); return; } catch {}
+            }"""
               an = an.replace(old_notif, new_notif)
               with open("src/utils/audioNotification.ts", "w", encoding="utf-8") as f:
                   f.write(an)
@@ -69,111 +69,111 @@ jobs:
           if "scheduleAlarms" not in ap:
               old_block_pattern = r'// Handle auto-silent toggle based on geofence[\s\S]*?// Today\'s prayer completion logs'
               new_block = """// Handle auto-silent toggle based on geofence (controls actual Android phone ringer)
-  useEffect(() => {
-    const w = window as any;
-    if (geofenceStatus.shouldSilence) {
-      triggerHaptic('silent');
-      if (w.AndroidNative?.setRingerSilent) {
-        w.AndroidNative.setRingerSilent(true);
-      }
-      showPrayerNotification(
-        'تم تفعيل وضع المسجد الصامت',
-        `أنت الآن في ${geofenceStatus.closestMosque?.nameAr || 'المسجد'}. تم تحويل الهاتف لوضع الاهتزاز/الصامت.`
-      );
-    } else {
-      if (w.AndroidNative?.setRingerSilent) {
-        w.AndroidNative.setRingerSilent(false);
-      }
-    }
-  }, [geofenceStatus.shouldSilence]);
-
-  // Schedule Native Android Background Alarms & Foreground Checker
-  useEffect(() => {
-    const w = window as any;
-    const nowMs = Date.now();
-    const cityName = customCoordsName || currentCity.nameAr;
-    const scheduled: any[] = [];
-
-    prayerTimesData.prayers.forEach((p, idx) => {
-      if (!p.isPrayer) return;
-      const isAlarmOn = preferences.prayerAlarmToggles[p.id] ?? true;
-      if (!isAlarmOn) return;
-      const prayerMs = p.time.getTime();
-      if (preferences.advanceReminderMinutes > 0) {
-        const reminderMs = prayerMs - preferences.advanceReminderMinutes * 60000;
-        if (reminderMs > nowMs + 5000) {
-          scheduled.push({
-            id: 100 + idx,
-            triggerAtMs: reminderMs,
-            title: `اقترب موعد صلاة ${p.nameAr}`,
-            body: `متبقي ${preferences.advanceReminderMinutes} دقائق على أذان ${p.nameAr} (${p.timeFormatted}) في ${cityName}`,
-            isAdhan: false,
-            audioFile: '',
-          });
-        }
-      }
-      if (prayerMs > nowMs + 2000 && preferences.adhanSound !== 'silent') {
-        const soundForPrayer = p.id === 'fajr' && preferences.prayerAdhans?.fajr ? preferences.prayerAdhans.fajr : preferences.adhanSound;
-        const muezzin = findMuezzinById(soundForPrayer);
-        const audioFile = (muezzin?.audioPath || '/audio/makkah.mp3').replace('/audio/', '');
-        scheduled.push({
-          id: 200 + idx,
-          triggerAtMs: prayerMs,
-          title: `حان الآن موعد أذان ${p.nameAr}`,
-          body: `الله أكبر، حان وقت صلاة ${p.nameAr} في ${cityName}`,
-          isAdhan: true,
-          audioFile,
-        });
-      }
-    });
-
-    if (w.AndroidNative?.scheduleAlarms) {
-      try { w.AndroidNative.scheduleAlarms(JSON.stringify(scheduled)); } catch {}
-    }
-  }, [prayerTimesData.prayers, preferences.advanceReminderMinutes, preferences.adhanSound, preferences.prayerAdhans, preferences.prayerAlarmToggles]);
-
-  // Foreground Pre-Adhan & Exact Prayer Alarm Checker
-  useEffect(() => {
-    const nowMs = currentTime.getTime();
-    const cityName = customCoordsName || currentCity.nameAr;
-
-    for (const prayer of prayerTimesData.prayers) {
-      if (!prayer.isPrayer) continue;
-      const isAlarmOn = preferences.prayerAlarmToggles[prayer.id] ?? true;
-      if (!isAlarmOn) continue;
-
-      const prayerMs = prayer.time.getTime();
-      const diffSeconds = Math.floor((prayerMs - nowMs) / 1000);
-
-      if (preferences.advanceReminderMinutes > 0) {
-        const targetSec = preferences.advanceReminderMinutes * 60;
-        if (diffSeconds <= targetSec && diffSeconds >= targetSec - 45) {
-          const remKey = `rem-${prayer.id}-${prayer.time.toISOString()}`;
-          if (lastTriggeredPrayerRef.current !== remKey) {
-            lastTriggeredPrayerRef.current = remKey;
-            showPrayerNotification(`اقترب موعد صلاة ${prayer.nameAr}`, `متبقي ${preferences.advanceReminderMinutes} دقائق على أذان ${prayer.nameAr}`);
-            if (preferences.vibrate) triggerHaptic('alarm');
-          }
-        }
-      }
-
-      const elapsedMs = nowMs - prayerMs;
-      if (elapsedMs >= -2000 && elapsedMs <= 55000) {
-        const triggerKey = `adhan-${prayer.id}-${prayer.time.toISOString()}`;
-        if (lastTriggeredPrayerRef.current !== triggerKey) {
-          lastTriggeredPrayerRef.current = triggerKey;
-          showPrayerNotification(`حان الآن موعد أذان ${prayer.nameAr}`, `الله أكبر، حان وقت صلاة ${prayer.nameAr} في ${cityName}`);
-          if (preferences.vibrate) triggerHaptic('alarm');
-          if (preferences.adhanSound !== 'silent' && !geofenceStatus.shouldSilence) {
-            const soundForPrayer = prayer.id === 'fajr' && preferences.prayerAdhans?.fajr ? preferences.prayerAdhans.fajr : preferences.adhanSound;
-            playAdhanByType(soundForPrayer, preferences.customAdhanAudio?.dataUrl);
-          }
-        }
-      }
-    }
-  }, [currentTime, prayerTimesData.prayers, preferences, currentCity.nameAr, customCoordsName, geofenceStatus.shouldSilence]);
-
-  // Today's prayer completion logs"""
+            useEffect(() => {
+              const w = window as any;
+              if (geofenceStatus.shouldSilence) {
+                triggerHaptic('silent');
+                if (w.AndroidNative?.setRingerSilent) {
+                  w.AndroidNative.setRingerSilent(true);
+                }
+                showPrayerNotification(
+                  'تم تفعيل وضع المسجد الصامت',
+                  `أنت الآن في ${geofenceStatus.closestMosque?.nameAr || 'المسجد'}. تم تحويل الهاتف لوضع الاهتزاز/الصامت.`
+                );
+              } else {
+                if (w.AndroidNative?.setRingerSilent) {
+                  w.AndroidNative.setRingerSilent(false);
+                }
+              }
+            }, [geofenceStatus.shouldSilence]);
+          
+            // Schedule Native Android Background Alarms & Foreground Checker
+            useEffect(() => {
+              const w = window as any;
+              const nowMs = Date.now();
+              const cityName = customCoordsName || currentCity.nameAr;
+              const scheduled: any[] = [];
+          
+              prayerTimesData.prayers.forEach((p, idx) => {
+                if (!p.isPrayer) return;
+                const isAlarmOn = preferences.prayerAlarmToggles[p.id] ?? true;
+                if (!isAlarmOn) return;
+                const prayerMs = p.time.getTime();
+                if (preferences.advanceReminderMinutes > 0) {
+                  const reminderMs = prayerMs - preferences.advanceReminderMinutes * 60000;
+                  if (reminderMs > nowMs + 5000) {
+                    scheduled.push({
+                      id: 100 + idx,
+                      triggerAtMs: reminderMs,
+                      title: `اقترب موعد صلاة ${p.nameAr}`,
+                      body: `متبقي ${preferences.advanceReminderMinutes} دقائق على أذان ${p.nameAr} (${p.timeFormatted}) في ${cityName}`,
+                      isAdhan: false,
+                      audioFile: '',
+                    });
+                  }
+                }
+                if (prayerMs > nowMs + 2000 && preferences.adhanSound !== 'silent') {
+                  const soundForPrayer = p.id === 'fajr' && preferences.prayerAdhans?.fajr ? preferences.prayerAdhans.fajr : preferences.adhanSound;
+                  const muezzin = findMuezzinById(soundForPrayer);
+                  const audioFile = (muezzin?.audioPath || '/audio/makkah.mp3').replace('/audio/', '');
+                  scheduled.push({
+                    id: 200 + idx,
+                    triggerAtMs: prayerMs,
+                    title: `حان الآن موعد أذان ${p.nameAr}`,
+                    body: `الله أكبر، حان وقت صلاة ${p.nameAr} في ${cityName}`,
+                    isAdhan: true,
+                    audioFile,
+                  });
+                }
+              });
+          
+              if (w.AndroidNative?.scheduleAlarms) {
+                try { w.AndroidNative.scheduleAlarms(JSON.stringify(scheduled)); } catch {}
+              }
+            }, [prayerTimesData.prayers, preferences.advanceReminderMinutes, preferences.adhanSound, preferences.prayerAdhans, preferences.prayerAlarmToggles]);
+          
+            // Foreground Pre-Adhan & Exact Prayer Alarm Checker
+            useEffect(() => {
+              const nowMs = currentTime.getTime();
+              const cityName = customCoordsName || currentCity.nameAr;
+          
+              for (const prayer of prayerTimesData.prayers) {
+                if (!prayer.isPrayer) continue;
+                const isAlarmOn = preferences.prayerAlarmToggles[prayer.id] ?? true;
+                if (!isAlarmOn) continue;
+          
+                const prayerMs = prayer.time.getTime();
+                const diffSeconds = Math.floor((prayerMs - nowMs) / 1000);
+          
+                if (preferences.advanceReminderMinutes > 0) {
+                  const targetSec = preferences.advanceReminderMinutes * 60;
+                  if (diffSeconds <= targetSec && diffSeconds >= targetSec - 45) {
+                    const remKey = `rem-${prayer.id}-${prayer.time.toISOString()}`;
+                    if (lastTriggeredPrayerRef.current !== remKey) {
+                      lastTriggeredPrayerRef.current = remKey;
+                      showPrayerNotification(`اقترب موعد صلاة ${prayer.nameAr}`, `متبقي ${preferences.advanceReminderMinutes} دقائق على أذان ${prayer.nameAr}`);
+                      if (preferences.vibrate) triggerHaptic('alarm');
+                    }
+                  }
+                }
+          
+                const elapsedMs = nowMs - prayerMs;
+                if (elapsedMs >= -2000 && elapsedMs <= 55000) {
+                  const triggerKey = `adhan-${prayer.id}-${prayer.time.toISOString()}`;
+                  if (lastTriggeredPrayerRef.current !== triggerKey) {
+                    lastTriggeredPrayerRef.current = triggerKey;
+                    showPrayerNotification(`حان الآن موعد أذان ${prayer.nameAr}`, `الله أكبر، حان وقت صلاة ${prayer.nameAr} في ${cityName}`);
+                    if (preferences.vibrate) triggerHaptic('alarm');
+                    if (preferences.adhanSound !== 'silent' && !geofenceStatus.shouldSilence) {
+                      const soundForPrayer = prayer.id === 'fajr' && preferences.prayerAdhans?.fajr ? preferences.prayerAdhans.fajr : preferences.adhanSound;
+                      playAdhanByType(soundForPrayer, preferences.customAdhanAudio?.dataUrl);
+                    }
+                  }
+                }
+              }
+            }, [currentTime, prayerTimesData.prayers, preferences, currentCity.nameAr, customCoordsName, geofenceStatus.shouldSilence]);
+          
+            // Today's prayer completion logs"""
               ap = re.sub(old_block_pattern, new_block, ap)
               ap = ap.replace(
                   "const handleToggleGlobalMute = () => {\n    triggerHaptic('tap');\n    setPreferences((prev) => ({\n      ...prev,\n      adhanSound: prev.adhanSound === 'silent' ? 'makkah_haram' : 'silent',\n    }));\n  };",
