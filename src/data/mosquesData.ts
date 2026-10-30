@@ -49,28 +49,29 @@ function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2:
 }
 
 export async function fetchNearbyMosques(userLat: number, userLng: number, cityId?: string): Promise<Mosque[]> {
-  // Sort curated mosques by distance first
-  const mappedCurated: Mosque[] = CURATED_MOSQUES.map((m, index) => {
-    const dist = haversineDistanceMeters(userLat, userLng, m.lat, m.lng);
-    return {
-      id: `curated-${index}`,
-      nameAr: m.nameAr,
-      distanceMeters: dist,
-      lat: m.lat,
-      lng: m.lng,
-      addressAr: m.addressAr,
-      hasJumuah: m.hasJumuah,
-      hasWomenSection: m.hasWomenSection,
-      hasParking: m.hasParking,
-    };
-  });
+  // Never fall back to a worldwide list: only return places genuinely near this location.
+  const mappedCurated: Mosque[] = CURATED_MOSQUES
+    .filter((m) => !cityId || m.cityId === cityId)
+    .map((m, index) => {
+      const dist = haversineDistanceMeters(userLat, userLng, m.lat, m.lng);
+      return {
+        id: `curated-${m.cityId}-${index}`,
+        nameAr: m.nameAr,
+        distanceMeters: dist,
+        lat: m.lat,
+        lng: m.lng,
+        addressAr: m.addressAr,
+        hasJumuah: m.hasJumuah,
+        hasWomenSection: m.hasWomenSection,
+        hasParking: m.hasParking,
+      };
+    })
+    .filter((mosque) => mosque.distanceMeters <= 10000);
 
-  // Try Overpass API for live nearby mosques within 3km
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
-
-    const query = `[out:json][timeout:3];(node["amenity"="place_of_worship"]["religion"="muslim"](around:3500,${userLat},${userLng}););out 15;`;
+    const timeout = setTimeout(() => controller.abort(), 9000);
+    const query = `[out:json][timeout:8];(nwr["amenity"="place_of_worship"]["religion"="muslim"](around:5000,${userLat},${userLng}););out center 40;`;
     const res = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`, {
       signal: controller.signal,
     });
@@ -78,34 +79,39 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
 
     if (res.ok) {
       const data = await res.json();
-      if (data.elements && data.elements.length > 0) {
-        const liveMosques: Mosque[] = data.elements.map((el: { id: number; lat: number; lon: number; tags?: { name?: string; 'name:ar'?: string; address?: string } }) => {
-          const name = el.tags?.['name:ar'] || el.tags?.name || 'مسجد';
-          const dist = haversineDistanceMeters(userLat, userLng, el.lat, el.lon);
+      const liveMosques: Mosque[] = (data.elements || [])
+        .map((el: any) => {
+          const lat = typeof el.lat === 'number' ? el.lat : el.center?.lat;
+          const lng = typeof el.lon === 'number' ? el.lon : el.center?.lon;
+          if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+          const distanceMeters = haversineDistanceMeters(userLat, userLng, lat, lng);
+          if (distanceMeters > 5000) return null;
+          const name = el.tags?.['name:ar'] || el.tags?.name || 'مسجد قريب';
           return {
-            id: `osm-${el.id}`,
+            id: `osm-${el.type}-${el.id}`,
             nameAr: name.includes('مسجد') || name.includes('جامع') ? name : `مسجد ${name}`,
-            distanceMeters: dist,
-            lat: el.lat,
-            lng: el.lon,
-            addressAr: el.tags?.address || 'بالقرب من موقعك الحالي',
+            distanceMeters,
+            lat,
+            lng,
+            addressAr: el.tags?.['addr:full'] || el.tags?.['addr:street'] || 'بالقرب من موقعك',
             hasJumuah: true,
-            hasWomenSection: true,
-            hasParking: true,
-          };
-        });
+            hasWomenSection: false,
+            hasParking: false,
+          } as Mosque;
+        })
+        .filter((item: Mosque | null): item is Mosque => item !== null);
 
-        // Combine and sort by distance
-        const combined = [...liveMosques, ...mappedCurated];
-        combined.sort((a, b) => a.distanceMeters - b.distanceMeters);
-        return combined.slice(0, 15);
-      }
+      const unique = new Map<string, Mosque>();
+      [...liveMosques, ...mappedCurated].sort((a, b) => a.distanceMeters - b.distanceMeters)
+        .forEach((mosque) => {
+          const key = `${mosque.lat.toFixed(5)},${mosque.lng.toFixed(5)}`;
+          if (!unique.has(key)) unique.set(key, mosque);
+        });
+      return [...unique.values()].sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 20);
     }
   } catch {
-    // network failure or timeout - use curated
+    // If the local map service is unavailable, show only verified nearby curated entries.
   }
 
-  // Filter curated mosques matching city or closest 10
-  mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters);
-  return mappedCurated.slice(0, 10);
+  return mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 20);
 }
