@@ -946,7 +946,7 @@ jobs:
                       android:layout_height="wrap_content"
                       android:text="17 جمادى الأولى 1447 هـ"
                       android:textColor="#E5C358"
-                      android:textSize="14sp"
+                      android:textSize="18sp"
                       android:maxLines="1" />
               </LinearLayout>
               <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="7dp" android:layout_marginBottom="7dp" android:background="#244A39" />
@@ -977,14 +977,14 @@ jobs:
                               android:layout_height="wrap_content"
                               android:text="الوقت الآن"
                               android:textColor="#D9CCA7"
-                              android:textSize="14sp" />
+                              android:textSize="18sp" />
                           <Chronometer
                               android:id="@+id/widget_clock"
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
                               android:format="%s"
                               android:textColor="#FAF8F5"
-                              android:textSize="42sp"
+                              android:textSize="34sp"
                               android:textStyle="bold"
                               android:fontFamily="monospace" />
                           <TextView
@@ -993,7 +993,7 @@ jobs:
                               android:layout_height="wrap_content"
                               android:text="انقضى 0%"
                               android:textColor="#E5C358"
-                              android:textSize="14sp" />
+                              android:textSize="18sp" />
                       </LinearLayout>
                   </FrameLayout>
                   <LinearLayout
@@ -1007,14 +1007,14 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="الصلاة القادمة"
                           android:textColor="#D9CCA7"
-                          android:textSize="20sp" />
+                          android:textSize="22sp" />
                       <TextView
                           android:id="@+id/widget_prayer_name"
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content"
                           android:text="المغرب"
                           android:textColor="#FAF8F5"
-                          android:textSize="34sp"
+                          android:textSize="42sp"
                           android:textStyle="bold" />
                       <TextView
                           android:id="@+id/widget_prayer_time"
@@ -1035,7 +1035,7 @@ jobs:
                               android:layout_height="wrap_content"
                               android:text="متبقي: "
                               android:textColor="#D9CCA7"
-                              android:textSize="14sp" />
+                              android:textSize="18sp" />
                           <Chronometer
                               android:id="@+id/widget_countdown"
                               android:layout_width="wrap_content"
