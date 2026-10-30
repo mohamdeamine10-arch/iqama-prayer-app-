@@ -808,7 +808,412 @@ jobs:
                   </receiver>
           '''
           if 'android:name=".IqamaWidgetProvider"' not in s:
-              s=s.replace('              </application>', receiver+'              </application>')
+              import re
+              match = re.search(r'(?m)^(\\s*)</application>\\s*
+          # Use the mosque silhouette as the Android notification small icon.
+          for name in ["PrayerAlarmReceiver.java", "AdhanPlaybackService.java"]:
+              f=Path("android/app/src/main/java/com/iqama/prayertimes")/name
+              if f.exists():
+                  t=f.read_text().replace("android.R.drawable.ic_lock_idle_alarm", "R.drawable.ic_mosque_notification")
+                  f.write_text(t)
+          # Expose native widget data updates to the web app.
+          f=Path("android/app/src/main/java/com/iqama/prayertimes/MainActivity.java")
+          if f.exists():
+              t=f.read_text()
+              anchor='''                  @JavascriptInterface
+                  public void showNotification(String title, String body) {'''
+              method='''                  @JavascriptInterface
+                  public void updatePrayerWidget(String widgetJson) {
+                      try {
+                          context.getSharedPreferences("iqama_widget", Context.MODE_PRIVATE)
+                              .edit().putString("widget_data", widgetJson).apply();
+                          IqamaWidgetProvider.updateAll(context);
+                      } catch (Exception ignored) {}
+                  }
+
+          '''
+              pin_method='''                  @JavascriptInterface
+                  public String requestAddWidget() {
+                      try {
+                          if (Build.VERSION.SDK_INT < 26) return "UNSUPPORTED";
+                          android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(context);
+                          if (!manager.isRequestPinAppWidgetSupported()) return "UNSUPPORTED";
+                          android.content.ComponentName provider = new android.content.ComponentName(context, IqamaWidgetProvider.class);
+                          return manager.requestPinAppWidget(provider, null, null) ? "OK" : "UNAVAILABLE";
+                      } catch (Exception e) { return "ERROR: " + e.getMessage(); }
+                  }
+
+          '''
+              if "updatePrayerWidget(String widgetJson)" not in t and anchor in t:
+                  t=t.replace(anchor, method+anchor)
+              if "requestAddWidget()" not in t and anchor in t:
+                  t=t.replace(anchor, pin_method+anchor)
+              f.write_text(t)
+          PY
+
+          cat << 'EOF' > android/app/src/main/res/xml/iqama_widget_info.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="170dp"
+              android:minResizeWidth="220dp"
+              android:minResizeHeight="130dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="2"
+              android:updatePeriodMillis="0"
+              android:initialLayout="@layout/iqama_widget"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen"
+              android:description="@string/app_name" />
+          EOF
+
+          cat << 'EOF' > android/app/src/main/res/drawable/iqama_widget_bg.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <corners android:radius="22dp" />
+              <gradient android:angle="0" android:startColor="#123629" android:centerColor="#0B241A" android:endColor="#071810" />
+              <stroke android:width="1dp" android:color="#806F5721" />
+              <padding android:left="12dp" android:top="10dp" android:right="12dp" android:bottom="10dp" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/res/drawable/ic_mosque_notification.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+              <path android:fillColor="#FFFFFFFF" android:pathData="M12,2L10.5,5.2L12,6.2L13.5,5.2L12,2ZM4,10.2L4,21L20,21L20,10.2L17.8,8.4L16,10.2L14,8.4L12,10.2L10,8.4L8,10.2L6.2,8.4L4,10.2ZM10,21L10,15L14,15L14,21L10,21ZM2,22L22,22L22,23L2,23L2,22Z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/res/layout/iqama_widget.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/widget_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:padding="10dp"
+              android:background="@drawable/iqama_widget_bg">
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:gravity="center_vertical"
+                  android:orientation="horizontal">
+                  <TextView
+                      android:id="@+id/widget_gregorian"
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:text="الجمعة، 30 أكتوبر"
+                      android:textColor="#D9CCA7"
+                      android:textSize="11sp"
+                      android:maxLines="1"
+                      android:ellipsize="end" />
+                  <TextView
+                      android:id="@+id/widget_hijri"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="17 جمادى الأولى 1447 هـ"
+                      android:textColor="#E5C358"
+                      android:textSize="11sp"
+                      android:maxLines="1" />
+              </LinearLayout>
+              <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="7dp" android:layout_marginBottom="7dp" android:background="#244A39" />
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1"
+                  android:gravity="center_vertical"
+                  android:orientation="horizontal">
+                  <FrameLayout
+                      android:layout_width="132dp"
+                      android:layout_height="132dp">
+                      <ImageView
+                          android:id="@+id/widget_progress_ring"
+                          android:layout_width="match_parent"
+                          android:layout_height="match_parent"
+                          android:contentDescription="نسبة الوقت المنقضي"
+                          android:scaleType="fitCenter" />
+                      <LinearLayout
+                          android:layout_width="match_parent"
+                          android:layout_height="match_parent"
+                          android:gravity="center"
+                          android:orientation="vertical">
+                          <TextView
+                              android:id="@+id/widget_now_label"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="الوقت الآن"
+                              android:textColor="#D9CCA7"
+                              android:textSize="11sp" />
+                          <TextClock
+                              android:id="@+id/widget_clock"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:format12Hour="hh:mm:ss"
+                              android:format24Hour="HH:mm:ss"
+                              android:textColor="#FAF8F5"
+                              android:textSize="22sp"
+                              android:textStyle="bold"
+                              android:fontFamily="monospace" />
+                          <TextView
+                              android:id="@+id/widget_progress_label"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="انقضى 0%"
+                              android:textColor="#E5C358"
+                              android:textSize="11sp" />
+                      </LinearLayout>
+                  </FrameLayout>
+                  <LinearLayout
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1.3"
+                      android:gravity="center"
+                      android:orientation="vertical">
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="الصلاة القادمة"
+                          android:textColor="#D9CCA7"
+                          android:textSize="12sp" />
+                      <TextView
+                          android:id="@+id/widget_prayer_name"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="المغرب"
+                          android:textColor="#FAF8F5"
+                          android:textSize="26sp"
+                          android:textStyle="bold" />
+                      <TextView
+                          android:id="@+id/widget_prayer_time"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="17:51"
+                          android:textColor="#E5C358"
+                          android:textSize="24sp"
+                          android:textStyle="bold"
+                          android:fontFamily="monospace" />
+                      <LinearLayout
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:gravity="center_vertical"
+                          android:orientation="horizontal">
+                          <TextView
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="متبقي: "
+                              android:textColor="#D9CCA7"
+                              android:textSize="11sp" />
+                          <Chronometer
+                              android:id="@+id/widget_countdown"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:textColor="#00C99A"
+                              android:textSize="15sp"
+                              android:textStyle="bold"
+                              android:format="%s" />
+                      </LinearLayout>
+                  </LinearLayout>
+              </LinearLayout>
+              <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="5dp" android:layout_marginBottom="6dp" android:background="#244A39" />
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:gravity="center_vertical"
+                  android:orientation="horizontal">
+                  <TextView
+                      android:id="@+id/widget_status"
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:text="✓ التنبيه مفعّل"
+                      android:textColor="#00C99A"
+                      android:textSize="10sp"
+                      android:maxLines="1"
+                      android:ellipsize="end" />
+                  <TextView
+                      android:id="@+id/widget_mosque_button"
+                      android:layout_width="wrap_content"
+                      android:layout_height="32dp"
+                      android:gravity="center"
+                      android:paddingLeft="9dp"
+                      android:paddingRight="9dp"
+                      android:background="#163D2E"
+                      android:text="🕌 المسجد الحالي"
+                      android:textColor="#D9CCA7"
+                      android:textSize="10sp" />
+                  <TextView
+                      android:id="@+id/widget_adhan_button"
+                      android:layout_width="wrap_content"
+                      android:layout_height="32dp"
+                      android:layout_marginStart="5dp"
+                      android:gravity="center"
+                      android:paddingLeft="9dp"
+                      android:paddingRight="9dp"
+                      android:background="#234A38"
+                      android:text="◖ سماع الأذان"
+                      android:textColor="#E5C358"
+                      android:textSize="10sp" />
+              </LinearLayout>
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/java/com/iqama/prayertimes/IqamaWidgetProvider.java
+          package com.iqama.prayertimes;
+
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.os.Build;
+          import android.os.SystemClock;
+          import android.graphics.Bitmap;
+          import android.graphics.Canvas;
+          import android.graphics.Paint;
+          import android.graphics.RectF;
+          import android.graphics.Color;
+          import android.widget.RemoteViews;
+          import org.json.JSONObject;
+
+          public class IqamaWidgetProvider extends AppWidgetProvider {
+              public static final String ACTION_PLAY = "com.iqama.prayertimes.WIDGET_PLAY_ADHAN";
+              private static final String PREFS = "iqama_widget";
+
+              public static void updateAll(Context context) {
+                  AppWidgetManager manager = AppWidgetManager.getInstance(context);
+                  ComponentName component = new ComponentName(context, IqamaWidgetProvider.class);
+                  int[] ids = manager.getAppWidgetIds(component);
+                  if (ids != null && ids.length > 0) new IqamaWidgetProvider().onUpdate(context, manager, ids);
+              }
+
+              @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+                  String raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("widget_data", "{}");
+                  JSONObject data;
+                  try { data = new JSONObject(raw); } catch (Exception e) { data = new JSONObject(); }
+                  for (int id : ids) {
+                      RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.iqama_widget);
+                      views.setTextViewText(R.id.widget_gregorian, data.optString("gregorianDate", "مواقيت الصلاة"));
+                      views.setTextViewText(R.id.widget_hijri, data.optString("hijriDate", ""));
+                      views.setTextViewText(R.id.widget_prayer_name, data.optString("prayerName", "الصلاة القادمة"));
+                      views.setTextViewText(R.id.widget_prayer_time, data.optString("prayerTime", "--:--"));
+                      int progress = Math.max(0, Math.min(100, data.optInt("progressPercent", 0)));
+                      views.setTextViewText(R.id.widget_progress_label, "انقضى " + progress + "%");
+                      int ringSize = (int) (132 * context.getResources().getDisplayMetrics().density);
+                      Bitmap ring = Bitmap.createBitmap(ringSize, ringSize, Bitmap.Config.ARGB_8888);
+                      Canvas canvas = new Canvas(ring);
+                      Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                      float stroke = 7f * context.getResources().getDisplayMetrics().density;
+                      RectF oval = new RectF(stroke, stroke, ringSize - stroke, ringSize - stroke);
+                      paint.setStyle(Paint.Style.STROKE);
+                      paint.setStrokeWidth(stroke);
+                      paint.setStrokeCap(Paint.Cap.ROUND);
+                      paint.setColor(Color.rgb(35, 74, 57));
+                      canvas.drawArc(oval, 0, 360, false, paint);
+                      paint.setColor(Color.rgb(212, 175, 55));
+                      canvas.drawArc(oval, -90, 360f * progress / 100f, false, paint);
+                      views.setImageViewBitmap(R.id.widget_progress_ring, ring);
+                      long remaining = Math.max(0, data.optLong("countdownMs", 0));
+                      if (Build.VERSION.SDK_INT >= 24 && remaining > 0) {
+                          views.setChronometer(R.id.widget_countdown, SystemClock.elapsedRealtime() + remaining, "%s", true);
+                          views.setChronometerCountDown(R.id.widget_countdown, true);
+                      } else {
+                          views.setTextViewText(R.id.widget_countdown, remaining > 0 ? "قريباً" : "حان الوقت");
+                      }
+                      boolean silent = data.optBoolean("silentActive", false);
+                      String mosque = data.optString("mosqueName", "");
+                      views.setTextViewText(R.id.widget_status, silent ? "🕌 الصامت مفعّل داخل المسجد" : "✓ التنبيه مفعّل");
+                      views.setTextViewText(R.id.widget_mosque_button, silent && !mosque.isEmpty() ? "🕌 " + mosque : "🕌 المسجد الحالي");
+
+                      Intent open = new Intent(context, MainActivity.class);
+                      open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                      PendingIntent openPi = PendingIntent.getActivity(context, 8100 + id, open, flags());
+                      views.setOnClickPendingIntent(R.id.widget_root, openPi);
+                      views.setOnClickPendingIntent(R.id.widget_mosque_button, openPi);
+
+                      Intent play = new Intent(context, IqamaWidgetProvider.class);
+                      play.setAction(ACTION_PLAY);
+                      play.putExtra("audioFile", data.optString("adhanAudio", "makkah.mp3"));
+                      PendingIntent playPi = PendingIntent.getBroadcast(context, 8200 + id, play, flags());
+                      views.setOnClickPendingIntent(R.id.widget_adhan_button, playPi);
+                      manager.updateAppWidget(id, views);
+                  }
+              }
+
+              private static int flags() {
+                  int value = PendingIntent.FLAG_UPDATE_CURRENT;
+                  if (Build.VERSION.SDK_INT >= 23) value |= PendingIntent.FLAG_IMMUTABLE;
+                  return value;
+              }
+
+              @Override public void onReceive(Context context, Intent intent) {
+                  if (intent != null && ACTION_PLAY.equals(intent.getAction())) {
+                      String audio = intent.getStringExtra("audioFile");
+                      Intent service = new Intent(context, AdhanPlaybackService.class);
+                      service.setAction(AdhanPlaybackService.ACTION_PLAY);
+                      service.putExtra("audioFile", audio == null ? "makkah.mp3" : audio);
+                      if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service);
+                      else context.startService(service);
+                      return;
+                  }
+                  super.onReceive(context, intent);
+              }
+
+              @Override public void onEnabled(Context context) {
+                  super.onEnabled(context);
+                  AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                  if (alarm != null) {
+                      Intent refresh = new Intent(context, IqamaWidgetProvider.class);
+                      refresh.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                      PendingIntent pi = PendingIntent.getBroadcast(context, 8300, refresh, flags());
+                      alarm.setInexactRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 900000, 900000, pi);
+                  }
+              }
+
+              @Override public void onDisabled(Context context) {
+                  AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                  if (alarm != null) {
+                      Intent refresh = new Intent(context, IqamaWidgetProvider.class);
+                      refresh.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                      PendingIntent pi = PendingIntent.getBroadcast(context, 8300, refresh, flags());
+                      alarm.cancel(pi);
+                      pi.cancel();
+                  }
+                  super.onDisabled(context);
+              }
+          }
+          EOF
+
+      - name: Build APK with Gradle
+
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../iqama-prayer-app.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iqama-prayer-app-apk
+          path: iqama-prayer-app.apk
+
+      - name: Publish APK to GitHub Releases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete v1.0.0 -y --cleanup-tag || true
+          gh release create v1.0.0 iqama-prayer-app.apk --title "تطبيق إقامة للأندرويد (APK)" --notes "نسخة جاهزة للتثبيت المباشر على هواتف أندرويد (APK)"
+, s)
+              if not match:
+                  raise SystemExit("Could not find </application> in generated AndroidManifest.xml")
+              indent = match.group(1)
+              receiver_indented = "\\n".join(indent + line if line else line for line in receiver.rstrip().splitlines()) + "\\n"
+              s = s[:match.start()] + receiver_indented + s[match.start():]
           p.write_text(s)
           # Use the mosque silhouette as the Android notification small icon.
           for name in ["PrayerAlarmReceiver.java", "AdhanPlaybackService.java"]:
