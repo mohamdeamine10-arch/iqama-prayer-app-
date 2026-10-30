@@ -832,8 +832,22 @@ jobs:
                   }
 
           '''
+              pin_method='''                  @JavascriptInterface
+                  public String requestAddWidget() {
+                      try {
+                          if (Build.VERSION.SDK_INT < 26) return "UNSUPPORTED";
+                          android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(context);
+                          if (!manager.isRequestPinAppWidgetSupported()) return "UNSUPPORTED";
+                          android.content.ComponentName provider = new android.content.ComponentName(context, IqamaWidgetProvider.class);
+                          return manager.requestPinAppWidget(provider, null, null) ? "OK" : "UNAVAILABLE";
+                      } catch (Exception e) { return "ERROR: " + e.getMessage(); }
+                  }
+
+          '''
               if "updatePrayerWidget(String widgetJson)" not in t and anchor in t:
                   t=t.replace(anchor, method+anchor)
+              if "requestAddWidget()" not in t and anchor in t:
+                  t=t.replace(anchor, pin_method+anchor)
               f.write_text(t)
           PY
 
