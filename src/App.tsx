@@ -214,6 +214,16 @@ export default function App() {
     currentTime,
   ]);
 
+  // Ask for special DND access during first app setup, before the user enters a mosque.
+  useEffect(() => {
+    const native = (window as any).AndroidNative;
+    if (preferences.autoSilent.enabled && native?.hasDndPermission) {
+      try {
+        if (native.hasDndPermission() === false) setShowDndPermissionPrompt(true);
+      } catch {}
+    }
+  }, []);
+
   // Native ringer state is independent from the selected Adhan sound.
   const ringerSilentByMosqueRef = useRef(false);
   const dndPromptedRef = useRef(false);
