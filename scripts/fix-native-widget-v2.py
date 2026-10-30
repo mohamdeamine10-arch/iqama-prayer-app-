@@ -41,6 +41,12 @@ if start >= 0:
             raise SystemExit("Could not locate mosque button XML closing tag.")
         tag_end = close_start + len(closing)
     x = x[:tag_start] + x[tag_end:]
+# RemoteViews supports a limited set of widget view classes; plain View is not safe here.
+# Use empty TextViews for the two thin separators, preserving their layout and background.
+x = re.sub(r'<View(?=\s)[^>]*/>', lambda m: m.group(0).replace('<View', '<TextView', 1).replace('/>', 'android:text="" />', 1), x)
+if re.search(r'<View(?=\s)', x):
+    raise SystemExit("Unsupported plain View remains in RemoteViews layout.")
+
 # Add Iqama time beneath prayer time.
 if 'widget_iqama_time' not in x:
     # YAML block scalars strip workflow indentation; match the XML element structurally.
