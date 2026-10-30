@@ -21,9 +21,14 @@ app.write_text(s, encoding="utf-8")
 layout = Path("android/app/src/main/res/layout/iqama_widget.xml")
 x = layout.read_text(encoding="utf-8")
 # Remove the mosque button completely from the native widget.
-x, n = re.subn(r'\s*<TextView\s+android:id="@\+id/widget_mosque_button"[\s\S]*?</TextView>', '', x, count=1)
-if n != 1:
-    raise SystemExit("Could not find exactly one mosque button in widget layout.")
+start = x.find('android:id="@+id/widget_mosque_button"')
+if start < 0:
+    raise SystemExit("Could not find mosque button in widget layout.")
+tag_start = x.rfind('<TextView', 0, start)
+tag_end = x.find('</TextView>', start)
+if tag_start < 0 or tag_end < 0:
+    raise SystemExit("Mosque button XML is malformed.")
+x = x[:tag_start] + x[tag_end + len('</TextView>'):]
 # Add Iqama time beneath prayer time.
 if 'widget_iqama_time' not in x:
     anchor = '''                      android:fontFamily="monospace" />
