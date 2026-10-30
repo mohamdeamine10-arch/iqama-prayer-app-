@@ -47,16 +47,16 @@ jobs:
           with open("src/components/SettingsView.tsx", "w", encoding="utf-8") as f:
               f.write(s)
 
-          # 3. Fix storage.ts defaults (disable false autoSilent, unstick silent adhanSound & enable notifications)
+          # 3. Fix storage.ts defaults (reset stuck silent state & disable false autoSilent)
           with open("src/utils/storage.ts", "r", encoding="utf-8") as f:
               st = f.read()
           st = st.replace("notificationEnabled: false,", "notificationEnabled: true,")
           st = st.replace("enabled: true,\n    radiusMeters: 100,", "enabled: false,\n    radiusMeters: 80,")
-          st = st.replace("const STORAGE_KEY = 'iqama_user_preferences_v2';", "const STORAGE_KEY = 'iqama_user_preferences_v3';")
+          st = re.sub(r"const STORAGE_KEY = 'iqama_user_preferences_v\d+';", "const STORAGE_KEY = 'iqama_user_preferences_v4';", st)
           with open("src/utils/storage.ts", "w", encoding="utf-8") as f:
               f.write(st)
 
-          # 4. Fix silentModeService.ts (start 3 min after Adhan & require GPS/custom mosque)
+          # 4. Fix silentModeService.ts (start 3 min after Adhan & require custom mosque)
           with open("src/utils/silentModeService.ts", "r", encoding="utf-8") as f:
               sm = f.read()
           sm = sm.replace("const windowStartMs = prayerMs - 10 * 60 * 1000;", "const windowStartMs = prayerMs + 3 * 60 * 1000;")
@@ -64,7 +64,7 @@ jobs:
           with open("src/utils/silentModeService.ts", "w", encoding="utf-8") as f:
               f.write(sm)
 
-          # 5. Wire AndroidNative in audioNotification.ts if not already present
+          # 5. Wire AndroidNative in audioNotification.ts
           with open("src/utils/audioNotification.ts", "r", encoding="utf-8") as f:
               an = f.read()
           if "AndroidNative" not in an:
@@ -78,7 +78,7 @@ jobs:
               with open("src/utils/audioNotification.ts", "w", encoding="utf-8") as f:
                   f.write(an)
 
-          # 6. Wire pre-Adhan reminder, exact Adhan alarm & real phone silent mode in App.tsx if not already present
+          # 6. Wire pre-Adhan reminder, exact Adhan alarm & real phone silent mode in App.tsx
           with open("src/App.tsx", "r", encoding="utf-8") as f:
               ap = f.read()
           if "scheduleAlarms" not in ap:
@@ -89,10 +89,7 @@ jobs:
     if (geofenceStatus.shouldSilence) {
       triggerHaptic('silent');
       if (w.AndroidNative?.setRingerSilent) {
-        const res = w.AndroidNative.setRingerSilent(true);
-        if (res === 'NEEDS_DND_PERMISSION' && w.AndroidNative?.requestDndPermission) {
-          w.AndroidNative.requestDndPermission();
-        }
+        w.AndroidNative.setRingerSilent(true);
       }
       showPrayerNotification(
         'تم تفعيل وضع المسجد الصامت',
@@ -195,7 +192,7 @@ jobs:
               ap = re.sub(old_block_pattern, new_block, ap)
               ap = ap.replace(
                   "const handleToggleGlobalMute = () => {\n    triggerHaptic('tap');\n    setPreferences((prev) => ({\n      ...prev,\n      adhanSound: prev.adhanSound === 'silent' ? 'makkah_haram' : 'silent',\n    }));\n  };",
-                  "const handleToggleGlobalMute = () => {\n    triggerHaptic('tap');\n    const willBeSilent = preferences.adhanSound !== 'silent';\n    const w = window as any;\n    if (w.AndroidNative?.setRingerSilent) {\n      const r = w.AndroidNative.setRingerSilent(willBeSilent);\n      if (willBeSilent && r === 'NEEDS_DND_PERMISSION' && w.AndroidNative?.requestDndPermission) w.AndroidNative.requestDndPermission();\n    }\n    setPreferences((prev) => ({\n      ...prev,\n      adhanSound: willBeSilent ? 'silent' : 'makkah_haram',\n    }));\n  };"
+                  "const handleToggleGlobalMute = () => {\n    triggerHaptic('tap');\n    const willBeSilent = preferences.adhanSound !== 'silent';\n    const w = window as any;\n    if (w.AndroidNative?.setRingerSilent) {\n      w.AndroidNative.setRingerSilent(willBeSilent);\n    }\n    setPreferences((prev) => ({\n      ...prev,\n      adhanSound: willBeSilent ? 'silent' : 'makkah_haram',\n    }));\n  };"
               )
               with open("src/App.tsx", "w", encoding="utf-8") as f:
                   f.write(ap)
@@ -215,6 +212,72 @@ jobs:
           EOF
           npx cap add android
           npx cap sync android
+
+      - name: Generate Official Iqama Islamic App Icons for Android
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          python3 - << 'ICONEOF'
+          import os, zlib, struct, math
+
+          def create_iqama_icon(size, filename):
+              width = height = size
+              cx = cy = size / 2.0
+              r_max = size / 2.0
+              raw_data = bytearray()
+              for y in range(height):
+                  raw_data.append(0)
+                  for x in range(width):
+                      dx = (x - cx) / r_max
+                      dy = (y - cy) / r_max
+                      dist = math.sqrt(dx*dx + dy*dy)
+                      t = min(1.0, dist)
+                      r = int(14 * (1 - t) + 7 * t)
+                      g = int(45 * (1 - t) + 19 * t)
+                      b = int(34 * (1 - t) + 15 * t)
+                      a = 255
+                      angle = math.atan2(dy, dx)
+                      star_r = 0.78 + 0.06 * math.cos(8 * angle)
+                      if abs(dist - star_r) < 0.032 or abs(dist - 0.88) < 0.025:
+                          r, g, b = 212, 175, 55
+                      dome_dx = dx
+                      dome_dy = dy - 0.08
+                      dome_dist = math.sqrt(dome_dx*dome_dx + (dome_dy*1.2)*(dome_dy*1.2))
+                      in_dome = (dome_dy < 0.15 and dome_dy > -0.32 and dome_dist < 0.34 and not (dome_dy > -0.05 and abs(dome_dx) < 0.14 and dome_dy < 0.15))
+                      in_base = (abs(dx) < 0.44 and abs(dy - 0.28) < 0.045) or (abs(dx) < 0.36 and abs(dy - 0.18) < 0.035)
+                      in_minaret = (abs(dx - 0.34) < 0.045 and dy > -0.42 and dy < 0.25) or (math.sqrt((dx-0.34)**2 + (dy+0.44)**2) < 0.06)
+                      c1 = math.sqrt((dx)**2 + (dy + 0.43)**2)
+                      c2 = math.sqrt((dx - 0.03)**2 + (dy + 0.45)**2)
+                      in_crescent = (c1 < 0.09 and c2 > 0.07)
+                      if in_dome or in_base or in_minaret or in_crescent:
+                          r, g, b = 229, 195, 88
+                      raw_data.extend((r, g, b, a))
+
+              def png_chunk(chunk_type, data):
+                  chunk = chunk_type + data
+                  return struct.pack("!I", len(data)) + chunk + struct.pack("!I", zlib.crc32(chunk) & 0xffffffff)
+
+              ihdr = struct.pack("!IIBBBBB", width, height, 8, 6, 0, 0, 0)
+              idat = zlib.compress(bytes(raw_data), 9)
+              os.makedirs(os.path.dirname(filename), exist_ok=True)
+              with open(filename, "wb") as f:
+                  f.write(b"\x89PNG\r\n\x1a\n")
+                  f.write(png_chunk(b"IHDR", ihdr))
+                  f.write(png_chunk(b"IDAT", idat))
+                  f.write(png_chunk(b"IEND", b""))
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, sz in sizes.items():
+              base = f"android/app/src/main/res/{folder}"
+              create_iqama_icon(sz, f"{base}/ic_launcher.png")
+              create_iqama_icon(sz, f"{base}/ic_launcher_round.png")
+              create_iqama_icon(sz, f"{base}/ic_launcher_foreground.png")
+          ICONEOF
 
       - name: Inject Native Android Alarms, Notifications & Silent Mode Bridge
         run: |
@@ -389,11 +452,14 @@ jobs:
           import android.provider.Settings;
           import android.webkit.JavascriptInterface;
           import android.webkit.WebView;
+          import android.widget.Toast;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
           import org.json.JSONArray;
           import org.json.JSONObject;
+          import java.util.ArrayList;
+          import java.util.List;
 
           public class MainActivity extends BridgeActivity {
               public static boolean isAppInForeground = true;
@@ -403,11 +469,7 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
 
-                  if (Build.VERSION.SDK_INT >= 33) {
-                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                          ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
-                      }
-                  }
+                  requestStartupPermissions();
 
                   try {
                       PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -421,6 +483,22 @@ jobs:
                       WebView webView = getBridge().getWebView();
                       webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
                       webView.addJavascriptInterface(new IqamaNativeBridge(this), "AndroidNative");
+                  }
+              }
+
+              private void requestStartupPermissions() {
+                  List<String> perms = new ArrayList<>();
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          perms.add(Manifest.permission.POST_NOTIFICATIONS);
+                      }
+                  }
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                      perms.add(Manifest.permission.ACCESS_FINE_LOCATION);
+                      perms.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+                  }
+                  if (!perms.isEmpty()) {
+                      ActivityCompat.requestPermissions(this, perms.toArray(new String[0]), 101);
                   }
               }
 
@@ -472,6 +550,7 @@ jobs:
                   @JavascriptInterface
                   public void requestDndPermission() {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          runOnUiThread(() -> Toast.makeText(context, "يرجى تفعيل مفتاح (إقامة) للسماح بالوضع الصامت للهاتف", Toast.LENGTH_LONG).show());
                           Intent intent = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
                           intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                           context.startActivity(intent);
@@ -485,25 +564,22 @@ jobs:
                           NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
                           if (am == null) return "ERROR";
 
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && !nm.isNotificationPolicyAccessGranted()) {
+                              requestDndPermission();
+                              return "NEEDS_DND_PERMISSION";
+                          }
+
                           if (enable) {
-                              try {
-                                  am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE);
-                                  return "OK";
-                              } catch (SecurityException se) {
-                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && !nm.isNotificationPolicyAccessGranted()) {
-                                      return "NEEDS_DND_PERMISSION";
-                                  }
-                                  return "NEEDS_DND_PERMISSION";
-                              }
+                              am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE);
+                              runOnUiThread(() -> Toast.makeText(context, "تم تحويل الهاتف إلى وضع الاهتزاز والصامت", Toast.LENGTH_SHORT).show());
+                              return "OK";
                           } else {
-                              try {
-                                  am.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
-                                  return "OK";
-                              } catch (SecurityException se) {
-                                  return "NEEDS_DND_PERMISSION";
-                              }
+                              am.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
+                              runOnUiThread(() -> Toast.makeText(context, "تمت استعادة وضع الصوت العام للهاتف", Toast.LENGTH_SHORT).show());
+                              return "OK";
                           }
                       } catch (Exception e) {
+                          requestDndPermission();
                           return "NEEDS_DND_PERMISSION";
                       }
                   }
