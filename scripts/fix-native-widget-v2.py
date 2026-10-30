@@ -70,16 +70,16 @@ layout.write_text(x, encoding="utf-8")
 provider = Path("android/app/src/main/java/com/iqama/prayertimes/IqamaWidgetProvider.java")
 j = provider.read_text(encoding="utf-8")
 if 'widget_iqama_time' not in j:
-    # Provider Java is generated with a different indentation level than the patch script.
+    # Match the generated Java call regardless of indentation.
     prayer_binding = re.search(
-        r'(?m)^(\\s*)views\\.setTextViewText\\(R\\.id\\.widget_prayer_time,\\s*data\\.optString\\("prayerTime",\\s*"--:--"\\)\\);',
+        r'(?m)^(\s*)views\.setTextViewText\(R\.id\.widget_prayer_time,\s*data\.optString\("prayerTime",\s*"--:--"\)\);',
         j
     )
     if not prayer_binding:
         raise SystemExit("Could not locate widget_prayer_time binding in generated provider Java.")
     indent = prayer_binding.group(1)
     iqama_binding = (
-        "\\n" + indent
+        "\n" + indent
         + 'views.setTextViewText(R.id.widget_iqama_time, "الإقامة " + data.optString("iqamaTime", "--:--"));'
     )
     j = j[:prayer_binding.end()] + iqama_binding + j[prayer_binding.end():]
