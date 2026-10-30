@@ -323,6 +323,18 @@ jobs:
                           <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                       </intent-filter>
                   </receiver>
+              <receiver
+                  android:name=".IqamaWidgetProvider"
+                  android:label="إقامة - مواقيت الصلاة"
+                  android:exported="true">
+                  <intent-filter>
+                      <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                      <action android:name="com.iqama.prayertimes.WIDGET_PLAY_ADHAN" />
+                  </intent-filter>
+                  <meta-data
+                      android:name="android.appwidget.provider"
+                      android:resource="@xml/iqama_widget_info" />
+              </receiver>
               </application>
           </manifest>
           EOF
