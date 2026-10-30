@@ -1194,7 +1194,7 @@ jobs:
           }
           EOF
 
-      - name: Apply verified prayer widget v2 fixes (robust generated XML matching)
+      - name: Apply verified prayer widget v2 fixes (robust XML matching v2)
         run: |
           python3 scripts/fix-native-widget-v2.py
           echo "Native widget v2 validation completed."
