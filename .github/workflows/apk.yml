@@ -977,12 +977,11 @@ jobs:
                               android:text="الوقت الآن"
                               android:textColor="#D9CCA7"
                               android:textSize="11sp" />
-                          <TextClock
+                          <Chronometer
                               android:id="@+id/widget_clock"
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
-                              android:format12Hour="hh:mm:ss"
-                              android:format24Hour="HH:mm:ss"
+                              android:format="%s"
                               android:textColor="#FAF8F5"
                               android:textSize="22sp"
                               android:textStyle="bold"
@@ -1064,17 +1063,6 @@ jobs:
                       android:maxLines="1"
                       android:ellipsize="end" />
                   <TextView
-                      android:id="@+id/widget_mosque_button"
-                      android:layout_width="wrap_content"
-                      android:layout_height="32dp"
-                      android:gravity="center"
-                      android:paddingLeft="9dp"
-                      android:paddingRight="9dp"
-                      android:background="#163D2E"
-                      android:text="🕌 المسجد الحالي"
-                      android:textColor="#D9CCA7"
-                      android:textSize="10sp" />
-                  <TextView
                       android:id="@+id/widget_adhan_button"
                       android:layout_width="wrap_content"
                       android:layout_height="32dp"
@@ -1127,6 +1115,13 @@ jobs:
                   try { data = new JSONObject(raw); } catch (Exception e) { data = new JSONObject(); }
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.iqama_widget);
+                      java.util.Calendar clockNow = java.util.Calendar.getInstance();
+                      long millisSinceMidnight = (((clockNow.get(java.util.Calendar.HOUR_OF_DAY) * 60L
+                          + clockNow.get(java.util.Calendar.MINUTE)) * 60L
+                          + clockNow.get(java.util.Calendar.SECOND)) * 1000L)
+                          + clockNow.get(java.util.Calendar.MILLISECOND);
+                      views.setChronometer(R.id.widget_clock,
+                          SystemClock.elapsedRealtime() - millisSinceMidnight, "%s", true);
                       views.setTextViewText(R.id.widget_gregorian, data.optString("gregorianDate", "مواقيت الصلاة"));
                       views.setTextViewText(R.id.widget_hijri, data.optString("hijriDate", ""));
                       views.setTextViewText(R.id.widget_prayer_name, data.optString("prayerName", "الصلاة القادمة"));
@@ -1155,15 +1150,12 @@ jobs:
                           views.setTextViewText(R.id.widget_countdown, remaining > 0 ? "قريباً" : "حان الوقت");
                       }
                       boolean silent = data.optBoolean("silentActive", false);
-                      String mosque = data.optString("mosqueName", "");
-                      views.setTextViewText(R.id.widget_status, silent ? "🕌 الصامت مفعّل داخل المسجد" : "✓ التنبيه مفعّل");
-                      views.setTextViewText(R.id.widget_mosque_button, silent && !mosque.isEmpty() ? "🕌 " + mosque : "🕌 المسجد الحالي");
+                      views.setTextViewText(R.id.widget_status, silent ? "الصامت مفعّل داخل المسجد" : "✓ التنبيه مفعّل");
 
                       Intent open = new Intent(context, MainActivity.class);
                       open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                       PendingIntent openPi = PendingIntent.getActivity(context, 8100 + id, open, flags());
                       views.setOnClickPendingIntent(R.id.widget_root, openPi);
-                      views.setOnClickPendingIntent(R.id.widget_mosque_button, openPi);
 
                       Intent play = new Intent(context, IqamaWidgetProvider.class);
                       play.setAction(ACTION_PLAY);
