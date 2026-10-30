@@ -222,7 +222,7 @@ export default function App() {
         if (native.hasDndPermission() === false) setShowDndPermissionPrompt(true);
       } catch {}
     }
-  }, []);
+  }, [preferences.autoSilent.enabled]);
 
   // Native ringer state is independent from the selected Adhan sound.
   const ringerSilentByMosqueRef = useRef(false);
