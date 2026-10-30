@@ -808,7 +808,13 @@ jobs:
                   </receiver>
           '''
           if 'android:name=".IqamaWidgetProvider"' not in s:
-              s=s.replace('              </application>', receiver+'              </application>')
+              # Match the XML closing tag regardless of indentation. Fail the build
+              # if the receiver cannot be registered, rather than shipping a silent
+              # APK without a discoverable launcher widget.
+              import re
+              s, count = re.subn(r'</application\\s*>', receiver + '\\n              </application>', s, count=1)
+              if count != 1:
+                  raise SystemExit("ERROR: Could not register IqamaWidgetProvider in AndroidManifest.xml")
           p.write_text(s)
           # Use the mosque silhouette as the Android notification small icon.
           for name in ["PrayerAlarmReceiver.java", "AdhanPlaybackService.java"]:
