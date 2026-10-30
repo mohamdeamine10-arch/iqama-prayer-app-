@@ -923,7 +923,7 @@ jobs:
               android:layout_width="match_parent"
               android:layout_height="match_parent"
               android:orientation="vertical"
-              android:padding="10dp"
+              android:padding="14dp"
               android:background="@drawable/iqama_widget_bg">
               <LinearLayout
                   android:layout_width="match_parent"
@@ -937,7 +937,7 @@ jobs:
                       android:layout_weight="1"
                       android:text="الجمعة، 30 أكتوبر"
                       android:textColor="#D9CCA7"
-                      android:textSize="14sp"
+                      android:textSize="18sp"
                       android:maxLines="1"
                       android:ellipsize="end" />
                   <TextView
@@ -958,8 +958,8 @@ jobs:
                   android:layoutDirection="ltr"
                   android:orientation="horizontal">
                   <FrameLayout
-                      android:layout_width="160dp"
-                      android:layout_height="160dp">
+                      android:layout_width="190dp"
+                      android:layout_height="190dp">
                       <ImageView
                           android:id="@+id/widget_progress_ring"
                           android:layout_width="match_parent"
@@ -984,7 +984,7 @@ jobs:
                               android:layout_height="wrap_content"
                               android:format="%s"
                               android:textColor="#FAF8F5"
-                              android:textSize="28sp"
+                              android:textSize="42sp"
                               android:textStyle="bold"
                               android:fontFamily="monospace" />
                           <TextView
@@ -1007,7 +1007,7 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="الصلاة القادمة"
                           android:textColor="#D9CCA7"
-                          android:textSize="15sp" />
+                          android:textSize="20sp" />
                       <TextView
                           android:id="@+id/widget_prayer_name"
                           android:layout_width="wrap_content"
@@ -1022,7 +1022,7 @@ jobs:
                           android:layout_height="wrap_content"
                           android:text="17:51"
                           android:textColor="#E5C358"
-                          android:textSize="30sp"
+                          android:textSize="36sp"
                           android:textStyle="bold"
                           android:fontFamily="monospace" />
                       <LinearLayout
@@ -1041,40 +1041,11 @@ jobs:
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
                               android:textColor="#00C99A"
-                              android:textSize="19sp"
+                              android:textSize="24sp"
                               android:textStyle="bold"
                               android:format="%s" />
                       </LinearLayout>
                   </LinearLayout>
-              </LinearLayout>
-              <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="5dp" android:layout_marginBottom="6dp" android:background="#244A39" />
-              <LinearLayout
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:gravity="center_vertical"
-                  android:orientation="horizontal">
-                  <TextView
-                      android:id="@+id/widget_status"
-                      android:layout_width="0dp"
-                      android:layout_height="wrap_content"
-                      android:layout_weight="1"
-                      android:text="✓ التنبيه مفعّل"
-                      android:textColor="#00C99A"
-                      android:textSize="13sp"
-                      android:maxLines="1"
-                      android:ellipsize="end" />
-                  <TextView
-                      android:id="@+id/widget_adhan_button"
-                      android:layout_width="wrap_content"
-                      android:layout_height="40dp"
-                      android:layout_marginStart="5dp"
-                      android:gravity="center"
-                      android:paddingLeft="12dp"
-                      android:paddingRight="12dp"
-                      android:background="#234A38"
-                      android:text="◖ سماع الأذان"
-                      android:textColor="#E5C358"
-                      android:textSize="13sp" />
               </LinearLayout>
           </LinearLayout>
           EOF
@@ -1129,7 +1100,7 @@ jobs:
                       views.setTextViewText(R.id.widget_prayer_time, data.optString("prayerTime", "--:--"));
                       int progress = Math.max(0, Math.min(100, data.optInt("progressPercent", 0)));
                       views.setTextViewText(R.id.widget_progress_label, "انقضى " + progress + "%");
-                      int ringSize = (int) (132 * context.getResources().getDisplayMetrics().density);
+                      int ringSize = (int) (190 * context.getResources().getDisplayMetrics().density);
                       Bitmap ring = Bitmap.createBitmap(ringSize, ringSize, Bitmap.Config.ARGB_8888);
                       Canvas canvas = new Canvas(ring);
                       Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1151,18 +1122,12 @@ jobs:
                           views.setTextViewText(R.id.widget_countdown, remaining > 0 ? "قريباً" : "حان الوقت");
                       }
                       boolean silent = data.optBoolean("silentActive", false);
-                      views.setTextViewText(R.id.widget_status, silent ? "الصامت مفعّل داخل المسجد" : "✓ التنبيه مفعّل");
 
                       Intent open = new Intent(context, MainActivity.class);
                       open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                       PendingIntent openPi = PendingIntent.getActivity(context, 8100 + id, open, flags());
                       views.setOnClickPendingIntent(R.id.widget_root, openPi);
 
-                      Intent play = new Intent(context, IqamaWidgetProvider.class);
-                      play.setAction(ACTION_PLAY);
-                      play.putExtra("audioFile", data.optString("adhanAudio", "makkah.mp3"));
-                      PendingIntent playPi = PendingIntent.getBroadcast(context, 8200 + id, play, flags());
-                      views.setOnClickPendingIntent(R.id.widget_adhan_button, playPi);
                       manager.updateAppWidget(id, views);
                   }
               }
