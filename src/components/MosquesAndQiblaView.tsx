@@ -30,6 +30,7 @@ interface MosquesAndQiblaViewProps {
   onUpdateAutoSilentSettings: (settings: AutoSilentSettings) => void;
   customMosques: CustomMosque[];
   onAddCustomMosque: (mosque: CustomMosque) => void;
+  onCurrentLocationDetected: (lat: number, lng: number) => void;
   onDeleteCustomMosque: (id: string) => void;
   isSimulatedInsideMosque: boolean;
   onToggleSimulateInside: () => void;
@@ -44,6 +45,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   onUpdateAutoSilentSettings,
   customMosques,
   onAddCustomMosque,
+  onCurrentLocationDetected,
   onDeleteCustomMosque,
   isSimulatedInsideMosque,
   onToggleSimulateInside,
