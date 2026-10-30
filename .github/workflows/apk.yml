@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "master", "fix/adhan-notifications-silent-mode", "fix/native-home-screen-widget" ]
+    branches: [ "main", "master", "fix/adhan-notifications-silent-mode", "fix/native-home-screen-widget", "fix/widget-prayer-card-v2" ]
   workflow_dispatch:
 
 permissions:
@@ -1193,6 +1193,9 @@ jobs:
               }
           }
           EOF
+
+      - name: Apply verified prayer widget v2 fixes
+        run: python3 scripts/fix-native-widget-v2.py
 
       - name: Build APK with Gradle
 
