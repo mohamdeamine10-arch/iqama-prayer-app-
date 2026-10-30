@@ -227,10 +227,38 @@ export default function App() {
   // Native ringer state is independent from the selected Adhan sound.
   const ringerSilentByMosqueRef = useRef(false);
   const dndPromptedRef = useRef(false);
+  // Manual cancellation stays in effect until the user leaves this mosque/prayer window.
+  const manualSilentDismissedRef = useRef(false);
+
+  const handleCancelMosqueSilent = () => {
+    const native = (window as any).AndroidNative;
+    if (!native?.setRingerSilent) {
+      setToastMessage('تعذر التحكم في وضع الرنين على هذا الجهاز');
+      return;
+    }
+    try {
+      const result = native.setRingerSilent(false);
+      if (result === 'OK') {
+        ringerSilentByMosqueRef.current = false;
+        manualSilentDismissedRef.current = true;
+        setToastMessage('تم إلغاء الصامت يدوياً واستعادة وضع الرنين');
+      } else if (result === 'NEEDS_DND_PERMISSION') {
+        setShowDndPermissionPrompt(true);
+      } else {
+        setToastMessage('لم يتم تغيير وضع الرنين. تحقق من صلاحية عدم الإزعاج');
+      }
+    } catch {
+      setToastMessage('تعذر إلغاء الصامت. حاول مرة أخرى');
+    }
+    setTimeout(() => setToastMessage(null), 3500);
+  };
 
   useEffect(() => {
     const native = (window as any).AndroidNative;
-    if (geofenceStatus.shouldSilence) {
+    if (!geofenceStatus.shouldSilence) {
+      manualSilentDismissedRef.current = false;
+    }
+    if (geofenceStatus.shouldSilence && !manualSilentDismissedRef.current) {
       if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
         try {
           const result = native.setRingerSilent(true);
@@ -656,9 +684,7 @@ export default function App() {
           </div>
 
           <button
-            onClick={() => {
-              setIsSimulatedInsideMosque(false);
-            }}
+            onClick={handleCancelMosqueSilent}
             className="px-2.5 py-1 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 text-[11px] font-bold text-emerald-200 border border-emerald-600/40 shrink-0"
           >
             إلغاء الصامت
