@@ -977,7 +977,7 @@ jobs:
           import android.graphics.Canvas;
           import android.graphics.Paint;
           import android.graphics.RectF;
-          import android.graphics.Color;
+          import android.graphics.Color;\n          import android.util.TypedValue;
           import android.widget.RemoteViews;
           import org.json.JSONObject;
 
@@ -1011,11 +1011,11 @@ jobs:
                       views.setTextViewText(R.id.widget_prayer_time, data.optString("prayerTime", "--:--"));
                       int progress = Math.max(0, Math.min(100, data.optInt("progressPercent", 0)));
                       views.setTextViewText(R.id.widget_progress_label, "انقضى " + progress + "%");
-                      int ringSize = (int) (190 * context.getResources().getDisplayMetrics().density);
+                      android.os.Bundle options = manager.getAppWidgetOptions(id);\n                      int minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);\n                      int maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, minWidth);\n                      int minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180);\n                      int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight);\n                      float density = context.getResources().getDisplayMetrics().density;\n                      int availableWidthDp = Math.max(120, Math.min(minWidth, maxWidth) - 16);\n                      int availableHeightDp = Math.max(100, Math.min(minHeight, maxHeight) - 48);\n                      int ringDp = Math.max(112, Math.min(availableHeightDp, availableWidthDp / 2));\n                      int ringSize = (int) (ringDp * density);\n                      float scale = Math.max(0.78f, Math.min(1.35f, ringDp / 150f));\n                      views.setTextViewTextSize(R.id.widget_now_label, TypedValue.COMPLEX_UNIT_SP, 16f * scale);\n                      views.setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, 30f * scale);\n                      views.setTextViewTextSize(R.id.widget_progress_label, TypedValue.COMPLEX_UNIT_SP, 16f * scale);\n                      views.setTextViewTextSize(R.id.widget_prayer_heading, TypedValue.COMPLEX_UNIT_SP, 18f * scale);\n                      views.setTextViewTextSize(R.id.widget_prayer_name, TypedValue.COMPLEX_UNIT_SP, 34f * scale);\n                      views.setTextViewTextSize(R.id.widget_prayer_time, TypedValue.COMPLEX_UNIT_SP, 30f * scale);\n                      views.setTextViewTextSize(R.id.widget_iqama_label, TypedValue.COMPLEX_UNIT_SP, 16f * scale);\n                      views.setTextViewTextSize(R.id.widget_iqama_time, TypedValue.COMPLEX_UNIT_SP, 16f * scale);\n                      views.setTextViewTextSize(R.id.widget_countdown_label, TypedValue.COMPLEX_UNIT_SP, 16f * scale);\n                      views.setTextViewTextSize(R.id.widget_countdown, TypedValue.COMPLEX_UNIT_SP, 20f * scale);
                       Bitmap ring = Bitmap.createBitmap(ringSize, ringSize, Bitmap.Config.ARGB_8888);
                       Canvas canvas = new Canvas(ring);
                       Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                      float stroke = 7f * context.getResources().getDisplayMetrics().density;
+                      float stroke = Math.max(4f, 6f * density);
                       RectF oval = new RectF(stroke, stroke, ringSize - stroke, ringSize - stroke);
                       paint.setStyle(Paint.Style.STROKE);
                       paint.setStrokeWidth(stroke);
@@ -1043,7 +1043,7 @@ jobs:
                   }
               }
 
-              private static int flags() {
+              @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int appWidgetId, android.os.Bundle newOptions) {\n                  super.onAppWidgetOptionsChanged(context, manager, appWidgetId, newOptions);\n                  onUpdate(context, manager, new int[]{appWidgetId});\n              }\n\n              private static int flags() {
                   int value = PendingIntent.FLAG_UPDATE_CURRENT;
                   if (Build.VERSION.SDK_INT >= 23) value |= PendingIntent.FLAG_IMMUTABLE;
                   return value;
