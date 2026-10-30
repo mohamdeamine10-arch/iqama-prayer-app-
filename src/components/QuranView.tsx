@@ -1,0 +1,339 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check } from 'lucide-react';
+import { SURAH_LIST, PRELOADED_SURAHS } from '../data/quranData';
+import { SurahSummary, Ayah } from '../types';
+
+export const QuranView: React.FC = () => {
+  const [search, setSearch] = useState('');
+  const [selectedSurah, setSelectedSurah] = useState<SurahSummary | null>(null);
+  const [ayahs, setAyahs] = useState<Ayah[]>([]);
+  const [isLoadingAyahs, setIsLoadingAyahs] = useState(false);
+  const [fontSize, setFontSize] = useState<number>(22); // px
+  const [bookmarkedSurahNumber, setBookmarkedSurahNumber] = useState<number | null>(() => {
+    try {
+      const saved = localStorage.getItem('iqama_quran_bookmark');
+      return saved ? parseInt(saved, 10) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Audio state
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [currentAyahPlaying, setCurrentAyahPlaying] = useState<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Filter surahs
+  const filteredSurahs = SURAH_LIST.filter(
+    (s) =>
+      s.nameAr.includes(search) ||
+      s.nameEn.toLowerCase().includes(search.toLowerCase()) ||
+      s.number.toString().includes(search)
+  );
+
+  // Load Ayahs when Surah is opened
+  const openSurah = async (surah: SurahSummary) => {
+    setSelectedSurah(surah);
+    setIsLoadingAyahs(true);
+    stopAudio();
+
+    // Check preloaded first
+    if (PRELOADED_SURAHS[surah.number]) {
+      setAyahs(PRELOADED_SURAHS[surah.number]);
+      setIsLoadingAyahs(false);
+      return;
+    }
+
+    // Try fetching from AlQuran Cloud API
+    try {
+      const res = await fetch(`https://api.alquran.cloud/v1/surah/${surah.number}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.data && data.data.ayahs) {
+          const mapped: Ayah[] = data.data.ayahs.map((a: { number: number; numberInSurah: number; text: string }) => ({
+            number: a.number,
+            numberInSurah: a.numberInSurah,
+            textAr: a.text,
+          }));
+          setAyahs(mapped);
+          setIsLoadingAyahs(false);
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    // Fallback if offline and not in preloaded
+    setAyahs([
+      { number: 1, numberInSurah: 1, textAr: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ' },
+      { number: 2, numberInSurah: 2, textAr: 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ' },
+      { number: 3, numberInSurah: 3, textAr: 'الرَّحْمَٰنِ الرَّحِيمِ' },
+    ]);
+    setIsLoadingAyahs(false);
+  };
+
+  const handleBookmark = (surahNumber: number) => {
+    setBookmarkedSurahNumber(surahNumber);
+    try {
+      localStorage.setItem('iqama_quran_bookmark', surahNumber.toString());
+    } catch {
+      // ignore
+    }
+  };
+
+  const stopAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setIsPlayingAudio(false);
+    setCurrentAyahPlaying(null);
+  };
+
+  const toggleSurahAudio = () => {
+    if (!selectedSurah) return;
+
+    if (isPlayingAudio) {
+      stopAudio();
+      return;
+    }
+
+    // Audio stream URL (Alafasy recitation)
+    const pad3 = (n: number) => (n < 10 ? '00' + n : n < 100 ? '0' + n : '' + n);
+    const streamUrl = `https://server8.mp3quran.net/afs/${pad3(selectedSurah.number)}.mp3`;
+
+    if (!audioRef.current) {
+      audioRef.current = new Audio(streamUrl);
+    } else {
+      audioRef.current.src = streamUrl;
+    }
+
+    audioRef.current.play().then(() => {
+      setIsPlayingAudio(true);
+    }).catch(() => {
+      setIsPlayingAudio(false);
+    });
+
+    audioRef.current.onended = () => {
+      setIsPlayingAudio(false);
+    };
+  };
+
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+    };
+  }, []);
+
+  return (
+    <div className="max-w-md mx-auto px-4 py-4 space-y-4">
+      {/* If Surah is opened: Reading View */}
+      {selectedSurah ? (
+        <div className="space-y-4 animate-in fade-in duration-200">
+          {/* Reader Top Bar */}
+          <div className="flex items-center justify-between p-3 rounded-2xl bg-[#0D221A] border border-[#1F4536]">
+            <button
+              onClick={() => {
+                stopAudio();
+                setSelectedSurah(null);
+              }}
+              className="flex items-center gap-1.5 text-xs text-[#D9CCA7] hover:text-white px-2 py-1 rounded-lg"
+            >
+              <ArrowRight className="w-4 h-4" />
+              <span>فهرس السور</span>
+            </button>
+
+            <div className="text-center">
+              <h3 className="text-sm font-bold text-[#FAF8F5]">
+                سورة {selectedSurah.nameAr}
+              </h3>
+              <span className="text-[10px] text-[#D9CCA7]/60">
+                {selectedSurah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} · {selectedSurah.numberOfAyahs} آيات
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => handleBookmark(selectedSurah.number)}
+                className={`p-2 rounded-lg transition-colors ${
+                  bookmarkedSurahNumber === selectedSurah.number
+                    ? 'text-[#D4AF37] bg-[#143327]'
+                    : 'text-[#D9CCA7]/60 hover:text-white'
+                }`}
+                title="حفظ العلامة"
+              >
+                <Bookmark className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={() => setFontSize((s) => (s >= 28 ? 18 : s + 2))}
+                className="p-2 rounded-lg text-[#D9CCA7]/60 hover:text-white"
+                title="تغيير حجم الخط"
+              >
+                <Type className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Audio Player Strip */}
+          <div className="p-3 rounded-2xl bg-gradient-to-r from-[#143327] to-[#0E261D] border border-[#204939] flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Volume2 className="w-4 h-4 text-[#D4AF37]" />
+              <div>
+                <span className="text-xs font-bold text-[#FAF8F5] block">
+                  تلاوة الشيخ مشاري العفاسي
+                </span>
+                <span className="text-[10px] text-[#D9CCA7]/60">
+                  {isPlayingAudio ? 'جاري الاستماع الآن...' : 'انقر للاستماع إلى السورة كاملة'}
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={toggleSurahAudio}
+              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+                isPlayingAudio
+                  ? 'bg-[#D4AF37] text-[#07130F] shadow-lg shadow-[#D4AF37]/40'
+                  : 'bg-[#1C473A] text-[#E5C358] hover:bg-[#255C4B]'
+              }`}
+            >
+              {isPlayingAudio ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 mr-0.5" />}
+            </button>
+          </div>
+
+          {/* Basmala Banner (except Surah At-Tawba) */}
+          {selectedSurah.number !== 9 && (
+            <div className="text-center py-4 px-2">
+              <div className="font-amiri text-2xl text-[#E5C358]">
+                بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+              </div>
+            </div>
+          )}
+
+          {/* Verses Container */}
+          <div className="p-5 rounded-3xl bg-[#0D221A] border border-[#1F4536] text-[#FAF8F5] space-y-4">
+            {isLoadingAyahs ? (
+              <div className="text-center py-12 text-xs text-[#D9CCA7]/60">
+                جاري تحميل آيات السورة الكريمة...
+              </div>
+            ) : (
+              <div
+                className="font-amiri leading-[2.6] text-justify select-text"
+                style={{ fontSize: `${fontSize}px` }}
+              >
+                {ayahs.map((ayah) => {
+                  // If verse starts with basmala and it's not Fatiha, trim basmala for inline flow
+                  let cleanText = ayah.textAr;
+                  if (selectedSurah.number !== 1 && ayah.numberInSurah === 1 && cleanText.startsWith('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ')) {
+                    cleanText = cleanText.replace('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', '').trim();
+                  }
+
+                  return (
+                    <span key={ayah.number} className="inline">
+                      <span>{cleanText} </span>
+                      <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans font-bold tabular-nums align-middle">
+                        {ayah.numberInSurah}
+                      </span>{' '}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* SURAH LIST DIRECTORY */
+        <div className="space-y-3 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold text-[#FAF8F5]">فهرس سور القرآن الكريم</h3>
+            <span className="text-xs text-[#D9CCA7]/60">114 سورة</span>
+          </div>
+
+          {/* Search bar */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#D9CCA7]/50 absolute right-3.5 top-3" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ابحث برقم أو اسم السورة..."
+              className="w-full pr-10 pl-4 py-2 rounded-xl bg-[#081812] border border-[#1B4031] text-[#FAF8F5] text-sm placeholder-[#D9CCA7]/40 focus:outline-none focus:border-[#D4AF37]/60"
+            />
+          </div>
+
+          {/* Bookmark Quick Access */}
+          {bookmarkedSurahNumber && (
+            <div
+              onClick={() => {
+                const s = SURAH_LIST.find((item) => item.number === bookmarkedSurahNumber);
+                if (s) openSurah(s);
+              }}
+              className="p-3 rounded-2xl bg-gradient-to-r from-[#173D2F] to-[#112A20] border border-[#D4AF37]/40 flex items-center justify-between cursor-pointer hover:border-[#D4AF37] transition-all"
+            >
+              <div className="flex items-center gap-2.5">
+                <Bookmark className="w-4 h-4 text-[#D4AF37]" />
+                <div>
+                  <span className="text-xs font-bold text-[#FAF8F5] block">
+                    آخر موضع قراءة محفوظ
+                  </span>
+                  <span className="text-[11px] text-[#D9CCA7]/80">
+                    سورة {SURAH_LIST.find((s) => s.number === bookmarkedSurahNumber)?.nameAr}
+                  </span>
+                </div>
+              </div>
+              <span className="text-xs text-[#D4AF37] font-semibold">متابعة ←</span>
+            </div>
+          )}
+
+          {/* Surahs List */}
+          <div className="divide-y divide-[#17382B]/40 rounded-2xl bg-[#0D221A] border border-[#1F4536] overflow-hidden">
+            {filteredSurahs.map((surah) => {
+              const isBookmarked = bookmarkedSurahNumber === surah.number;
+
+              return (
+                <div
+                  key={surah.number}
+                  onClick={() => openSurah(surah)}
+                  className="flex items-center justify-between p-3.5 hover:bg-[#122A21] cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    {/* Surah Number Box */}
+                    <div className="w-9 h-9 rounded-xl bg-[#071510] border border-[#183B2E] text-xs font-mono font-bold text-[#E5C358] flex items-center justify-center shrink-0 tabular-nums">
+                      {surah.number}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-bold text-[#FAF8F5]">
+                          سورة {surah.nameAr}
+                        </span>
+                        {isBookmarked && (
+                          <Bookmark className="w-3 h-3 text-[#D4AF37] fill-[#D4AF37]" />
+                        )}
+                      </div>
+
+                      <div className="text-[11px] text-[#D9CCA7]/60 flex items-center gap-1.5 mt-0.5">
+                        <span>{surah.englishTranslation}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{surah.numberOfAyahs} آية</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{surah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <span className="text-xs font-serif text-[#D4AF37]">
+                    قراءة ←
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,667 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Header } from './components/Header';
+import { NextPrayerCard } from './components/NextPrayerCard';
+import { PrayerList } from './components/PrayerList';
+import { QiyamCard } from './components/QiyamCard';
+import { BottomNav, MainTab } from './components/BottomNav';
+import { QuranView } from './components/QuranView';
+import { MosquesAndQiblaView } from './components/MosquesAndQiblaView';
+import { SettingsView } from './components/SettingsView';
+import { CitySelectorModal } from './components/CitySelectorModal';
+import { MonthlyCalendarModal } from './components/MonthlyCalendarModal';
+import { AndroidApkModal } from './components/AndroidApkModal';
+import { AndroidWidgetView } from './components/AndroidWidgetView';
+import { AdhanSelectorModal } from './components/AdhanSelectorModal';
+import { AdhkarCard } from './components/AdhkarCard';
+
+import { City, CustomMosque, PrayerId, UserPreferences, AutoSilentSettings } from './types';
+import { findCityById, getRecommendedMethodForCountry } from './data/cities';
+import { findMuezzinById } from './data/adhanMuezzins';
+import { loadUserPreferences, saveUserPreferences } from './utils/storage';
+import {
+  calculateDayPrayerTimes,
+  CALCULATION_METHODS,
+  getProcessedPrayerTimes,
+} from './utils/prayerEngine';
+import { getHijriDate, formatGregorianArabic } from './utils/hijriCalendar';
+import {
+  playAdhanByType,
+  stopAnyActiveAudio,
+  triggerHaptic,
+  showPrayerNotification,
+  subscribeAudioState,
+} from './utils/audioNotification';
+import { LocationResult } from './utils/locationService';
+import { evaluateMosqueGeofence } from './utils/silentModeService';
+import { fetchNearbyMosques } from './data/mosquesData';
+import { VolumeX } from 'lucide-react';
+
+export default function App() {
+  // Preferences
+  const [preferences, setPreferences] = useState<UserPreferences>(() => loadUserPreferences());
+
+  // Navigation
+  const [activeTab, setActiveTab] = useState<MainTab>('home');
+
+  // Modals
+  const [isCityModalOpen, setIsCityModalOpen] = useState(false);
+  const [isMonthlyCalendarOpen, setIsMonthlyCalendarOpen] = useState(false);
+  const [isApkModalOpen, setIsApkModalOpen] = useState(false);
+  const [isAdhanModalOpen, setIsAdhanModalOpen] = useState(false);
+  const [adhanModalPrayerId, setAdhanModalPrayerId] = useState<PrayerId | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Live Time
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  // Audio preview state
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+
+  // Auto-Silent geofence state & simulation
+  const [isSimulatedInsideMosque, setIsSimulatedInsideMosque] = useState(false);
+  const [mosquesList, setMosquesList] = useState<any[]>([]);
+
+  // Prayer alarm fired tracking
+  const lastTriggeredPrayerRef = useRef<string | null>(null);
+
+  // Previous sound mode saved before entering silent mosque
+  const previousSoundModeRef = useRef<string>(preferences.adhanSound);
+
+  // Subscribe to audio state
+  useEffect(() => {
+    const unsub = subscribeAudioState((playing) => {
+      setIsPlayingAudio(playing);
+    });
+    return unsub;
+  }, []);
+
+  // Save preferences whenever they change
+  useEffect(() => {
+    saveUserPreferences(preferences);
+  }, [preferences]);
+
+  // Live timer tick every second
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Determine current active coordinates & city
+  const currentCity = useMemo(() => {
+    return findCityById(preferences.selectedCityId);
+  }, [preferences.selectedCityId]);
+
+  const activeLat = preferences.customCoords?.lat ?? currentCity.lat;
+  const activeLng = preferences.customCoords?.lng ?? currentCity.lng;
+  const customCoordsName = preferences.customCoords?.cityName ?? null;
+  const currentCountryName = preferences.customCoords?.countryName || currentCity.countryAr;
+  const currentCountryCode = preferences.customCoords?.countryCode || currentCity.countryCode;
+
+  // Recommended official calculation method for current country
+  const recommendedMethodId = useMemo(() => {
+    return getRecommendedMethodForCountry(currentCountryCode, currentCountryName);
+  }, [currentCountryCode, currentCountryName]);
+
+  // If auto method selection is enabled and country changes, auto-set method
+  useEffect(() => {
+    if (preferences.autoMethodSelection && preferences.methodId !== recommendedMethodId) {
+      setPreferences((prev) => ({
+        ...prev,
+        methodId: recommendedMethodId,
+      }));
+    }
+  }, [preferences.autoMethodSelection, recommendedMethodId]);
+
+  // Selected calculation method
+  const currentMethod = useMemo(() => {
+    return (
+      CALCULATION_METHODS.find((m) => m.id === preferences.methodId) ||
+      CALCULATION_METHODS[0]
+    );
+  }, [preferences.methodId]);
+
+  // Astronomical calculations
+  const prayerTimesData = useMemo(() => {
+    const tzOffsetHours = -currentTime.getTimezoneOffset() / 60;
+
+    // Today
+    const todayRaw = calculateDayPrayerTimes(
+      currentTime,
+      activeLat,
+      activeLng,
+      tzOffsetHours,
+      currentMethod,
+      preferences.asrMethod
+    );
+
+    // Tomorrow
+    const tomorrowDate = new Date(currentTime.getTime() + 86400000);
+    const tomorrowRaw = calculateDayPrayerTimes(
+      tomorrowDate,
+      activeLat,
+      activeLng,
+      tzOffsetHours,
+      currentMethod,
+      preferences.asrMethod
+    );
+
+    // Yesterday
+    const yesterdayDate = new Date(currentTime.getTime() - 86400000);
+    const yesterdayRaw = calculateDayPrayerTimes(
+      yesterdayDate,
+      activeLat,
+      activeLng,
+      tzOffsetHours,
+      currentMethod,
+      preferences.asrMethod
+    );
+
+    return getProcessedPrayerTimes(
+      currentTime,
+      todayRaw,
+      tomorrowRaw,
+      yesterdayRaw,
+      preferences
+    );
+  }, [currentTime, activeLat, activeLng, currentMethod, preferences]);
+
+  // Dates
+  const hijriDate = useMemo(() => {
+    return getHijriDate(currentTime, preferences.hijriOffset);
+  }, [currentTime, preferences.hijriOffset]);
+
+  const gregorianDate = useMemo(() => {
+    return formatGregorianArabic(currentTime);
+  }, [currentTime]);
+
+  // Load mosques for geofencing
+  useEffect(() => {
+    fetchNearbyMosques(activeLat, activeLng)
+      .then((data) => setMosquesList(data))
+      .catch(() => {});
+  }, [activeLat, activeLng]);
+
+  // Evaluate Mosque Geofence (Auto Silent Mode)
+  const geofenceStatus = useMemo(() => {
+    if (isSimulatedInsideMosque) {
+      return {
+        isInsideMosque: true,
+        closestMosque: preferences.customMosques[0] || mosquesList[0] || { nameAr: 'مسجد الحي' },
+        distanceMeters: 25,
+        shouldSilence: true,
+        activePrayerName: 'وقت الصلاة المفروضة',
+        restoreAt: new Date(Date.now() + preferences.autoSilent.durationMinutes * 60000),
+      };
+    }
+    return evaluateMosqueGeofence(
+      activeLat,
+      activeLng,
+      mosquesList,
+      preferences.customMosques,
+      prayerTimesData.prayers,
+      preferences.autoSilent,
+      currentTime
+    );
+  }, [
+    isSimulatedInsideMosque,
+    activeLat,
+    activeLng,
+    mosquesList,
+    preferences.customMosques,
+    prayerTimesData.prayers,
+    preferences.autoSilent,
+    currentTime,
+  ]);
+
+  // Handle auto-silent toggle based on geofence
+  useEffect(() => {
+    if (geofenceStatus.shouldSilence && preferences.adhanSound !== 'silent') {
+      previousSoundModeRef.current = preferences.adhanSound;
+      setPreferences((prev) => ({
+        ...prev,
+        adhanSound: 'silent',
+      }));
+      triggerHaptic('silent');
+      showPrayerNotification(
+        'تم تفعيل وضع المسجد الصامت',
+        `أنت الآن في ${geofenceStatus.closestMosque?.nameAr || 'المسجد'}. تم كتم صوت الهاتف تلقائياً أثناء الصلاة.`
+      );
+    } else if (!geofenceStatus.shouldSilence && preferences.adhanSound === 'silent' && previousSoundModeRef.current !== 'silent') {
+      setPreferences((prev) => ({
+        ...prev,
+        adhanSound: previousSoundModeRef.current as any,
+      }));
+      triggerHaptic('tap');
+    }
+  }, [geofenceStatus.shouldSilence]);
+
+  // Foreground Prayer Alarm Checker
+  useEffect(() => {
+    const next = prayerTimesData.nextPrayer;
+    const diffSeconds = prayerTimesData.nextPrayerCountdownSeconds;
+
+    if (diffSeconds <= 2 && diffSeconds >= 0) {
+      const triggerKey = `${next.id}-${next.time.toISOString()}`;
+      if (lastTriggeredPrayerRef.current !== triggerKey) {
+        lastTriggeredPrayerRef.current = triggerKey;
+
+        const isAlarmOn = preferences.prayerAlarmToggles[next.id] ?? true;
+        if (isAlarmOn && preferences.adhanSound !== 'silent') {
+          const soundForPrayer =
+            next.id === 'fajr' && preferences.prayerAdhans?.fajr
+              ? preferences.prayerAdhans.fajr
+              : preferences.adhanSound;
+          playAdhanByType(soundForPrayer, preferences.customAdhanAudio?.dataUrl);
+          if (preferences.vibrate) {
+            triggerHaptic('alarm');
+          }
+          if (preferences.notificationEnabled) {
+            showPrayerNotification(
+              `حان الآن موعد أذان ${next.nameAr}`,
+              `الله أكبر، حان وقت صلاة ${next.nameAr} في ${customCoordsName || currentCity.nameAr}`
+            );
+          }
+        }
+      }
+    }
+  }, [prayerTimesData, preferences, currentCity.nameAr, customCoordsName]);
+
+  // Today's prayer completion logs
+  const todayDateKey = useMemo(() => {
+    return new Date().toISOString().split('T')[0];
+  }, [currentTime]);
+
+  const todayPrayerLogs = preferences.prayerLogs?.[todayDateKey] || {};
+
+  const handleTogglePrayerCompleted = (prayerId: PrayerId) => {
+    setPreferences((prev) => {
+      const currentDayLogs = prev.prayerLogs?.[todayDateKey] || {};
+      const updatedDayLogs = {
+        ...currentDayLogs,
+        [prayerId]: !currentDayLogs[prayerId],
+      };
+      return {
+        ...prev,
+        prayerLogs: {
+          ...prev.prayerLogs,
+          [todayDateKey]: updatedDayLogs,
+        },
+      };
+    });
+  };
+
+  const handleShareTimes = () => {
+    const cityName = customCoordsName || currentCity.nameAr;
+    const shareText = `🕌 مواقيت الصلاة اليوم في ${cityName} (${hijriDate.formatted}):
+الفجر: ${prayerTimesData.prayers.find((p) => p.id === 'fajr')?.timeFormatted}
+الشروق: ${prayerTimesData.sunriseFormatted}
+الظهر: ${prayerTimesData.prayers.find((p) => p.id === 'dhuhr')?.timeFormatted}
+العصر: ${prayerTimesData.prayers.find((p) => p.id === 'asr')?.timeFormatted}
+المغرب: ${prayerTimesData.prayers.find((p) => p.id === 'maghrib')?.timeFormatted}
+العشاء: ${prayerTimesData.prayers.find((p) => p.id === 'isha')?.timeFormatted}
+قيام الليل (الثلث الأخير): ${prayerTimesData.lastThirdFormatted}
+— تطبيق إقامة لمواقيت الصلاة`;
+
+    if (navigator.share) {
+      navigator.share({ title: `مواقيت الصلاة - ${cityName}`, text: shareText }).catch(() => {});
+    } else {
+      navigator.clipboard.writeText(shareText);
+      setToastMessage('تم نسخ جدول مواقيت الصلاة بنجاح لمشاركته!');
+      setTimeout(() => setToastMessage(null), 3000);
+    }
+  };
+
+  // Handlers
+  const handleSelectCity = (city: City) => {
+    const recommended = city.recommendedMethodId;
+    setPreferences((prev) => ({
+      ...prev,
+      selectedCityId: city.id,
+      customCoords: null,
+      useGps: false,
+      methodId: prev.autoMethodSelection ? recommended : prev.methodId,
+    }));
+  };
+
+  const handleAutoLocated = (loc: LocationResult) => {
+    setPreferences((prev) => ({
+      ...prev,
+      useGps: loc.source === 'gps',
+      customCoords: {
+        lat: loc.lat,
+        lng: loc.lng,
+        cityName: loc.cityName,
+        countryName: loc.countryName,
+        countryCode: loc.countryCode,
+      },
+      methodId: prev.autoMethodSelection ? loc.recommendedMethodId : prev.methodId,
+    }));
+  };
+
+  const handleSetCustomCoords = (lat: number, lng: number, name: string) => {
+    setPreferences((prev) => ({
+      ...prev,
+      useGps: false,
+      customCoords: {
+        lat,
+        lng,
+        cityName: name,
+      },
+    }));
+  };
+
+  const handleToggleAlarm = (id: PrayerId) => {
+    triggerHaptic('tap');
+    setPreferences((prev) => ({
+      ...prev,
+      prayerAlarmToggles: {
+        ...prev.prayerAlarmToggles,
+        [id]: !prev.prayerAlarmToggles[id],
+      },
+    }));
+  };
+
+  const handleToggleNextPrayerAlarm = () => {
+    handleToggleAlarm(prayerTimesData.nextPrayer.id);
+  };
+
+  const nextPrayerSoundId =
+    prayerTimesData.nextPrayer.id === 'fajr' && preferences.prayerAdhans?.fajr
+      ? preferences.prayerAdhans.fajr
+      : preferences.adhanSound;
+
+  const activeMuezzinName = useMemo(() => {
+    if (nextPrayerSoundId === 'silent') return 'صامت';
+    if (nextPrayerSoundId === 'chime') return 'جرس إسلامي';
+    if (nextPrayerSoundId === 'beep') return 'تنبيه رقمي';
+    if (nextPrayerSoundId === 'custom') {
+      return preferences.customAdhanAudio?.name || 'ملف صوتي خاص';
+    }
+    return findMuezzinById(nextPrayerSoundId)?.nameAr || 'المسجد الحرام بمكة';
+  }, [nextPrayerSoundId, preferences.customAdhanAudio]);
+
+  const handlePlayAdhanPreview = async () => {
+    if (preferences.adhanSound === 'silent') {
+      triggerHaptic('tap');
+      setToastMessage('وضع الصوت الحالي صامت');
+      setTimeout(() => setToastMessage(null), 2500);
+      return;
+    }
+    triggerHaptic('tap');
+    await playAdhanByType(nextPrayerSoundId, preferences.customAdhanAudio?.dataUrl);
+  };
+
+  const handleSelectAdhanSound = (
+    soundId: string,
+    customAudio?: { name: string; dataUrl: string } | null
+  ) => {
+    const selectedName =
+      soundId === 'custom'
+        ? customAudio?.name || 'ملف صوتي خاص'
+        : findMuezzinById(soundId)?.nameAr || '';
+
+    if (adhanModalPrayerId === 'fajr') {
+      setPreferences((prev) => ({
+        ...prev,
+        prayerAdhans: {
+          ...(prev.prayerAdhans || {}),
+          fajr: soundId,
+        },
+        ...(customAudio !== undefined ? { customAdhanAudio: customAudio } : {}),
+      }));
+      setToastMessage(`تم حفظ صوت أذان الفجر: ${selectedName}`);
+    } else {
+      setPreferences((prev) => ({
+        ...prev,
+        adhanSound: soundId,
+        ...(customAudio !== undefined ? { customAdhanAudio: customAudio } : {}),
+      }));
+      setToastMessage(`تم حفظ المؤذن: ${selectedName}`);
+    }
+    setTimeout(() => setToastMessage(null), 3000);
+  };
+
+  const handleStopAudio = () => {
+    stopAnyActiveAudio();
+  };
+
+  const handleToggleGlobalMute = () => {
+    triggerHaptic('tap');
+    setPreferences((prev) => ({
+      ...prev,
+      adhanSound: prev.adhanSound === 'silent' ? 'makkah_haram' : 'silent',
+    }));
+  };
+
+  const handleAddCustomMosque = (mosque: CustomMosque) => {
+    setPreferences((prev) => ({
+      ...prev,
+      customMosques: [mosque, ...prev.customMosques],
+    }));
+  };
+
+  const handleDeleteCustomMosque = (id: string) => {
+    setPreferences((prev) => ({
+      ...prev,
+      customMosques: prev.customMosques.filter((m) => m.id !== id),
+    }));
+  };
+
+  const handleUpdateAutoSilentSettings = (newSettings: AutoSilentSettings) => {
+    setPreferences((prev) => ({
+      ...prev,
+      autoSilent: newSettings,
+    }));
+  };
+
+  // System OS AppWidget Host Mode (Only rendered when Android OS Widget Host loads ?system_widget=1)
+  const isSystemOsWidgetHost = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('system_widget') === '1';
+  }, []);
+
+  if (isSystemOsWidgetHost) {
+    return (
+      <AndroidWidgetView
+        currentTime={currentTime}
+        hijriDate={hijriDate}
+        nextPrayer={prayerTimesData.nextPrayer}
+        countdown={prayerTimesData.countdownFormatted}
+        progressRatio={prayerTimesData.progressRatio}
+        isSilentActive={geofenceStatus.shouldSilence}
+        mosqueName={geofenceStatus.closestMosque?.nameAr || null}
+        isPlayingAudio={isPlayingAudio}
+        onToggleAdhan={isPlayingAudio ? handleStopAudio : handlePlayAdhanPreview}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#07130F] text-[#FAF8F5] flex flex-col font-cairo">
+      {/* Top Application Bar with Distinctive Logo */}
+      <Header
+        currentCity={currentCity}
+        customCoordsName={customCoordsName}
+        useGps={preferences.useGps}
+        onOpenCitySelector={() => setIsCityModalOpen(true)}
+        onOpenMonthlyCalendar={() => setIsMonthlyCalendarOpen(true)}
+        onOpenApkModal={() => setIsApkModalOpen(true)}
+        isMuted={preferences.adhanSound === 'silent'}
+        onToggleMute={handleToggleGlobalMute}
+      />
+
+      {/* Floating Toast Message */}
+      {toastMessage && (
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-[#143327] border border-[#D4AF37] text-[#FAF8F5] text-xs font-bold shadow-xl animate-in fade-in duration-150">
+          {toastMessage}
+        </div>
+      )}
+
+      {/* Persistent Auto-Silent Banner if inside mosque */}
+      {geofenceStatus.shouldSilence && (
+        <div className="bg-gradient-to-r from-emerald-950 via-[#103023] to-emerald-950 border-b border-emerald-500/50 px-4 py-2 text-xs flex items-center justify-between text-emerald-200 shadow-md">
+          <div className="flex items-center gap-2">
+            <VolumeX className="w-4 h-4 text-emerald-400 animate-pulse shrink-0" />
+            <div>
+              <span className="font-bold text-white block">
+                وضع المسجد الصامت مفعّل ({geofenceStatus.closestMosque?.nameAr})
+              </span>
+              <span className="text-[10px] text-emerald-300/80">
+                تم كتم الهاتف تلقائياً لوجودك داخل نطاق المسجد أثناء الصلاة
+              </span>
+            </div>
+          </div>
+
+          <button
+            onClick={() => {
+              setIsSimulatedInsideMosque(false);
+              setPreferences((prev) => ({ ...prev, adhanSound: 'makkah_haram' }));
+            }}
+            className="px-2.5 py-1 rounded-lg bg-emerald-900/60 hover:bg-emerald-800 text-[11px] font-bold text-emerald-200 border border-emerald-600/40 shrink-0"
+          >
+            إلغاء الصامت
+          </button>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <main className="flex-1 pb-24 max-w-md w-full mx-auto">
+        {/* TAB 1: HOME SCREEN (الرئيسية) */}
+        {activeTab === 'home' && (
+          <div className="px-4 py-4 space-y-4 animate-in fade-in duration-200">
+            {/* Hero Next Prayer Card with Countdown & Progress Ring */}
+            <NextPrayerCard
+              currentTime={currentTime}
+              hijriDate={hijriDate}
+              gregorianDateString={gregorianDate.formatted}
+              nextPrayer={prayerTimesData.nextPrayer}
+              countdown={prayerTimesData.countdownFormatted}
+              progressRatio={prayerTimesData.progressRatio}
+              isPlayingAudio={isPlayingAudio}
+              onPlayAdhanPreview={handlePlayAdhanPreview}
+              onStopAudio={handleStopAudio}
+              isPrayerAlarmActive={
+                preferences.prayerAlarmToggles[prayerTimesData.nextPrayer.id] ?? true
+              }
+              onToggleAlarm={handleToggleNextPrayerAlarm}
+              activeMuezzinName={activeMuezzinName}
+              onOpenAdhanSelector={() => {
+                setAdhanModalPrayerId(
+                  prayerTimesData.nextPrayer.id === 'fajr' ? 'fajr' : null
+                );
+                setIsAdhanModalOpen(true);
+              }}
+            />
+
+            {/* Five Daily Prayers & Sunrise List */}
+            <PrayerList
+              prayers={prayerTimesData.prayers}
+              alarms={preferences.prayerAlarmToggles}
+              onToggleAlarm={handleToggleAlarm}
+              onPrayerClick={(prayer) => {
+                if (prayer.isPrayer) {
+                  setAdhanModalPrayerId(prayer.id);
+                  setIsAdhanModalOpen(true);
+                }
+              }}
+            />
+
+            {/* Morning & Evening Adhkar (أذكار الصباح والمساء) */}
+            <AdhkarCard />
+
+            {/* Night Prayers Timing & Daily Ayah */}
+            <QiyamCard
+              midnightFormatted={prayerTimesData.midnightFormatted}
+              lastThirdFormatted={prayerTimesData.lastThirdFormatted}
+              onOpenQuran={() => setActiveTab('quran')}
+            />
+          </div>
+        )}
+
+        {/* TAB 2: QURAN SCREEN (القرآن الكريم) */}
+        {activeTab === 'quran' && <QuranView />}
+
+        {/* TAB 3: MOSQUES, AUTO-SILENT & QIBLA */}
+        {activeTab === 'mosques' && (
+          <MosquesAndQiblaView
+            userLat={activeLat}
+            userLng={activeLng}
+            cityName={customCoordsName || currentCity.nameAr}
+            prayers={prayerTimesData.prayers}
+            autoSilentSettings={preferences.autoSilent}
+            onUpdateAutoSilentSettings={handleUpdateAutoSilentSettings}
+            customMosques={preferences.customMosques}
+            onAddCustomMosque={handleAddCustomMosque}
+            onDeleteCustomMosque={handleDeleteCustomMosque}
+            isSimulatedInsideMosque={isSimulatedInsideMosque}
+            onToggleSimulateInside={() => setIsSimulatedInsideMosque((prev) => !prev)}
+          />
+        )}
+
+        {/* TAB 4: SETTINGS SCREEN (الإعدادات) */}
+        {activeTab === 'settings' && (
+          <SettingsView
+            preferences={preferences}
+            onUpdatePreferences={setPreferences}
+            onOpenCitySelector={() => setIsCityModalOpen(true)}
+            onOpenApkModal={() => setIsApkModalOpen(true)}
+            onOpenAdhanModal={(prayerId) => {
+              setAdhanModalPrayerId(prayerId || null);
+              setIsAdhanModalOpen(true);
+            }}
+            currentCountryName={currentCountryName}
+            recommendedMethodId={recommendedMethodId}
+          />
+        )}
+      </main>
+
+      {/* Bottom Navigation */}
+      <BottomNav activeTab={activeTab} onChangeTab={setActiveTab} />
+
+      {/* MODALS */}
+      {/* 1. Authentic Adhan Selector Modal (Matching Salaat First 32+ Muezzins) */}
+      <AdhanSelectorModal
+        isOpen={isAdhanModalOpen}
+        onClose={() => setIsAdhanModalOpen(false)}
+        selectedSoundId={
+          adhanModalPrayerId === 'fajr'
+            ? preferences.prayerAdhans?.fajr || preferences.adhanSound
+            : preferences.adhanSound
+        }
+        customAudio={preferences.customAdhanAudio}
+        prayerId={adhanModalPrayerId}
+        onSelectSound={handleSelectAdhanSound}
+      />
+
+      {/* 4. City & GPS Selector Modal */}
+      <CitySelectorModal
+        isOpen={isCityModalOpen}
+        onClose={() => setIsCityModalOpen(false)}
+        selectedCityId={preferences.selectedCityId}
+        onSelectCity={handleSelectCity}
+        onAutoLocated={handleAutoLocated}
+        onSetCustomCoords={handleSetCustomCoords}
+        customCoordsName={customCoordsName}
+      />
+
+      {/* 5. Monthly Calendar Modal */}
+      <MonthlyCalendarModal
+        isOpen={isMonthlyCalendarOpen}
+        onClose={() => setIsMonthlyCalendarOpen(false)}
+        city={currentCity}
+        method={currentMethod}
+        asrMethod={preferences.asrMethod}
+        hijriOffset={preferences.hijriOffset}
+        timeFormat={preferences.timeFormat}
+      />
+
+      {/* 6. Android APK Packaging Modal */}
+      <AndroidApkModal
+        isOpen={isApkModalOpen}
+        onClose={() => setIsApkModalOpen(false)}
+      />
+    </div>
+  );
+}

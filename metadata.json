@@ -1,0 +1,10 @@
+{
+  "name": "Remix إقامة - مواقيت الصلاة والأذان",
+  "description": "تطبيق إسلامي احترافي لمواقيت الصلاة، الأذان، اتجاه القبلة، والقرآن الكريم بتصميم أندرويد راقٍ.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

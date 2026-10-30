@@ -1,0 +1,738 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Compass,
+  Navigation,
+  MapPin,
+  ExternalLink,
+  RefreshCw,
+  CheckCircle2,
+  ShieldAlert,
+  VolumeX,
+  Volume2,
+  Plus,
+  Trash2,
+  Sliders,
+  Sparkles,
+} from 'lucide-react';
+import { AutoSilentSettings, CustomMosque, Mosque, PrayerItem } from '../types';
+import { calculateQibla, QiblaInfo } from '../utils/qibla';
+import { fetchNearbyMosques } from '../data/mosquesData';
+import { triggerHaptic } from '../utils/audioNotification';
+import { evaluateMosqueGeofence, GeofenceEvaluation } from '../utils/silentModeService';
+import { AddMosqueModal } from './AddMosqueModal';
+
+interface MosquesAndQiblaViewProps {
+  userLat: number;
+  userLng: number;
+  cityName: string;
+  prayers: PrayerItem[];
+  autoSilentSettings: AutoSilentSettings;
+  onUpdateAutoSilentSettings: (settings: AutoSilentSettings) => void;
+  customMosques: CustomMosque[];
+  onAddCustomMosque: (mosque: CustomMosque) => void;
+  onDeleteCustomMosque: (id: string) => void;
+  isSimulatedInsideMosque: boolean;
+  onToggleSimulateInside: () => void;
+}
+
+export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
+  userLat,
+  userLng,
+  cityName,
+  prayers,
+  autoSilentSettings,
+  onUpdateAutoSilentSettings,
+  customMosques,
+  onAddCustomMosque,
+  onDeleteCustomMosque,
+  isSimulatedInsideMosque,
+  onToggleSimulateInside,
+}) => {
+  const [activeSubTab, setActiveSubTab] = useState<'qibla' | 'mosques' | 'silent'>('mosques');
+  const [qiblaInfo, setQiblaInfo] = useState<QiblaInfo>(() => calculateQibla(userLat, userLng));
+
+  // Compass state
+  const [deviceHeading, setDeviceHeading] = useState<number>(0);
+  const [hasCompassSensor, setHasCompassSensor] = useState<boolean>(false);
+  const [isCalibrated, setIsCalibrated] = useState<boolean>(false);
+  const [manualOffset, setManualOffset] = useState<number>(0);
+
+  // Mosques state
+  const [mosques, setMosques] = useState<Mosque[]>([]);
+  const [isLoadingMosques, setIsLoadingMosques] = useState<boolean>(true);
+  const [filterJumuahOnly, setFilterJumuahOnly] = useState<boolean>(false);
+  const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
+
+  // Recalculate Qibla when coordinates change
+  useEffect(() => {
+    setQiblaInfo(calculateQibla(userLat, userLng));
+  }, [userLat, userLng]);
+
+  // Load nearby mosques
+  const loadMosques = async () => {
+    setIsLoadingMosques(true);
+    try {
+      const data = await fetchNearbyMosques(userLat, userLng);
+      setMosques(data);
+    } catch {
+      // ignore
+    } finally {
+      setIsLoadingMosques(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMosques();
+  }, [userLat, userLng]);
+
+  // Mobile Device Orientation Listener
+  useEffect(() => {
+    const handleOrientation = (e: DeviceOrientationEvent) => {
+      let heading: number | null = null;
+      if ('webkitCompassHeading' in e && typeof (e as unknown as { webkitCompassHeading: number }).webkitCompassHeading === 'number') {
+        heading = (e as unknown as { webkitCompassHeading: number }).webkitCompassHeading;
+      } else if (e.alpha !== null) {
+        heading = (360 - e.alpha) % 360;
+      }
+
+      if (heading !== null) {
+        setHasCompassSensor(true);
+        setDeviceHeading(heading);
+
+        const diff = Math.abs((heading - qiblaInfo.bearing + 360) % 360);
+        const isAligned = diff <= 4 || diff >= 356;
+        if (isAligned && !isCalibrated) {
+          setIsCalibrated(true);
+          triggerHaptic('qibla');
+        } else if (!isAligned && isCalibrated) {
+          setIsCalibrated(false);
+        }
+      }
+    };
+
+    window.addEventListener('deviceorientation', handleOrientation, true);
+    if ('ondeviceorientationabsolute' in window) {
+      window.addEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
+    }
+
+    return () => {
+      window.removeEventListener('deviceorientation', handleOrientation, true);
+      if ('ondeviceorientationabsolute' in window) {
+        window.removeEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
+      }
+    };
+  }, [qiblaInfo.bearing, isCalibrated]);
+
+  const currentHeading = hasCompassSensor ? deviceHeading : manualOffset;
+  const needleRotation = (qiblaInfo.bearing - currentHeading + 360) % 360;
+  const isAlignedWithQibla = Math.abs(needleRotation) <= 4 || Math.abs(needleRotation - 360) <= 4;
+
+  // Real Geofence Evaluation
+  const simulatedClosestMosque: Mosque = customMosques[0]
+    ? {
+        id: customMosques[0].id,
+        nameAr: customMosques[0].nameAr,
+        distanceMeters: 25,
+        lat: customMosques[0].lat,
+        lng: customMosques[0].lng,
+        addressAr: customMosques[0].addressAr,
+        hasJumuah: customMosques[0].hasJumuah,
+        hasWomenSection: customMosques[0].hasWomenSection,
+        hasParking: customMosques[0].hasParking,
+        isCustom: true,
+      }
+    : mosques[0] || {
+        id: 'mock',
+        nameAr: 'مسجد الحي',
+        distanceMeters: 25,
+        lat: userLat,
+        lng: userLng,
+        hasJumuah: true,
+        hasWomenSection: true,
+        hasParking: true,
+      };
+
+  const geofenceResult: GeofenceEvaluation = isSimulatedInsideMosque
+    ? {
+        isInsideMosque: true,
+        closestMosque: simulatedClosestMosque,
+        distanceMeters: 25,
+        shouldSilence: true,
+        activePrayerName: 'وقت الصلاة المفروضة',
+        restoreAt: new Date(Date.now() + autoSilentSettings.durationMinutes * 60000),
+      }
+    : evaluateMosqueGeofence(userLat, userLng, mosques, customMosques, prayers, autoSilentSettings);
+
+  const combinedMosques: Mosque[] = [
+    ...customMosques.map((cm) => ({
+      id: cm.id,
+      nameAr: cm.nameAr,
+      distanceMeters: Math.round(
+        6371000 *
+          2 *
+          Math.asin(
+            Math.sqrt(
+              Math.pow(Math.sin(((cm.lat - userLat) * Math.PI) / 360), 2) +
+                Math.cos((userLat * Math.PI) / 180) *
+                  Math.cos((cm.lat * Math.PI) / 180) *
+                  Math.pow(Math.sin(((cm.lng - userLng) * Math.PI) / 360), 2)
+            )
+          )
+      ),
+      lat: cm.lat,
+      lng: cm.lng,
+      addressAr: cm.addressAr,
+      hasJumuah: cm.hasJumuah,
+      hasWomenSection: cm.hasWomenSection,
+      hasParking: cm.hasParking,
+      isCustom: true,
+    })),
+    ...mosques,
+  ];
+
+  const filteredMosques = filterJumuahOnly
+    ? combinedMosques.filter((m) => m.hasJumuah)
+    : combinedMosques;
+
+  return (
+    <div className="max-w-md mx-auto px-4 py-4 space-y-4">
+      {/* Segmented Sub-Tab Switcher */}
+      <div className="flex items-center p-1 rounded-2xl bg-[#0D221A] border border-[#1F4536]">
+        <button
+          onClick={() => setActiveSubTab('mosques')}
+          className={`flex-1 py-2 px-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all ${
+            activeSubTab === 'mosques'
+              ? 'bg-[#184232] text-[#D4AF37] shadow-md border border-[#D4AF37]/30'
+              : 'text-[#D9CCA7]/70 hover:text-[#FAF8F5]'
+          }`}
+        >
+          <MapPin className="w-4 h-4" />
+          <span>المساجد</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('silent')}
+          className={`flex-1 py-2 px-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all ${
+            activeSubTab === 'silent'
+              ? 'bg-[#184232] text-[#D4AF37] shadow-md border border-[#D4AF37]/30'
+              : 'text-[#D9CCA7]/70 hover:text-[#FAF8F5]'
+          }`}
+        >
+          <VolumeX className="w-4 h-4 text-[#D4AF37]" />
+          <span>الصامت التلقائي</span>
+          {geofenceResult.shouldSilence && (
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('qibla')}
+          className={`flex-1 py-2 px-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all ${
+            activeSubTab === 'qibla'
+              ? 'bg-[#184232] text-[#D4AF37] shadow-md border border-[#D4AF37]/30'
+              : 'text-[#D9CCA7]/70 hover:text-[#FAF8F5]'
+          }`}
+        >
+          <Compass className="w-4 h-4" />
+          <span>القبلة</span>
+        </button>
+      </div>
+
+      {/* VIEW 1: NEARBY MOSQUES & ADD MOSQUE */}
+      {activeSubTab === 'mosques' && (
+        <div className="space-y-3 animate-in fade-in duration-200">
+          {/* Header Controls */}
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-sm font-bold text-[#FAF8F5]">المساجد والمصليات</span>
+              <span className="text-xs text-[#D9CCA7]/60 mr-1.5">({filteredMosques.length})</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setIsAddModalOpen(true)}
+                className="flex items-center gap-1 text-xs font-bold text-[#07130F] bg-gradient-to-r from-[#D4AF37] to-[#E5C358] px-3 py-1.5 rounded-xl active:scale-95 transition-all shadow-md"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>إضافة مسجد</span>
+              </button>
+
+              <button
+                onClick={loadMosques}
+                disabled={isLoadingMosques}
+                className="p-1.5 rounded-xl bg-[#0D221A] border border-[#1B4031] text-[#D9CCA7] hover:text-white"
+                title="تحديث المساجد"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoadingMosques ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+          </div>
+
+          {/* Filter Bar */}
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              onClick={() => setFilterJumuahOnly(!filterJumuahOnly)}
+              className={`px-3 py-1 rounded-lg border transition-all ${
+                filterJumuahOnly
+                  ? 'bg-[#184232] text-[#D4AF37] border-[#D4AF37]/50 font-bold'
+                  : 'bg-[#0D221A] text-[#D9CCA7]/70 border-[#1B4031]'
+              }`}
+            >
+              جوامع الجمعة فقط
+            </button>
+
+            <span className="text-[11px] text-[#D9CCA7]/50 mr-auto">
+              نطاق الصامت: {autoSilentSettings.radiusMeters}م
+            </span>
+          </div>
+
+          {/* Mosques List */}
+          {isLoadingMosques ? (
+            <div className="text-center py-12 text-xs text-[#D9CCA7]/70 flex flex-col items-center gap-2">
+              <RefreshCw className="w-6 h-6 animate-spin text-[#D4AF37]" />
+              <span>جاري استكشاف المساجد المحيطة بك...</span>
+            </div>
+          ) : filteredMosques.length === 0 ? (
+            <div className="p-8 text-center rounded-2xl bg-[#0D221A] border border-[#1F4536] text-xs text-[#D9CCA7]/70">
+              لم يتم العثور على مساجد في النطاق المباشر. يمكنك إضافة مسجد حيك بالنقر على زر &quot;إضافة مسجد&quot;.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredMosques.map((mosque) => {
+                const isInside = mosque.distanceMeters <= autoSilentSettings.radiusMeters;
+                const distanceText =
+                  mosque.distanceMeters < 1000
+                    ? `${mosque.distanceMeters} م`
+                    : `${(mosque.distanceMeters / 1000).toFixed(1)} كم`;
+
+                const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                  `${mosque.nameAr} ${mosque.lat},${mosque.lng}`
+                )}`;
+
+                return (
+                  <div
+                    key={mosque.id}
+                    className={`p-3.5 rounded-2xl border transition-all flex items-start justify-between gap-3 text-[#FAF8F5] ${
+                      isInside
+                        ? 'bg-gradient-to-r from-[#173D2F] to-[#10271E] border-emerald-500/60 shadow-lg shadow-emerald-950/40'
+                        : mosque.isCustom
+                        ? 'bg-[#0F281E] border-[#D4AF37]/40'
+                        : 'bg-[#0D221A] border-[#1F4536] hover:border-[#D4AF37]/30'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                          isInside
+                            ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/50'
+                            : mosque.isCustom
+                            ? 'bg-[#1C473A] text-[#D4AF37] border border-[#D4AF37]/40'
+                            : 'bg-[#143327] border border-[#1D4A39] text-[#D4AF37]'
+                        }`}
+                      >
+                        <MapPin className="w-5 h-5" />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="text-sm font-bold text-[#FAF8F5] leading-snug">
+                            {mosque.nameAr}
+                          </h4>
+                          {mosque.isCustom && (
+                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#184232] text-[#D4AF37] border border-[#D4AF37]/30">
+                              مسجدك المخصص
+                            </span>
+                          )}
+                          {isInside && (
+                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-900 text-emerald-300 font-bold">
+                              أنت داخل المسجد الآن
+                            </span>
+                          )}
+                        </div>
+
+                        {mosque.addressAr && (
+                          <p className="text-[11px] text-[#D9CCA7]/60 mt-0.5">
+                            {mosque.addressAr}
+                          </p>
+                        )}
+
+                        {/* Badges */}
+                        <div className="flex items-center gap-2 text-[10px] text-[#D9CCA7]/80 mt-1.5">
+                          {mosque.hasJumuah && (
+                            <span className="text-[#E5C358]">✓ جامع جمعة</span>
+                          )}
+                          {mosque.hasWomenSection && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>مصلى نساء</span>
+                            </>
+                          )}
+                          {mosque.hasParking && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>مواقف</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2 shrink-0">
+                      <span className="font-mono text-xs font-bold text-[#D4AF37] tabular-nums">
+                        {distanceText}
+                      </span>
+
+                      <div className="flex items-center gap-1.5">
+                        {mosque.isCustom && (
+                          <button
+                            onClick={() => onDeleteCustomMosque(mosque.id)}
+                            className="p-1.5 rounded-lg bg-red-950/40 text-red-400 hover:bg-red-900/60 transition-colors"
+                            title="حذف هذا المسجد"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
+                        <a
+                          href={googleMapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-[11px] font-medium text-[#FAF8F5] bg-[#143327] hover:bg-[#1A4232] border border-[#235340] px-2.5 py-1 rounded-lg transition-colors active:scale-95"
+                        >
+                          <span>خرائط</span>
+                          <ExternalLink className="w-3 h-3 text-[#D4AF37]" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW 2: AUTO-SILENT MODE SETTINGS & ACTIVE GEOFENCE STATUS */}
+      {activeSubTab === 'silent' && (
+        <div className="space-y-4 animate-in fade-in duration-200">
+          {/* Active Silent Geofence Status Card */}
+          <div
+            className={`p-4 rounded-3xl border transition-all ${
+              geofenceResult.shouldSilence
+                ? 'bg-gradient-to-br from-[#123829] via-[#0E2C20] to-[#081812] border-emerald-400/60 shadow-xl shadow-emerald-950/50'
+                : 'bg-[#0D221A] border-[#1F4536]'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                    geofenceResult.shouldSilence
+                      ? 'bg-emerald-500 text-[#07130F] shadow-md shadow-emerald-500/40 animate-pulse'
+                      : 'bg-[#143327] text-[#D4AF37]'
+                  }`}
+                >
+                  <VolumeX className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-[#FAF8F5]">
+                    {geofenceResult.shouldSilence ? 'وضع المسجد الصامت مفعّل الآن' : 'الوضع الصامت التلقائي بالمسجد'}
+                  </h4>
+                  <span className="text-[11px] text-[#D9CCA7]/70">
+                    {autoSilentSettings.enabled ? 'النظام في وضع الرصد والاستعداد' : 'الخدمة معطلة يدوياً'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Toggle Enable/Disable */}
+              <button
+                onClick={() => {
+                  onUpdateAutoSilentSettings({
+                    ...autoSilentSettings,
+                    enabled: !autoSilentSettings.enabled,
+                  });
+                  triggerHaptic('tap');
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  autoSilentSettings.enabled
+                    ? 'bg-emerald-500 text-[#07130F]'
+                    : 'bg-[#183B2E] text-[#D9CCA7]/60'
+                }`}
+              >
+                {autoSilentSettings.enabled ? 'مفعّل ✓' : 'معطّل'}
+              </button>
+            </div>
+
+            {/* Dynamic Status Details */}
+            {geofenceResult.shouldSilence ? (
+              <div className="p-3 rounded-2xl bg-[#092218] border border-emerald-500/40 space-y-1.5 text-xs">
+                <div className="flex items-center gap-1.5 text-emerald-300 font-bold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <span>أنت متواجد الآن في: {geofenceResult.closestMosque?.nameAr}</span>
+                </div>
+                <p className="text-[11px] text-emerald-200/80">
+                  تم كتم أصوات الأذان والتنبيهات تلقائياً لمنع الإزعاج أثناء أداء الصلاة.
+                  {geofenceResult.restoreAt && (
+                    <span className="block mt-0.5 text-[#E5C358] font-bold">
+                      ستتم استعادة وضع هاتفك السابق تلقائياً عند المغادرة أو بعد انتهاء وقت الصلاة.
+                    </span>
+                  )}
+                </p>
+              </div>
+            ) : (
+              <div className="p-3 rounded-2xl bg-[#081812] border border-[#193B2D] space-y-1 text-xs text-[#D9CCA7]/80">
+                <p>• يعمل التطبيق على قياس المسافة بين موقعك وأقرب مسجد لمحيطك.</p>
+                <p>• عند الدخول لنطاق {autoSilentSettings.radiusMeters} متر من المسجد أثناء وقت الصلاة، يُكتم الهاتف تلقائياً.</p>
+                <p>• تُستعاد إعدادات الصوت السابقة فور خروجك من المسجد أو بعد {autoSilentSettings.durationMinutes} دقيقة.</p>
+              </div>
+            )}
+
+            {/* Simulator Button for Instant Verification */}
+            <div className="mt-3 pt-3 border-t border-[#1C4233] flex items-center justify-between">
+              <span className="text-[11px] text-[#D9CCA7]/70">محاكاة الدخول للمسجد للتجربة:</span>
+              <button
+                onClick={onToggleSimulateInside}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  isSimulatedInsideMosque
+                    ? 'bg-red-950 text-red-300 border border-red-700/50'
+                    : 'bg-[#153A2D] text-[#D4AF37] border border-[#D4AF37]/40 hover:bg-[#1C473A]'
+                }`}
+              >
+                {isSimulatedInsideMosque ? (
+                  <>
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>إنهاء المحاكاة والخروج</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <span>تجربة تفعيل الصامت الآن</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Configurable Parameters */}
+          <div className="p-4 rounded-3xl bg-[#0D221A] border border-[#1F4536] space-y-3.5 text-xs">
+            <h4 className="font-bold text-sm text-[#E5C358] flex items-center gap-1.5">
+              <Sliders className="w-4 h-4 text-[#D4AF37]" />
+              <span>خيارات وضوابط الصامت التلقائي</span>
+            </h4>
+
+            {/* Radius */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[#FAF8F5]">نصف قطر محيط المسجد:</span>
+                <span className="font-mono font-bold text-[#D4AF37]">{autoSilentSettings.radiusMeters} متر</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[50, 100, 150, 200].map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => onUpdateAutoSilentSettings({ ...autoSilentSettings, radiusMeters: r })}
+                    className={`py-1.5 rounded-xl font-bold transition-all ${
+                      autoSilentSettings.radiusMeters === r
+                        ? 'bg-[#D4AF37] text-[#07130F]'
+                        : 'bg-[#081812] border border-[#1A3D2F] text-[#D9CCA7]/70'
+                    }`}
+                  >
+                    {r} م
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Duration */}
+            <div className="space-y-1.5 pt-2 border-t border-[#17382B]">
+              <div className="flex items-center justify-between">
+                <span className="text-[#FAF8F5]">مدة الصامت بعد دخول وقت الصلاة:</span>
+                <span className="font-mono font-bold text-[#D4AF37]">{autoSilentSettings.durationMinutes} دقيقة</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[20, 30, 40, 50].map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => onUpdateAutoSilentSettings({ ...autoSilentSettings, durationMinutes: d })}
+                    className={`py-1.5 rounded-xl font-bold transition-all ${
+                      autoSilentSettings.durationMinutes === d
+                        ? 'bg-[#D4AF37] text-[#07130F]'
+                        : 'bg-[#081812] border border-[#1A3D2F] text-[#D9CCA7]/70'
+                    }`}
+                  >
+                    {d} دقيقة
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Prayer time only switch */}
+            <div className="pt-2 border-t border-[#17382B] flex items-center justify-between">
+              <div>
+                <span className="text-[#FAF8F5] block">كتم الصوت في أوقات الصلاة فقط</span>
+                <span className="text-[10px] text-[#D9CCA7]/60 block">
+                  (عند تعطيله، سيكتم الهاتف في أي وقت تدخله فيه المسجد حتى خارج أوقات الفريضة)
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={autoSilentSettings.onlyDuringPrayerTimes}
+                onChange={(e) =>
+                  onUpdateAutoSilentSettings({
+                    ...autoSilentSettings,
+                    onlyDuringPrayerTimes: e.target.checked,
+                  })
+                }
+                className="w-4 h-4 accent-[#D4AF37] cursor-pointer shrink-0"
+              />
+            </div>
+          </div>
+
+          {/* Android Permissions & Background Geofencing Notice */}
+          <div className="p-3.5 rounded-2xl bg-[#091812] border border-[#1C4233] space-y-1.5 text-xs text-[#D9CCA7]/80">
+            <div className="flex items-center gap-1.5 text-[#E5C358] font-bold">
+              <ShieldAlert className="w-4 h-4 text-[#D4AF37]" />
+              <span>صلاحيات نظام أندرويد والعمل في الخلفية</span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-[#D9CCA7]/70">
+              داخل متصفح الويب، يعمل رصد الموقع أثناء استخدام التطبيق. ولتفعيل ميزة وضع المسجد الصامت في خلفية نظام أندرويد بالكامل أثناء قفل الهاتف:
+              <br />
+              عند تحويل التطبيق لـ APK عبر Capacitor، يتكامل النظام مع خدمة <code>GeofencingClient</code> وصلاحية الوصول لسياسة عدم الإزعاج (<code>ACCESS_NOTIFICATION_POLICY</code>) ليتحول هاتف أندرويد بالكامل لوضع الصامت (Do Not Disturb) عند عبور عتبة المسجد دون الحاجة لفتح الشاشة.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 3: QIBLA COMPASS */}
+      {activeSubTab === 'qibla' && (
+        <div className="space-y-4 animate-in fade-in duration-200">
+          <div className="rounded-3xl bg-gradient-to-b from-[#122E23] via-[#0E261D] to-[#0A1A14] border border-[#D4AF37]/30 p-6 shadow-2xl flex flex-col items-center text-center relative overflow-hidden">
+            <div className="mb-2">
+              <span className="text-xs text-[#D9CCA7]/80 block mb-0.5">زاوية القبلة من {cityName}</span>
+              <div className="flex items-center justify-center gap-2">
+                <span className="text-3xl font-extrabold font-mono text-[#E5C358] tabular-nums">
+                  {qiblaInfo.bearingRounded}°
+                </span>
+                <span className="text-sm font-bold text-[#FAF8F5]">
+                  {qiblaInfo.directionNameAr}
+                </span>
+              </div>
+              <span className="text-[11px] text-[#D9CCA7]/60 block mt-1">
+                {qiblaInfo.distanceKm.toLocaleString('en-US')} كم إلى الكعبة المشرفة
+              </span>
+            </div>
+
+            <div
+              className={`my-2 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all ${
+                isAlignedWithQibla
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 scale-105'
+                  : 'bg-[#081812] text-[#D9CCA7]/60 border border-[#1C4233]'
+              }`}
+            >
+              {isAlignedWithQibla ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>أنت تواجه القبلة الآن بشكل دقيق</span>
+                </>
+              ) : (
+                <span>قم بتدوير الهاتف باتجاه السهم الذهبي</span>
+              )}
+            </div>
+
+            {/* Compass Dial */}
+            <div className="relative w-64 h-64 my-4 flex items-center justify-center">
+              <div
+                className="absolute inset-0 rounded-full border-2 border-[#1E4D3B] bg-[#071610] shadow-inner shadow-black"
+                style={{
+                  transform: `rotate(${-currentHeading}deg)`,
+                  transition: hasCompassSensor ? 'transform 0.15s ease-out' : 'none',
+                }}
+              >
+                <div className="absolute top-1 left-1/2 -translate-x-1/2 text-xs font-extrabold text-red-500">
+                  ش
+                </div>
+                <div className="absolute top-1/2 right-2 -translate-y-1/2 text-xs font-bold text-[#D9CCA7]/60">
+                  ش
+                </div>
+                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-xs font-bold text-[#D9CCA7]/60">
+                  ج
+                </div>
+                <div className="absolute top-1/2 left-2 -translate-y-1/2 text-xs font-bold text-[#D9CCA7]/60">
+                  غ
+                </div>
+              </div>
+
+              {/* Kaaba Center Icon */}
+              <div
+                className={`relative z-10 w-14 h-14 rounded-2xl flex items-center justify-center transition-all ${
+                  isAlignedWithQibla
+                    ? 'bg-[#D4AF37] text-[#07130F] shadow-lg shadow-[#D4AF37]/50 scale-110'
+                    : 'bg-[#15382B] text-[#D4AF37] border border-[#D4AF37]/40'
+                }`}
+              >
+                <div className="w-7 h-7 bg-[#1A1A1A] border-t-2 border-[#D4AF37] rounded-sm flex items-center justify-center shadow-sm">
+                  <div className="w-1.5 h-2.5 bg-[#D4AF37]/80 rounded-t-xs" />
+                </div>
+              </div>
+
+              {/* Rotating Needle */}
+              <div
+                className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                style={{
+                  transform: `rotate(${needleRotation}deg)`,
+                  transition: hasCompassSensor ? 'transform 0.15s ease-out' : 'transform 0.3s ease-out',
+                }}
+              >
+                <div className="relative h-56 flex flex-col items-center">
+                  <div
+                    className={`w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-b-[36px] ${
+                      isAlignedWithQibla ? 'border-b-[#F3E5AB] drop-shadow-[0_0_8px_#D4AF37]' : 'border-b-[#D4AF37]'
+                    }`}
+                  />
+                  <div className="w-1.5 h-16 bg-gradient-to-b from-[#D4AF37] to-transparent" />
+                  <div className="flex-1" />
+                  <div className="w-2 h-2 rounded-full bg-[#1A382C]" />
+                </div>
+              </div>
+            </div>
+
+            {!hasCompassSensor ? (
+              <div className="w-full mt-2 p-3 rounded-2xl bg-[#091812] border border-[#1B4031] text-xs">
+                <div className="flex items-center gap-1.5 text-[#E5C358] mb-2 font-semibold">
+                  <ShieldAlert className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <span>معايرة يدوية (حساس البوصلة غير متصل بالمتصفح)</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-[10px] text-[#D9CCA7]">0°</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="360"
+                    value={manualOffset}
+                    onChange={(e) => setManualOffset(Number(e.target.value))}
+                    className="w-full accent-[#D4AF37] cursor-pointer"
+                  />
+                  <span className="text-[10px] text-[#D9CCA7]">360°</span>
+                </div>
+              </div>
+            ) : (
+              <div className="text-[11px] text-emerald-400/90 flex items-center gap-1 mt-1">
+                <Navigation className="w-3.5 h-3.5 animate-pulse" />
+                <span>حساس اتجاه الهاتف نشط ومباشر</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Add Mosque Modal */}
+      <AddMosqueModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        onAddMosque={onAddCustomMosque}
+        defaultLat={userLat}
+        defaultLng={userLng}
+      />
+    </div>
+  );
+};

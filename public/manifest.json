@@ -1,0 +1,24 @@
+{
+  "name": "إقامة - مواقيت الصلاة والأذان",
+  "short_name": "إقامة",
+  "description": "تطبيق إسلامي احترافي لمواقيت الصلاة، الأذان، أذكار الصباح والمساء، واتجاه القبلة.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07130F",
+  "theme_color": "#091A14",
+  "dir": "rtl",
+  "lang": "ar",
+  "widgets": [
+    {
+      "name": "ودجة إقامة الدائرية لمواقيت الصلاة",
+      "short_name": "مواقيت إقامة",
+      "description": "ودجة دائرية تعرض الصلاة القادمة والعد التنازلي والتاريخ الهجري على شاشة الهاتف الرئيسية",
+      "tag": "iqama-circular-prayer-widget",
+      "ms_ac_template": "/?system_widget=1",
+      "data": "/?system_widget=1",
+      "type": "application/json",
+      "auth": false,
+      "update": 60
+    }
+  ]
+}
