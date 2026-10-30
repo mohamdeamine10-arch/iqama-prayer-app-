@@ -702,10 +702,7 @@ jobs:
                   int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                   if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
                   PendingIntent pi = PendingIntent.getActivity(this, NOTIFICATION_ID, open, flags);
-                  return new NotificationCompat.Builder(this, CHANNEL)
-                      .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                      .setContentTitle("تطبيق إقامة").setContentText("الأذان قيد التشغيل")
-                      Intent stopIntent = new Intent(this, AdhanPlaybackService.class);
+                  Intent stopIntent = new Intent(this, AdhanPlaybackService.class);
                   stopIntent.setAction(ACTION_STOP);
                   int stopFlags = PendingIntent.FLAG_UPDATE_CURRENT;
                   if (Build.VERSION.SDK_INT >= 23) stopFlags |= PendingIntent.FLAG_IMMUTABLE;
