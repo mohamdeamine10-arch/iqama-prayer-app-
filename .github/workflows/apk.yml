@@ -862,10 +862,22 @@ jobs:
                   }
 
           '''
-              if "updatePrayerWidget(String widgetJson)" not in t and anchor in t:
-                  t=t.replace(anchor, method+anchor)
-              if "requestAddWidget()" not in t and anchor in t:
-                  t=t.replace(anchor, pin_method+anchor)
+              # Insert bridge methods into the inner IqamaNativeBridge class.
+              # Match Java whitespace flexibly; generated source indentation can vary.
+              import re
+              if "updatePrayerWidget(String widgetJson)" not in t or "requestAddWidget()" not in t:
+                  match = re.search(r'(?m)^([ \\t]*)@JavascriptInterface\\s+public void showNotification\\(String title, String body\\)\\s*\\{', t)
+                  if not match:
+                      raise SystemExit("ERROR: Could not locate showNotification method in IqamaNativeBridge.")
+                  indent = match.group(1)
+                  def indent_block(block):
+                      return "\\n".join((indent + line if line else "") for line in block.strip("\\n").splitlines()) + "\\n"
+                  additions = ""
+                  if "updatePrayerWidget(String widgetJson)" not in t:
+                      additions += indent_block(method)
+                  if "requestAddWidget()" not in t:
+                      additions += indent_block(pin_method)
+                  t = t[:match.start()] + additions + t[match.start():]
               f.write_text(t)
           PY
 
