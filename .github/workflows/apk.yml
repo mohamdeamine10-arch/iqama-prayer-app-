@@ -1019,10 +1019,10 @@ jobs:
                       int maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, minHeight);
                       float density = context.getResources().getDisplayMetrics().density;
                       int availableWidthDp = Math.max(120, Math.min(minWidth, maxWidth) - 16);
-                      int availableHeightDp = Math.max(100, Math.min(minHeight, maxHeight) - 48);
-                      int ringDp = Math.max(112, Math.min(availableHeightDp, availableWidthDp / 2));
+                      int availableHeightDp = Math.max(100, maxHeight - 32);
+                      int ringDp = Math.max(112, Math.min(availableHeightDp, (int)(availableWidthDp * 0.92f)));
                       int ringSize = (int) (ringDp * density);
-                      float scale = Math.max(0.78f, Math.min(1.35f, ringDp / 150f));
+                      float scale = Math.max(0.90f, Math.min(1.85f, availableHeightDp / 150f));
                       views.setTextViewTextSize(R.id.widget_now_label, TypedValue.COMPLEX_UNIT_SP, 16f * scale);
                       views.setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, 30f * scale);
                       views.setTextViewTextSize(R.id.widget_progress_label, TypedValue.COMPLEX_UNIT_SP, 16f * scale);
