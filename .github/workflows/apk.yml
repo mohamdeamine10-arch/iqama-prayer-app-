@@ -705,7 +705,19 @@ jobs:
                   return new NotificationCompat.Builder(this, CHANNEL)
                       .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                       .setContentTitle("تطبيق إقامة").setContentText("الأذان قيد التشغيل")
-                      .setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).build();
+                      Intent stopIntent = new Intent(this, AdhanPlaybackService.class);
+                  stopIntent.setAction(ACTION_STOP);
+                  int stopFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                  if (Build.VERSION.SDK_INT >= 23) stopFlags |= PendingIntent.FLAG_IMMUTABLE;
+                  PendingIntent stopPi = PendingIntent.getService(this, NOTIFICATION_ID + 1, stopIntent, stopFlags);
+                  return new NotificationCompat.Builder(this, CHANNEL)
+                      .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                      .setContentTitle("تطبيق إقامة")
+                      .setContentText("الأذان قيد التشغيل")
+                      .setStyle(new NotificationCompat.BigTextStyle().bigText("الأذان قيد التشغيل — اضغط إيقاف لإنهاء الأذان"))
+                      .setContentIntent(pi)
+                      .addAction(new NotificationCompat.Action.Builder(android.R.drawable.ic_media_pause, "إيقاف الأذان", stopPi).build())
+                      .setOngoing(true).setOnlyAlertOnce(true).build();
               }
 
               private void playAsset(String file) {
