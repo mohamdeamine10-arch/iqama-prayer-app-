@@ -557,9 +557,8 @@ jobs:
                           if (am == null) return "ERROR";
 
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && !nm.isNotificationPolicyAccessGranted()) {
-                              requestDndPermission();
-                              return "NEEDS_DND_PERMISSION";
-                          }
+                               return "NEEDS_DND_PERMISSION";
+                           }
 
                           if (enable) {
                               android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
