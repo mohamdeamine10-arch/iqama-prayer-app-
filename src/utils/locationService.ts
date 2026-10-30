@@ -153,9 +153,9 @@ export async function getSmartUserLocation(): Promise<LocationResult> {
           resolve,
           reject,
           {
-            enableHighAccuracy: false, // fast response on phones
-            timeout: 6000,
-            maximumAge: 120000,
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0,
           }
         );
       });
