@@ -43,7 +43,7 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
       () => {
         setIsLocating(false);
       },
-      { timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
 
