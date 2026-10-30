@@ -81,7 +81,7 @@ jobs:
         `أنت الآن في ${geofenceStatus.closestMosque?.nameAr || 'المسجد'}. تم تحويل الهاتف لوضع الاهتزاز/الصامت.`
       );
     } else {
-      if (w.AndroidNative?.setRingerSilent && preferences.adhanSound !== 'silent') {
+      if (w.AndroidNative?.setRingerSilent) {
         w.AndroidNative.setRingerSilent(false);
       }
     }
@@ -177,7 +177,7 @@ jobs:
               ap = re.sub(old_block_pattern, new_block, ap)
               ap = ap.replace(
                   "const handleToggleGlobalMute = () => {\n    triggerHaptic('tap');\n    setPreferences((prev) => ({\n      ...prev,\n      adhanSound: prev.adhanSound === 'silent' ? 'makkah_haram' : 'silent',\n    }));\n  };",
-                  "const handleToggleGlobalMute = () => {\n    triggerHaptic('tap');\n    const willBeSilent = preferences.adhanSound !== 'silent';\n    const w = window as any;\n    if (w.AndroidNative?.setRingerSilent) {\n      w.AndroidNative.setRingerSilent(willBeSilent);\n    }\n    setPreferences((prev) => ({\n      ...prev,\n      adhanSound: willBeSilent ? 'silent' : 'makkah_haram',\n    }));\n  };"
+                  "const handleToggleGlobalMute = () => {\n    triggerHaptic('tap');\n    setPreferences((prev) => ({\n      ...prev,\n      adhanSound: prev.adhanSound === 'silent' ? 'makkah_haram' : 'silent',\n    }));\n  };"
               )
               with open("src/App.tsx", "w", encoding="utf-8") as f:
                   f.write(ap)
@@ -712,7 +712,7 @@ jobs:
                   stopPlayback();
                   try {
                       String name = file.substring(file.lastIndexOf('/') + 1);
-                      AssetFileDescriptor afd = getAssets().openFd("audio/" + name);
+                      AssetFileDescriptor afd = getAssets().openFd("public/audio/" + name);
                       player = new MediaPlayer();
                       player.setAudioAttributes(new AudioAttributes.Builder()
                           .setUsage(AudioAttributes.USAGE_ALARM)
