@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "fix/adhan-notifications-silent-mode" ]
   workflow_dispatch:
 
 permissions:
@@ -348,13 +348,6 @@ jobs:
 
               @Override
               public void onReceive(Context context, Intent intent) {
-                  PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-                  PowerManager.WakeLock wl = null;
-                  if (pm != null) {
-                      wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Iqama:PrayerAlarmWakeLock");
-                      wl.acquire(180000L);
-                  }
-
                   String title = intent.getStringExtra("title");
                   String body = intent.getStringExtra("body");
                   boolean isAdhan = intent.getBooleanExtra("isAdhan", false);
@@ -389,7 +382,7 @@ jobs:
               private void playAssetAdhan(Context context, String audioFile) {
                   stopBgAdhan();
                   try {
-                      AssetFileDescriptor afd = context.getAssets().openFd("public/audio/" + audioFile);
+                      AssetFileDescriptor afd = context.getAssets().openFd("audio/" + audioFile);
                       bgPlayer = new MediaPlayer();
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                           bgPlayer.setAudioAttributes(new AudioAttributes.Builder()
@@ -719,7 +712,7 @@ jobs:
                   stopPlayback();
                   try {
                       String name = file.substring(file.lastIndexOf('/') + 1);
-                      AssetFileDescriptor afd = getAssets().openFd("public/audio/" + name);
+                      AssetFileDescriptor afd = getAssets().openFd("audio/" + name);
                       player = new MediaPlayer();
                       player.setAudioAttributes(new AudioAttributes.Builder()
                           .setUsage(AudioAttributes.USAGE_ALARM)
