@@ -218,7 +218,7 @@ jobs:
           res = Path("android/app/src/main/res")
           candidates = list(res.glob("values*/styles.xml")) + list(res.glob("values*/themes.xml"))
           target = None
-          pattern = re.compile(r'(<style\\s+name="AppTheme\\.NoActionBar"[^>]*>)([\\s\\S]*?)(</style>)')
+          pattern = re.compile(r'(<style\s+name="AppTheme\.NoActionBar"[^>]*>)([\s\S]*?)(</style>)')
           for path in candidates:
               source = path.read_text(encoding="utf-8")
               match = pattern.search(source)
