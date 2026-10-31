@@ -12,6 +12,17 @@ export const QuranView: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showReaderControls, setShowReaderControls] = useState(true);
   const readerScrollRef = useRef<HTMLDivElement | null>(null);
+  const readerControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const revealReaderControls = () => {
+    setShowReaderControls(true);
+    if (readerControlsTimer.current) clearTimeout(readerControlsTimer.current);
+    readerControlsTimer.current = setTimeout(() => setShowReaderControls(false), 2000);
+  };
+  const hideReaderControls = () => {
+    if (readerControlsTimer.current) clearTimeout(readerControlsTimer.current);
+    readerControlsTimer.current = null;
+    setShowReaderControls(false);
+  };
   const [savedScrollTop, setSavedScrollTop] = useState<number>(() => {
     try { return Number(localStorage.getItem('iqama_quran_scroll_top') || 0); } catch { return 0; }
   });
@@ -22,6 +33,10 @@ export const QuranView: React.FC = () => {
     try { (window as any).AndroidNative?.setReaderMode?.(false); } catch {}
     try { if (document.fullscreenElement) void document.exitFullscreen(); } catch {}
   };
+
+  useEffect(() => () => {
+    if (readerControlsTimer.current) clearTimeout(readerControlsTimer.current);
+  }, []);
 
   useEffect(() => {
     const handleBack = (event: Event) => {
@@ -84,10 +99,12 @@ export const QuranView: React.FC = () => {
       if (res.ok) {
         const data = await res.json();
         if (data.data && data.data.ayahs) {
-          const mapped: Ayah[] = data.data.ayahs.map((a: { number: number; numberInSurah: number; text: string }) => ({
+          const mapped: Ayah[] = data.data.ayahs.map((a: { number: number; numberInSurah: number; text: string; juz?: number; hizbQuarter?: number }) => ({
             number: a.number,
             numberInSurah: a.numberInSurah,
             textAr: a.text,
+            juz: a.juz,
+            hizbQuarter: a.hizbQuarter,
           }));
           setAyahs(mapped);
           setIsLoadingAyahs(false);
@@ -163,21 +180,21 @@ export const QuranView: React.FC = () => {
   }, []);
 
   return (
-    <div ref={isFullscreen ? readerScrollRef : null} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} } }} onTouchStart={() => { if (isFullscreen) setShowReaderControls(true); }}>
+    <div ref={isFullscreen ? readerScrollRef : null} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} } }} onTouchStart={() => { if (isFullscreen) revealReaderControls(); }}>
       {/* If Surah is opened: Reading View */}
       {selectedSurah ? (
-        <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"} onClick={() => { if (isFullscreen) setShowReaderControls(true); }}>
+        <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"} onClick={() => { if (isFullscreen) revealReaderControls(); }}>
           {isFullscreen && showReaderControls && (
             <div className="sticky top-0 z-20 flex items-center justify-between gap-2 p-2 rounded-xl bg-[#102A20]/95 border border-[#D4AF37]/40">
               <button onClick={leaveFullscreen} className="px-3 py-2 rounded-lg bg-[#D4AF37] text-[#07130F] text-xs font-bold">إنهاء ملء الشاشة</button>
               <span className="text-xs text-[#D9CCA7]">وضع القراءة الكاملة</span>
-              <button onClick={(event) => { event.stopPropagation(); setShowReaderControls(false); }} onTouchStart={(event) => event.stopPropagation()} className="p-2 rounded-lg text-[#D9CCA7]" aria-label="إخفاء الأدوات">إخفاء</button>
+              <button onClick={(event) => { event.stopPropagation(); hideReaderControls(); }} onTouchStart={(event) => event.stopPropagation()} className="p-2 rounded-lg text-[#D9CCA7]" aria-label="إخفاء الأدوات">إخفاء</button>
             </div>
           )}
           {!isFullscreen && selectedSurah && (
             <button onClick={() => {
               setIsFullscreen(true);
-              setShowReaderControls(true);
+              revealReaderControls();
               try { (window as any).AndroidNative?.setReaderMode?.(true); } catch {}
               try { void document.documentElement.requestFullscreen?.(); } catch {}
               try { void (screen.orientation as any)?.lock?.('any'); } catch {}
@@ -275,20 +292,33 @@ export const QuranView: React.FC = () => {
                 className="font-amiri leading-[2.6] text-justify select-text"
                 style={{ fontSize: `${fontSize}px` }}
               >
-                {ayahs.map((ayah) => {
+                {ayahs.map((ayah, index) => {
                   // If verse starts with basmala and it's not Fatiha, trim basmala for inline flow
                   let cleanText = ayah.textAr;
                   if (selectedSurah.number !== 1 && ayah.numberInSurah === 1 && cleanText.startsWith('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ')) {
                     cleanText = cleanText.replace('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', '').trim();
                   }
 
+                  const quarter = ayah.hizbQuarter;
+                  const startsNewQuarter = quarter != null && (index === 0 || ayahs[index - 1]?.hizbQuarter !== quarter);
+                  const quarterPosition = quarter == null ? 0 : ((quarter - 1) % 4) + 1;
+                  const hizbNumber = quarter == null ? 0 : Math.ceil(quarter / 4);
+                  const quarterLabel = quarterPosition === 1 ? 'بداية الحزب' : quarterPosition === 2 ? 'ربع الحزب' : quarterPosition === 3 ? 'نصف الحزب' : 'ثلاثة أرباع الحزب';
+
                   return (
-                    <span key={ayah.number} className="inline">
+                    <React.Fragment key={ayah.number}>
+                    {startsNewQuarter && (
+                      <span className="inline-flex items-center mx-1 my-2 px-2 py-1 rounded-lg border border-[#D4AF37]/40 bg-[#143327] text-[#E5C358] text-[11px] font-sans font-bold align-middle">
+                        الحزب {hizbNumber} · {quarterLabel}
+                      </span>
+                    )}
+                    <span className="inline">
                       <span>{cleanText} </span>
                       <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans font-bold tabular-nums align-middle">
                         {ayah.numberInSurah}
                       </span>{' '}
                     </span>
+                    </React.Fragment>
                   );
                 })}
               </div>
