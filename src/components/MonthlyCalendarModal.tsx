@@ -60,6 +60,9 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
           #monthly-prayer-calendar-print, #monthly-prayer-calendar-print * { visibility: visible !important; }
           #monthly-prayer-calendar-print { position: absolute !important; inset: 0 !important; width: 100% !important; max-width: none !important; max-height: none !important; overflow: visible !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: #fff !important; color: #111 !important; }
           #monthly-prayer-calendar-print * { color: #111 !important; background: transparent !important; border-color: #bbb !important; }
+          #monthly-prayer-calendar-print > div { max-height: none !important; height: auto !important; overflow: visible !important; }
+          #monthly-prayer-calendar-print > div > div:last-child { overflow: visible !important; height: auto !important; }
+          #monthly-prayer-calendar-print .flex-1 { overflow: visible !important; height: auto !important; }
           #monthly-prayer-calendar-print .no-print { display: none !important; }
           #monthly-prayer-calendar-print table { width: 100% !important; border-collapse: collapse !important; }
           #monthly-prayer-calendar-print th, #monthly-prayer-calendar-print td { padding: 5px !important; border: 1px solid #bbb !important; font-size: 10pt !important; }
