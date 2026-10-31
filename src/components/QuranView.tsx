@@ -39,10 +39,10 @@ export const QuranView: React.FC = () => {
   }, [isFullscreen, selectedSurah]);
 
   useEffect(() => {
-    if (selectedSurah && readerScrollRef.current) {
+    if (selectedSurah && isFullscreen && readerScrollRef.current) {
       readerScrollRef.current.scrollTop = savedScrollTop;
     }
-  }, [selectedSurah]);
+  }, [selectedSurah, isFullscreen]);
   const [bookmarkedSurahNumber, setBookmarkedSurahNumber] = useState<number | null>(() => {
     try {
       const saved = localStorage.getItem('iqama_quran_bookmark');
