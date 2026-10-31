@@ -528,8 +528,8 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
                 <span className="text-[#FAF8F5]">نصف قطر محيط المسجد:</span>
                 <span className="font-mono font-bold text-[#D4AF37]">{autoSilentSettings.radiusMeters} متر</span>
               </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {[50, 100, 150, 200].map((r) => (
+              <div className="grid grid-cols-3 gap-1.5">
+                {[5, 10, 50, 100, 150, 200].map((r) => (
                   <button
                     key={r}
                     onClick={() => onUpdateAutoSilentSettings({ ...autoSilentSettings, radiusMeters: r })}
