@@ -209,6 +209,40 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Hide Android 12 native splash app icon (keep in-app welcome screen)
+        run: |
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          import re
+
+          res = Path("android/app/src/main/res")
+          candidates = list(res.glob("values*/styles.xml")) + list(res.glob("values*/themes.xml"))
+          target = None
+          pattern = re.compile(r'(<style\\s+name="AppTheme\\.NoActionBar"[^>]*>)([\\s\\S]*?)(</style>)')
+          for path in candidates:
+              source = path.read_text(encoding="utf-8")
+              match = pattern.search(source)
+              if match:
+                  target = (path, source, match)
+                  break
+
+          if target is None:
+              raise SystemExit("Could not locate AppTheme.NoActionBar; refusing to change an unknown Android theme")
+
+          path, source, match = target
+          body = match.group(2)
+          additions = '''
+                  <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+                  <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+                  <item name="android:windowSplashScreenBackground">#07130F</item>'''
+          if "windowSplashScreenAnimatedIcon" not in body:
+              updated = source[:match.start(2)] + body + additions + source[match.end(2):]
+              path.write_text(updated, encoding="utf-8")
+              print(f"Disabled native splash logo in {path}")
+          else:
+              print(f"Native splash logo override already exists in {path}")
+          PYEOF
+
       - name: Generate Official Iqama Islamic App Icons for Android
         run: |
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
