@@ -101,6 +101,7 @@ export const QuranView: React.FC = () => {
 
   // Load Ayahs when Surah is opened
   const openSurah = async (surah: SurahSummary) => {
+    setAyahs([]);
     setSelectedSurah(surah);
     setIsLoadingAyahs(true);
     stopAudio();
@@ -218,7 +219,7 @@ export const QuranView: React.FC = () => {
   }, []);
 
   return (
-    <div ref={isFullscreen ? readerScrollRef : null} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} const box = e.currentTarget.getBoundingClientRect(); const visible = Array.from(e.currentTarget.querySelectorAll('[data-ayah-number]')) as HTMLElement[]; const current = visible.find(node => { const r = node.getBoundingClientRect(); return r.bottom > box.top + 8 && r.top < box.bottom; }); if (current && selectedSurah) saveReadingPosition(selectedSurah.number, Number(current.dataset.ayahNumber)); } }} onTouchStart={() => { if (isFullscreen) revealReaderControls(); }}>
+    <div ref={readerScrollRef} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} const box = e.currentTarget.getBoundingClientRect(); const visible = Array.from(e.currentTarget.querySelectorAll('[data-ayah-number]')) as HTMLElement[]; const current = visible.find(node => { const r = node.getBoundingClientRect(); return r.bottom > box.top + 8 && r.top < box.bottom; }); if (current && selectedSurah) saveReadingPosition(selectedSurah.number, Number(current.dataset.ayahNumber)); } }} onTouchStart={() => { if (isFullscreen) revealReaderControls(); }}>
       {/* If Surah is opened: Reading View */}
       {selectedSurah ? (
         <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"} onClick={() => { if (isFullscreen) revealReaderControls(); }}>
