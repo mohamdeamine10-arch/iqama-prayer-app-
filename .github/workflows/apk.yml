@@ -798,6 +798,7 @@ jobs:
           }
           EOF
 
+      # Approved full widget layout: city header, live clock ring, next prayer, and five daily prayer cards.
       - name: Add Native Android Home Screen Prayer Widget
         run: |
           mkdir -p android/app/src/main/java/com/iqama/prayertimes
