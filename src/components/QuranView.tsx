@@ -163,7 +163,7 @@ export const QuranView: React.FC = () => {
   }, []);
 
   return (
-    <div className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onTouchStart={() => { if (isFullscreen) setShowReaderControls(true); }}>
+    <div ref={isFullscreen ? readerScrollRef : null} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} } }} onTouchStart={() => { if (isFullscreen) setShowReaderControls(true); }}>
       {/* If Surah is opened: Reading View */}
       {selectedSurah ? (
         <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"} onClick={() => { if (isFullscreen) setShowReaderControls(true); }}>
@@ -265,11 +265,7 @@ export const QuranView: React.FC = () => {
           )}
 
           {/* Verses Container */}
-          <div ref={readerScrollRef} onScroll={(e) => {
-            const top = e.currentTarget.scrollTop;
-            setSavedScrollTop(top);
-            try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {}
-          }} className={isFullscreen ? "px-2 py-4 text-[#FAF8F5]" : "p-5 rounded-3xl bg-[#0D221A] border border-[#1F4536] text-[#FAF8F5] space-y-4"}>
+          <div className={isFullscreen ? "px-2 py-4 text-[#FAF8F5]" : "p-5 rounded-3xl bg-[#0D221A] border border-[#1F4536] text-[#FAF8F5] space-y-4"}>
             {isLoadingAyahs ? (
               <div className="text-center py-12 text-xs text-[#D9CCA7]/60">
                 جاري تحميل آيات السورة الكريمة...
