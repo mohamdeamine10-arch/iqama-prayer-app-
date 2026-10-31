@@ -12,6 +12,15 @@ export const QuranView: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showReaderControls, setShowReaderControls] = useState(true);
   const readerScrollRef = useRef<HTMLDivElement | null>(null);
+  const pendingResumeAyah = useRef<number | null>(null);
+  const [lastReadPosition, setLastReadPosition] = useState<{ surahNumber: number; ayahNumber: number } | null>(() => {
+    try { const raw = localStorage.getItem('iqama_quran_last_position'); return raw ? JSON.parse(raw) : null; } catch { return null; }
+  });
+  const saveReadingPosition = (surahNumber: number, ayahNumber: number) => {
+    const position = { surahNumber, ayahNumber };
+    setLastReadPosition(position);
+    try { localStorage.setItem('iqama_quran_last_position', JSON.stringify(position)); } catch {}
+  };
   const readerControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealReaderControls = () => {
     setShowReaderControls(true);
@@ -52,6 +61,16 @@ export const QuranView: React.FC = () => {
     window.addEventListener('iqama:back', handleBack);
     return () => window.removeEventListener('iqama:back', handleBack);
   }, [isFullscreen, selectedSurah]);
+
+  useEffect(() => {
+    if (!selectedSurah || !ayahs.length || pendingResumeAyah.current == null) return;
+    const target = pendingResumeAyah.current;
+    pendingResumeAyah.current = null;
+    requestAnimationFrame(() => {
+      const node = readerScrollRef.current?.querySelector(`[data-ayah-number="${target}"]`) as HTMLElement | null;
+      node?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    });
+  }, [selectedSurah, ayahs]);
 
   useEffect(() => {
     if (selectedSurah && isFullscreen && readerScrollRef.current) {
@@ -124,6 +143,25 @@ export const QuranView: React.FC = () => {
     setIsLoadingAyahs(false);
   };
 
+  const resumeLastRead = () => {
+    if (!lastReadPosition) return;
+    const surah = SURAH_LIST.find(item => item.number === lastReadPosition.surahNumber);
+    if (!surah) return;
+    pendingResumeAyah.current = lastReadPosition.ayahNumber;
+    openSurah(surah);
+  };
+
+  const saveCurrentVisibleAyah = () => {
+    if (!selectedSurah || !readerScrollRef.current) return;
+    const container = readerScrollRef.current.getBoundingClientRect();
+    const nodes = Array.from(readerScrollRef.current.querySelectorAll('[data-ayah-number]')) as HTMLElement[];
+    const visible = nodes.find(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.bottom > container.top + 8 && rect.top < container.bottom;
+    }) || nodes[0];
+    if (visible) saveReadingPosition(selectedSurah.number, Number(visible.dataset.ayahNumber));
+  };
+
   const handleBookmark = (surahNumber: number) => {
     setBookmarkedSurahNumber(surahNumber);
     try {
@@ -180,7 +218,7 @@ export const QuranView: React.FC = () => {
   }, []);
 
   return (
-    <div ref={isFullscreen ? readerScrollRef : null} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} } }} onTouchStart={() => { if (isFullscreen) revealReaderControls(); }}>
+    <div ref={isFullscreen ? readerScrollRef : null} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} const box = e.currentTarget.getBoundingClientRect(); const visible = Array.from(e.currentTarget.querySelectorAll('[data-ayah-number]')) as HTMLElement[]; const current = visible.find(node => { const r = node.getBoundingClientRect(); return r.bottom > box.top + 8 && r.top < box.bottom; }); if (current && selectedSurah) saveReadingPosition(selectedSurah.number, Number(current.dataset.ayahNumber)); } }} onTouchStart={() => { if (isFullscreen) revealReaderControls(); }}>
       {/* If Surah is opened: Reading View */}
       {selectedSurah ? (
         <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"} onClick={() => { if (isFullscreen) revealReaderControls(); }}>
@@ -224,6 +262,10 @@ export const QuranView: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1">
+              <button
+                onClick={saveCurrentVisibleAyah}
+                className="px-2 py-1 rounded-lg text-[10px] font-bold text-[#D4AF37] border border-[#D4AF37]/40"
+                title="حفظ موضع التوقف">حفظ التوقف هنا</button>
               <button
                 onClick={() => handleBookmark(selectedSurah.number)}
                 className={`p-2 rounded-lg transition-colors ${
@@ -313,7 +355,7 @@ export const QuranView: React.FC = () => {
                       </span>
                     )}
                     <span className="inline">
-                      <span>{cleanText} </span>
+                      <span data-ayah-number={ayah.numberInSurah}>{cleanText} </span>
                       <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans font-bold tabular-nums align-middle">
                         {ayah.numberInSurah}
                       </span>{' '}
@@ -344,6 +386,14 @@ export const QuranView: React.FC = () => {
               className="w-full pr-10 pl-4 py-2 rounded-xl bg-[#081812] border border-[#1B4031] text-[#FAF8F5] text-sm placeholder-[#D9CCA7]/40 focus:outline-none focus:border-[#D4AF37]/60"
             />
           </div>
+
+          {/* Continue reading from the last automatically saved ayah */}
+          {lastReadPosition && (
+            <button onClick={resumeLastRead} className="w-full p-3 rounded-2xl bg-gradient-to-r from-[#173D2F] to-[#112A20] border border-[#D4AF37]/50 flex items-center justify-between text-right">
+              <span><span className="block text-xs font-bold text-[#FAF8F5]">استكمال القراءة</span><span className="block text-[11px] text-[#D9CCA7]/80">سورة {SURAH_LIST.find(s => s.number === lastReadPosition.surahNumber)?.nameAr} · الآية {lastReadPosition.ayahNumber}</span></span>
+              <span className="text-xs font-bold text-[#D4AF37]">متابعة ←</span>
+            </button>
+          )}
 
           {/* Bookmark Quick Access */}
           {bookmarkedSurahNumber && (
