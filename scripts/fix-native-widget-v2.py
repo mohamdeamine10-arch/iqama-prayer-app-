@@ -129,8 +129,8 @@ print("Widget v2 patch applied: preserved in-app card, removed mosque action, ad
 # contains the live digital clock; do not alter widget card or text dimensions.
 provider = Path("android/app/src/main/java/com/iqama/prayertimes/IqamaWidgetProvider.java")
 j = provider.read_text(encoding="utf-8")
-j, ring_changes = re.subn(r'float ringDp = Math\.max\(96, Math\.min\(availableHeightDp, \(int\)\(availableWidthDp \* 0\.43f\)\)\);',
-    'float ringDp = Math.max(112, Math.min(availableHeightDp, (int)(availableWidthDp * 0.50f)));', j, count=1)
+j, ring_changes = re.subn(r'int ringDp = Math\.max\(96, Math\.min\(availableHeightDp, \(int\)\(availableWidthDp \* 0\.43f\)\)\);',
+    'int ringDp = Math.max(112, Math.min(availableHeightDp, (int)(availableWidthDp * 0.50f)));', j, count=1)
 if ring_changes != 1:
     raise SystemExit("Could not safely enlarge the widget progress ring.")
 provider.write_text(j, encoding="utf-8")
