@@ -123,3 +123,48 @@ if 'updatePrayerWidget(String widgetJson)' not in bridge:
     raise SystemExit("Native widget data bridge missing from MainActivity.java.")
 
 print("Widget v2 patch applied: preserved in-app card, removed mosque action, added Iqama time and real alarm state.")
+
+
+# Enlarge only the circular progress indicator so its inner area comfortably
+# contains the live digital clock; do not alter widget card or text dimensions.
+provider = Path("android/app/src/main/java/com/iqama/prayertimes/IqamaWidgetProvider.java")
+j = provider.read_text(encoding="utf-8")
+j, ring_changes = re.subn(r'float ringDp = Math\.max\(96, Math\.min\(availableHeightDp, \(int\)\(availableWidthDp \* 0\.43f\)\)\);',
+    'float ringDp = Math.max(112, Math.min(availableHeightDp, (int)(availableWidthDp * 0.50f)));', j, count=1)
+if ring_changes != 1:
+    raise SystemExit("Could not safely enlarge the widget progress ring.")
+provider.write_text(j, encoding="utf-8")
+
+# Add an Android immersive reader bridge without changing normal app navigation.
+main = Path("android/app/src/main/java/com/iqama/prayertimes/MainActivity.java")
+m = main.read_text(encoding="utf-8")
+anchor = '                  @JavascriptInterface\n                  public void showNotification(String title, String body) {'
+if 'setReaderMode(boolean enabled)' not in m:
+    if anchor not in m:
+        raise SystemExit("Could not locate native bridge insertion point for reader mode.")
+    method = '''                  @JavascriptInterface
+                  public void setReaderMode(boolean enabled) {
+                      if (!(context instanceof MainActivity)) return;
+                      MainActivity activity = (MainActivity) context;
+                      activity.runOnUiThread(() -> {
+                          android.view.View decor = activity.getWindow().getDecorView();
+                          if (enabled) {
+                              decor.setSystemUiVisibility(
+                                  android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                  | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                                  | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                  | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                  | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                  | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                              );
+                              activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR);
+                          } else {
+                              decor.setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                              activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                          }
+                      });
+                  }
+
+'''
+    m = m.replace(anchor, method + anchor, 1)
+    main.write_text(m, encoding="utf-8")
