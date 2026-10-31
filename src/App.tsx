@@ -62,8 +62,18 @@ export default function App() {
     let mounted = true;
     let nativeBackListener: { remove: () => Promise<void> } | undefined;
     const pushAppHistory = () => window.history.pushState({ iqamaApp: true }, '', window.location.href);
+    const handleNestedBack = () => {
+      const nestedBack = new CustomEvent('iqama:back', { cancelable: true });
+      window.dispatchEvent(nestedBack);
+      if (nestedBack.defaultPrevented) return true;
+      if ((window as any).__iqamaPrayerModalOpen) {
+        window.dispatchEvent(new Event('iqama:close-prayer-modal'));
+        return true;
+      }
+      return false;
+    };
     const handleBrowserBack = () => {
-      if (activeTabRef.current !== 'home') setActiveTab('home');
+      if (!handleNestedBack() && activeTabRef.current !== 'home') setActiveTab('home');
       pushAppHistory();
     };
 
@@ -71,6 +81,7 @@ export default function App() {
     window.addEventListener('popstate', handleBrowserBack);
 
     CapacitorApp.addListener('backButton', () => {
+      if (handleNestedBack()) return;
       if (activeTabRef.current !== 'home') setActiveTab('home');
       else void CapacitorApp.exitApp();
     }).then((listener) => {
@@ -92,6 +103,14 @@ export default function App() {
   const [isMonthlyCalendarOpen, setIsMonthlyCalendarOpen] = useState(false);
   const [isApkModalOpen, setIsApkModalOpen] = useState(false);
   const [isAdhanModalOpen, setIsAdhanModalOpen] = useState(false);
+  useEffect(() => {
+    (window as any).__iqamaPrayerModalOpen = isAdhanModalOpen;
+  }, [isAdhanModalOpen]);
+  useEffect(() => {
+    const closePrayerModal = () => setIsAdhanModalOpen(false);
+    window.addEventListener('iqama:close-prayer-modal', closePrayerModal);
+    return () => window.removeEventListener('iqama:close-prayer-modal', closePrayerModal);
+  }, []);
   const [adhanModalPrayerId, setAdhanModalPrayerId] = useState<PrayerId | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [showDndPermissionPrompt, setShowDndPermissionPrompt] = useState(false);
