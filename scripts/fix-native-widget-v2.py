@@ -44,6 +44,12 @@ if start >= 0:
 # RemoteViews supports a limited set of widget view classes; plain View is not safe here.
 # Use empty TextViews for the two thin separators, preserving their layout and background.
 x = re.sub(r'<View(?=\s)[^>]*/>', lambda m: m.group(0).replace('<View', '<TextView', 1).replace('/>', 'android:text="" />', 1), x)
+
+# Give the clock/ring column more actual layout width; bitmap growth alone was clipped.
+x, ring_column_changes = re.subn(r'(<FrameLayout\s+android:layout_width="0dp"\s+android:layout_height="match_parent"\s+android:layout_weight=")1(">)', r'\g<1>1.25\g<2>', x, count=1)
+x, prayer_column_changes = re.subn(r'(<LinearLayout\s+android:layout_width="0dp"\s+android:layout_height="match_parent"\s+android:layout_weight=")1.15(")', r'\g<1>1.0\g<2>', x, count=1)
+if ring_column_changes != 1 or prayer_column_changes != 1:
+    raise SystemExit("Could not safely widen only the widget clock/ring column.")
 if re.search(r'<View(?=\s)', x):
     raise SystemExit("Unsupported plain View remains in RemoteViews layout.")
 
@@ -130,7 +136,7 @@ print("Widget v2 patch applied: preserved in-app card, removed mosque action, ad
 provider = Path("android/app/src/main/java/com/iqama/prayertimes/IqamaWidgetProvider.java")
 j = provider.read_text(encoding="utf-8")
 j, ring_changes = re.subn(r'int ringDp = Math\.max\(96, Math\.min\(availableHeightDp, \(int\)\(availableWidthDp \* 0\.43f\)\)\);',
-    'int ringDp = Math.max(112, Math.min(availableHeightDp, (int)(availableWidthDp * 0.50f)));', j, count=1)
+    'int ringDp = Math.max(112, Math.min(availableHeightDp, (int)(availableWidthDp * 0.58f)));', j, count=1)
 if ring_changes != 1:
     raise SystemExit("Could not safely enlarge the widget progress ring.")
 provider.write_text(j, encoding="utf-8")
