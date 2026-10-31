@@ -50,6 +50,15 @@ const readStored = <T,>(key: string, fallback: T): T => {
 export const AdhkarLibrary: React.FC = () => {
   const [doorId, setDoorId] = useState<DoorId>('morning');
   const [isOpen, setIsOpen] = useState(false);
+  React.useEffect(() => {
+    const handleBack = (event: Event) => {
+      if (!isOpen) return;
+      event.preventDefault();
+      setIsOpen(false);
+    };
+    window.addEventListener('iqama:back', handleBack);
+    return () => window.removeEventListener('iqama:back', handleBack);
+  }, [isOpen]);
   const [favorites, setFavorites] = useState<string[]>(() => readStored('iqama_adhkar_favorites_v1', []));
   const [progress, setProgress] = useState<Record<string, number>>(() => readStored('iqama_adhkar_progress_v2', {}));
   const [favoritesOnly, setFavoritesOnly] = useState(false);
