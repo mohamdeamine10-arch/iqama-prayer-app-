@@ -408,6 +408,7 @@ jobs:
           import android.app.NotificationChannel;
           import android.app.NotificationManager;
           import android.app.PendingIntent;
+          import android.print.PrintManager;
           import android.content.BroadcastReceiver;
           import android.content.Context;
           import android.content.Intent;
@@ -915,7 +916,23 @@ jobs:
 
           '''
               pin_method='''                  @JavascriptInterface
-                  public String requestAddWidget() {
+                  @JavascriptInterface
+                  public void printCurrentPage() {
+                      try {
+                          if (!(context instanceof MainActivity)) return;
+                          MainActivity activity = (MainActivity) context;
+                          activity.runOnUiThread(() -> {
+                              try {
+                                  WebView webView = activity.getBridge().getWebView();
+                                  PrintManager printManager = (PrintManager) activity.getSystemService(Context.PRINT_SERVICE);
+                                  if (webView != null && printManager != null) {
+                                      printManager.print("تقويم-مواقيت-الصلاة", webView.createPrintDocumentAdapter("تقويم-مواقيت-الصلاة"), new android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).setColorMode(android.print.PrintAttributes.COLOR_MODE_COLOR).build());
+                                  }
+                              } catch (Exception ignored) {}
+                          });
+                      } catch (Exception ignored) {}
+                  }
+                                    public String requestAddWidget() {
                       try {
                           if (Build.VERSION.SDK_INT < 26) return "UNSUPPORTED";
                           android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(context);
