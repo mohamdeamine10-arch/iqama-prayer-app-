@@ -26,6 +26,7 @@ import {
   stopAnyActiveAudio,
   triggerHaptic,
   subscribeAudioState,
+  playIqamaAudio,
 } from '../utils/audioNotification';
 
 interface SettingsViewProps {
@@ -70,6 +71,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     triggerHaptic('tap');
     await playAdhanByType(normalized, preferences.customAdhanAudio?.dataUrl);
+  };
+
+  const handleIqamaPreview = async () => {
+    try {
+      triggerHaptic('tap');
+      await playIqamaAudio();
+    } catch {
+      setPermissionStatus((current) => current);
+    }
   };
 
   const handleEnableNotifications = async () => {
@@ -430,6 +440,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           >
             <span className="block mb-0.5">المذهب الحنفي</span>
             <span className="text-[10px] text-[#D9CCA7]/50 block">ظل الشيء مثليه (2:1)</span>
+          </button>
+        </div>
+      </div>
+
+
+      {/* Independent Iqama audio setting */}
+      <div className="p-4 rounded-3xl bg-[#0D221A] border border-[#1F4536] space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-bold text-[#E5C358]">صوت الإقامة</div>
+            <div className="text-[11px] text-[#D9CCA7]/70 mt-1">تشغيل التسجيل المرفوع بعد وقت الانتظار المحدد لكل صلاة</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={preferences.iqamaSoundEnabled !== false}
+            onChange={(e) => onUpdatePreferences({ ...preferences, iqamaSoundEnabled: e.target.checked })}
+            className="w-5 h-5 accent-[#D4AF37] shrink-0"
+            aria-label="تفعيل صوت الإقامة"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#091A13] border border-[#D4AF37]/30">
+          <div>
+            <div className="text-xs font-bold text-[#FAF8F5]">ملف الإقامة الحالي</div>
+            <div className="text-[10px] text-[#D9CCA7]/60 mt-1">iqama.mp3 · يعمل دون إنترنت</div>
+          </div>
+          <button
+            onClick={() => handleIqamaPreview()}
+            className="px-3 py-2 rounded-xl bg-[#D4AF37] text-[#07130F] text-xs font-bold"
+          >
+            استماع للتجربة
           </button>
         </div>
       </div>
