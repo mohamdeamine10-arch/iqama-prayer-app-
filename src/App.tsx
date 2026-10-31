@@ -42,6 +42,26 @@ export default function App() {
 
   // Navigation
   const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [showWelcome, setShowWelcome] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowWelcome(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Android/browser Back returns to the app home from any section.
+  useEffect(() => {
+    const pushAppHistory = () => window.history.pushState({ iqamaApp: true }, '', window.location.href);
+    pushAppHistory();
+    const handleBack = () => {
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        pushAppHistory();
+      }
+    };
+    window.addEventListener('popstate', handleBack);
+    return () => window.removeEventListener('popstate', handleBack);
+  }, [activeTab]);
 
   // Modals
   const [isCityModalOpen, setIsCityModalOpen] = useState(false);
@@ -647,6 +667,19 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#07130F] text-[#FAF8F5] flex flex-col font-cairo">
+      {showWelcome && (
+        <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#07130F] via-[#103326] to-[#07130F] px-8 text-center animate-in fade-in duration-500" dir="rtl">
+          <div className="absolute -top-24 -right-20 h-72 w-72 rounded-full bg-[#D4AF37]/10 blur-3xl" />
+          <div className="absolute -bottom-24 -left-20 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
+          <div className="relative mb-7 flex h-28 w-28 items-center justify-center rounded-[2rem] border border-[#D4AF37]/60 bg-[#123D30] shadow-[0_0_55px_rgba(212,175,55,0.16)]">
+            <span className="font-amiri text-6xl font-bold text-[#E5C358]">إ</span>
+            <span className="absolute -bottom-2 h-1 w-12 rounded-full bg-[#D4AF37]" />
+          </div>
+          <h1 className="relative text-4xl font-extrabold tracking-wide text-[#FAF8F5]">إقامة</h1>
+          <p className="relative mt-3 text-sm tracking-wide text-[#D9CCA7]">رفيقك لمواقيت الصلاة والسكينة</p>
+          <div className="relative mt-9 h-1 w-24 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/2 animate-pulse rounded-full bg-[#D4AF37]" /></div>
+        </div>
+      )}
       {/* Top Application Bar with Distinctive Logo */}
       <Header
         currentCity={currentCity}
