@@ -424,6 +424,37 @@ export default function App() {
       }
     });
 
+    if (preferences.notificationEnabled) {
+      const fajr = prayerTimesData.prayers.find((p) => p.id === 'fajr');
+      const asr = prayerTimesData.prayers.find((p) => p.id === 'asr');
+      const sunrise = prayerTimesData.prayers.find((p) => p.id === 'sunrise');
+
+      if (preferences.adhkarMorningReminderEnabled && fajr) {
+        const triggerAtMs = fajr.time.getTime() + preferences.adhkarMorningReminderOffset * 60000;
+        if (triggerAtMs > nowMs + 5000) scheduled.push({
+          id: 501, triggerAtMs, title: '🌅 أذكار الصباح',
+          body: 'حان وقت أذكار الصباح، ابدأ يومك بذكر الله.',
+          isAdhan: false, audioFile: '',
+        });
+      }
+      if (preferences.adhkarEveningReminderEnabled && asr) {
+        const triggerAtMs = asr.time.getTime() + preferences.adhkarEveningReminderOffset * 60000;
+        if (triggerAtMs > nowMs + 5000) scheduled.push({
+          id: 502, triggerAtMs, title: '🌇 أذكار المساء',
+          body: 'حان وقت أذكار المساء، اجعل لسانك رطباً بذكر الله.',
+          isAdhan: false, audioFile: '',
+        });
+      }
+      if (preferences.sunriseReminderEnabled && sunrise) {
+        const triggerAtMs = sunrise.time.getTime() - preferences.sunriseReminderOffset * 60000;
+        if (triggerAtMs > nowMs + 5000) scheduled.push({
+          id: 503, triggerAtMs, title: '☀️ تذكير الشروق',
+          body: `موعد شروق الشمس اليوم: ${sunrise.timeFormatted}`,
+          isAdhan: false, audioFile: '',
+        });
+      }
+    }
+
     try { native.scheduleAlarms(JSON.stringify(scheduled)); } catch {}
   }, [
     prayerScheduleKey,
@@ -431,6 +462,13 @@ export default function App() {
     preferences.adhanSound,
     preferences.prayerAdhans,
     preferences.prayerAlarmToggles,
+    preferences.notificationEnabled,
+    preferences.adhkarMorningReminderEnabled,
+    preferences.adhkarEveningReminderEnabled,
+    preferences.sunriseReminderEnabled,
+    preferences.adhkarMorningReminderOffset,
+    preferences.adhkarEveningReminderOffset,
+    preferences.sunriseReminderOffset,
     currentCity.nameAr,
     customCoordsName,
   ]);
