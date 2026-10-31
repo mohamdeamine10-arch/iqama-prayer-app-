@@ -246,6 +246,38 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     audioPath: '/audio/faydah.mp3',
     isFajr: true,
   },
+  ,
+  {
+    id: 'uploaded_adhan_01',
+    nameAr: 'أذان مميز 1',
+    subTitle: 'تسجيل صوتي إضافي',
+    audioPath: '/audio/adhan_01.mp3',
+  },
+  {
+    id: 'uploaded_adhan_madinah',
+    nameAr: 'أذان المدينة (تسجيل إضافي)',
+    subTitle: 'تسجيل المدينة المرفوع حديثاً',
+    audioPath: '/audio/adhan_madinah.mp3',
+  },
+  {
+    id: 'uploaded_adhan_fajr_makkah',
+    nameAr: 'أذان الفجر - الحرم المكي',
+    subTitle: 'الصلاة خير من النوم',
+    audioPath: '/audio/adhan_fajr_makkah.mp3',
+    isFajr: true,
+  },
+  {
+    id: 'uploaded_adhan_04',
+    nameAr: 'أذان مميز 2',
+    subTitle: 'تسجيل صوتي إضافي',
+    audioPath: '/audio/adhan_04.mp3',
+  },
+  {
+    id: 'uploaded_adhan_turkey',
+    nameAr: 'الأذان التركي - حافظ مصطفى أوزجان',
+    subTitle: 'تسجيل من تركيا',
+    audioPath: '/audio/adhan_turkey.mp3',
+  }
 ];
 
 const LEGACY_MUEZZIN_ID_MAP: Record<string, string> = {
