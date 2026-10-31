@@ -27,6 +27,7 @@ import {
 import { getHijriDate, formatGregorianArabic } from './utils/hijriCalendar';
 import {
   playAdhanByType,
+  playIqamaAudio,
   stopAnyActiveAudio,
   triggerHaptic,
   showPrayerNotification,
@@ -107,6 +108,7 @@ export default function App() {
 
   // Prayer alarm fired tracking
   const lastTriggeredPrayerRef = useRef<string | null>(null);
+  const lastTriggeredIqamaRef = useRef<string | null>(null);
 
 
   // Subscribe to audio state
@@ -463,6 +465,33 @@ export default function App() {
       }
     }
   }, [prayerTimesData, preferences, currentCity.nameAr, customCoordsName]);
+
+
+  // Foreground Iqama audio checker: play once when each configured iqama time arrives.
+  useEffect(() => {
+    if (preferences.iqamaSoundEnabled === false) return;
+
+    for (const prayer of prayerTimesData.prayers) {
+      if (!prayer.isPrayer) continue;
+      const iqamaAt = new Date(prayer.time.getTime() + prayer.iqamaMinutes * 60_000);
+      const delta = currentTime.getTime() - iqamaAt.getTime();
+      if (delta >= 0 && delta < 2_000) {
+        const triggerKey = `${prayer.id}-${iqamaAt.toISOString()}`;
+        if (lastTriggeredIqamaRef.current !== triggerKey) {
+          lastTriggeredIqamaRef.current = triggerKey;
+          playIqamaAudio().catch(() => {
+            if (preferences.notificationEnabled) {
+              showPrayerNotification('موعد الإقامة', `حان وقت إقامة صلاة ${prayer.nameAr}`);
+            }
+          });
+          if (preferences.vibrate) triggerHaptic('alarm');
+          if (preferences.notificationEnabled) {
+            showPrayerNotification('موعد الإقامة', `حان وقت إقامة صلاة ${prayer.nameAr}`);
+          }
+        }
+      }
+    }
+  }, [currentTime, prayerTimesData, preferences.iqamaSoundEnabled, preferences.notificationEnabled, preferences.vibrate]);
 
   // Today's prayer completion logs
   const todayDateKey = useMemo(() => {
