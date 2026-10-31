@@ -138,7 +138,7 @@ provider.write_text(j, encoding="utf-8")
 # Add an Android immersive reader bridge without changing normal app navigation.
 main = Path("android/app/src/main/java/com/iqama/prayertimes/MainActivity.java")
 m = main.read_text(encoding="utf-8")
-pattern = r'(?m)^(\\s*)@JavascriptInterface\\s*\\n\\s*public void showNotification\\(String title, String body\\) \\{'
+pattern = r'(?m)^(\s*)@JavascriptInterface\s*\n\s*public void showNotification\(String title, String body\) \{'
 if 'setReaderMode(boolean enabled)' not in m:
     match = re.search(pattern, m)
     if not match:
