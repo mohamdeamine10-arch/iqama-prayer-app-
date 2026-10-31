@@ -48,14 +48,37 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    const styleId = 'iqama-calendar-print-style';
+    let style = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!style) {
+      style = document.createElement('style');
+      style.id = styleId;
+      style.textContent = `
+        @media print {
+          @page { size: A4 landscape; margin: 10mm; }
+          body * { visibility: hidden !important; }
+          #monthly-prayer-calendar-print, #monthly-prayer-calendar-print * { visibility: visible !important; }
+          #monthly-prayer-calendar-print { position: absolute !important; inset: 0 !important; width: 100% !important; max-width: none !important; max-height: none !important; overflow: visible !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: #fff !important; color: #111 !important; }
+          #monthly-prayer-calendar-print * { color: #111 !important; background: transparent !important; border-color: #bbb !important; }
+          #monthly-prayer-calendar-print .no-print { display: none !important; }
+          #monthly-prayer-calendar-print table { width: 100% !important; border-collapse: collapse !important; }
+          #monthly-prayer-calendar-print th, #monthly-prayer-calendar-print td { padding: 5px !important; border: 1px solid #bbb !important; font-size: 10pt !important; }
+          #monthly-prayer-calendar-print thead { display: table-header-group !important; }
+          #monthly-prayer-calendar-print tr { break-inside: avoid !important; }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+    const nativePrint = (window as any).AndroidNative?.printCurrentPage;
+    if (typeof nativePrint === 'function') nativePrint.call((window as any).AndroidNative);
+    else window.print();
   };
 
   const today = new Date();
   const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in duration-200">
+    <div id="monthly-prayer-calendar-print" className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4 animate-in fade-in duration-200">
       <div className="w-full max-w-2xl bg-[#0D221A] border border-[#1F4536] rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="p-4 border-b border-[#1A382C] flex items-center justify-between">
@@ -71,7 +94,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 no-print">
             <button
               onClick={handlePrint}
               className="p-2 rounded-lg bg-[#143327] text-[#D9CCA7] hover:text-[#FAF8F5] transition-colors"
@@ -89,7 +112,7 @@ export const MonthlyCalendarModal: React.FC<MonthlyCalendarModalProps> = ({
         </div>
 
         {/* Month Navigation */}
-        <div className="px-4 py-2.5 bg-[#091812] border-b border-[#1A382C] flex items-center justify-between">
+        <div className="px-4 py-2.5 bg-[#091812] border-b border-[#1A382C] flex items-center justify-between no-print">
           <button
             onClick={handlePrevMonth}
             className="flex items-center gap-1 text-xs text-[#D9CCA7] hover:text-[#D4AF37] px-2 py-1 rounded"
