@@ -188,4 +188,6 @@ export interface Ayah {
   numberInSurah: number;
   textAr: string;
   audioUrl?: string;
+  juz?: number;
+  hizbQuarter?: number;
 }
