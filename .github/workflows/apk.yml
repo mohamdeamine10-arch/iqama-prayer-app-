@@ -187,12 +187,23 @@ jobs:
         run: |
           npm install --legacy-peer-deps
           npm run build
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/splash-screen@6 --legacy-peer-deps
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.iqama.prayertimes",
             "appName": "إقامة",
-            "webDir": "dist"
+            "webDir": "dist",
+            "plugins": {
+              "SplashScreen": {
+                "launchShowDuration": 0,
+                "launchAutoHide": true,
+                "launchFadeOutDuration": 0,
+                "backgroundColor": "#07130F",
+                "androidSplashResourceName": "splash",
+                "androidScaleType": "CENTER_INSIDE",
+                "showSpinner": false
+              }
+            }
           }
           EOF
           npx cap add android

@@ -1,3 +1,4 @@
+import { App as CapacitorApp } from '@capacitor/app';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Header } from './components/Header';
 import { NextPrayerCard } from './components/NextPrayerCard';
@@ -45,23 +46,45 @@ export default function App() {
   const [showWelcome, setShowWelcome] = useState(true);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowWelcome(false), 1800);
+    const timer = window.setTimeout(() => setShowWelcome(false), 3200);
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Android/browser Back returns to the app home from any section.
+  // Keep the latest tab available to one stable native/browser Back listener.
+  const activeTabRef = useRef<MainTab>(activeTab);
   useEffect(() => {
-    const pushAppHistory = () => window.history.pushState({ iqamaApp: true }, '', window.location.href);
-    pushAppHistory();
-    const handleBack = () => {
-      if (activeTab !== 'home') {
-        setActiveTab('home');
-        pushAppHistory();
-      }
-    };
-    window.addEventListener('popstate', handleBack);
-    return () => window.removeEventListener('popstate', handleBack);
+    activeTabRef.current = activeTab;
   }, [activeTab]);
+
+  // Android hardware Back and browser Back return to home; Back on home exits Android.
+  useEffect(() => {
+    let mounted = true;
+    let nativeBackListener: { remove: () => Promise<void> } | undefined;
+    const pushAppHistory = () => window.history.pushState({ iqamaApp: true }, '', window.location.href);
+    const handleBrowserBack = () => {
+      if (activeTabRef.current !== 'home') setActiveTab('home');
+      pushAppHistory();
+    };
+
+    pushAppHistory();
+    window.addEventListener('popstate', handleBrowserBack);
+
+    CapacitorApp.addListener('backButton', () => {
+      if (activeTabRef.current !== 'home') setActiveTab('home');
+      else void CapacitorApp.exitApp();
+    }).then((listener) => {
+      if (mounted) nativeBackListener = listener;
+      else void listener.remove();
+    }).catch(() => {
+      // Native bridge is unavailable in a browser preview.
+    });
+
+    return () => {
+      mounted = false;
+      window.removeEventListener('popstate', handleBrowserBack);
+      if (nativeBackListener) void nativeBackListener.remove();
+    };
+  }, []);
 
   // Modals
   const [isCityModalOpen, setIsCityModalOpen] = useState(false);
