@@ -9,6 +9,40 @@ export const QuranView: React.FC = () => {
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
   const [isLoadingAyahs, setIsLoadingAyahs] = useState(false);
   const [fontSize, setFontSize] = useState<number>(22); // px
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showReaderControls, setShowReaderControls] = useState(true);
+  const readerScrollRef = useRef<HTMLDivElement | null>(null);
+  const [savedScrollTop, setSavedScrollTop] = useState<number>(() => {
+    try { return Number(localStorage.getItem('iqama_quran_scroll_top') || 0); } catch { return 0; }
+  });
+
+  const leaveFullscreen = () => {
+    setIsFullscreen(false);
+    setShowReaderControls(true);
+    try { (window as any).AndroidNative?.setReaderMode?.(false); } catch {}
+    try { if (document.fullscreenElement) void document.exitFullscreen(); } catch {}
+  };
+
+  useEffect(() => {
+    const handleBack = (event: Event) => {
+      if (isFullscreen) {
+        event.preventDefault();
+        leaveFullscreen();
+      } else if (selectedSurah) {
+        event.preventDefault();
+        stopAudio();
+        setSelectedSurah(null);
+      }
+    };
+    window.addEventListener('iqama:back', handleBack);
+    return () => window.removeEventListener('iqama:back', handleBack);
+  }, [isFullscreen, selectedSurah]);
+
+  useEffect(() => {
+    if (selectedSurah && readerScrollRef.current) {
+      readerScrollRef.current.scrollTop = savedScrollTop;
+    }
+  }, [selectedSurah]);
   const [bookmarkedSurahNumber, setBookmarkedSurahNumber] = useState<number | null>(() => {
     try {
       const saved = localStorage.getItem('iqama_quran_bookmark');
@@ -129,14 +163,31 @@ export const QuranView: React.FC = () => {
   }, []);
 
   return (
-    <div className="max-w-md mx-auto px-4 py-4 space-y-4">
+    <div className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onTouchStart={() => { if (isFullscreen) setShowReaderControls(true); }}>
       {/* If Surah is opened: Reading View */}
       {selectedSurah ? (
-        <div className="space-y-4 animate-in fade-in duration-200">
+        <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"} onClick={() => { if (isFullscreen) setShowReaderControls(true); }}>
+          {isFullscreen && showReaderControls && (
+            <div className="sticky top-0 z-20 flex items-center justify-between gap-2 p-2 rounded-xl bg-[#102A20]/95 border border-[#D4AF37]/40">
+              <button onClick={leaveFullscreen} className="px-3 py-2 rounded-lg bg-[#D4AF37] text-[#07130F] text-xs font-bold">إنهاء ملء الشاشة</button>
+              <span className="text-xs text-[#D9CCA7]">وضع القراءة الكاملة</span>
+              <button onClick={() => setShowReaderControls(false)} className="p-2 rounded-lg text-[#D9CCA7]" aria-label="إخفاء الأدوات">إخفاء</button>
+            </div>
+          )}
+          {!isFullscreen && selectedSurah && (
+            <button onClick={() => {
+              setIsFullscreen(true);
+              setShowReaderControls(true);
+              try { (window as any).AndroidNative?.setReaderMode?.(true); } catch {}
+              try { void document.documentElement.requestFullscreen?.(); } catch {}
+              try { void (screen.orientation as any)?.lock?.('any'); } catch {}
+            }} className="w-full py-2 rounded-xl border border-[#D4AF37]/50 text-[#E5C358] text-xs font-bold">⛶ قراءة بملء الشاشة</button>
+          )}
           {/* Reader Top Bar */}
           <div className="flex items-center justify-between p-3 rounded-2xl bg-[#0D221A] border border-[#1F4536]">
             <button
               onClick={() => {
+                if (isFullscreen) leaveFullscreen();
                 stopAudio();
                 setSelectedSurah(null);
               }}
@@ -214,7 +265,11 @@ export const QuranView: React.FC = () => {
           )}
 
           {/* Verses Container */}
-          <div className="p-5 rounded-3xl bg-[#0D221A] border border-[#1F4536] text-[#FAF8F5] space-y-4">
+          <div ref={readerScrollRef} onScroll={(e) => {
+            const top = e.currentTarget.scrollTop;
+            setSavedScrollTop(top);
+            try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {}
+          }} className={isFullscreen ? "px-2 py-4 text-[#FAF8F5]" : "p-5 rounded-3xl bg-[#0D221A] border border-[#1F4536] text-[#FAF8F5] space-y-4"}>
             {isLoadingAyahs ? (
               <div className="text-center py-12 text-xs text-[#D9CCA7]/60">
                 جاري تحميل آيات السورة الكريمة...
