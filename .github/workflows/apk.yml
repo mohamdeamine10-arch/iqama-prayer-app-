@@ -209,7 +209,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Hide Android 12 native splash app icon (keep in-app welcome screen)
+      - name: Fix Android 12+ launch splash theme (preserve in-app welcome screen)
         run: |
           python3 - << 'PYEOF'
           from pathlib import Path
@@ -217,30 +217,59 @@ jobs:
 
           res = Path("android/app/src/main/res")
           candidates = list(res.glob("values*/styles.xml")) + list(res.glob("values*/themes.xml"))
-          target = None
-          pattern = re.compile(r'(<style\s+name="AppTheme\.NoActionBar"[^>]*>)([\s\S]*?)(</style>)')
+          launch_pattern = re.compile(r'(<style\\s+name="AppTheme\\.NoActionBarLaunch"[^>]*>)([\\s\\S]*?)(</style>)')
+          base_pattern = re.compile(r'(<style\\s+name="AppTheme\\.NoActionBar"[^>]*>)([\\s\\S]*?)(</style>)')
+          launch_found = False
+
           for path in candidates:
               source = path.read_text(encoding="utf-8")
-              match = pattern.search(source)
-              if match:
-                  target = (path, source, match)
-                  break
+              match = launch_pattern.search(source)
+              if not match:
+                  continue
 
-          if target is None:
-              raise SystemExit("Could not locate AppTheme.NoActionBar; refusing to change an unknown Android theme")
+              launch_found = True
+              body = match.group(2)
+              # Android 12+ reads these attributes from the ACTIVITY launch theme,
+              # not merely from its parent AppTheme.NoActionBar.
+              values = {
+                  "android:windowSplashScreenAnimatedIcon": "@android:color/transparent",
+                  "android:windowSplashScreenIconBackgroundColor": "@android:color/transparent",
+                  "android:windowSplashScreenBackground": "#07130F",
+              }
+              for name, value in values.items():
+                  item = f'<item name="{name}">{value}</item>'
+                  if re.search(r'<item\\s+name="' + re.escape(name) + r'"\\s*>[\\s\\S]*?</item>', body):
+                      body = re.sub(r'<item\\s+name="' + re.escape(name) + r'"\\s*>[\\s\\S]*?</item>', item, body)
+                  else:
+                      body += "\\n        " + item
 
-          path, source, match = target
-          body = match.group(2)
-          additions = '''
-                  <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
-                  <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
-                  <item name="android:windowSplashScreenBackground">#07130F</item>'''
-          if "windowSplashScreenAnimatedIcon" not in body:
-              updated = source[:match.start(2)] + body + additions + source[match.end(2):]
+              updated = source[:match.start(2)] + body + source[match.end(2):]
               path.write_text(updated, encoding="utf-8")
-              print(f"Disabled native splash logo in {path}")
-          else:
-              print(f"Native splash logo override already exists in {path}")
+              print(f"Configured Android launch splash theme in {path}")
+              break
+
+          if not launch_found:
+              raise SystemExit("AppTheme.NoActionBarLaunch not found; refusing to build with an unverified splash theme")
+
+          # Keep the base theme consistent without changing the app icon resources.
+          for path in candidates:
+              source = path.read_text(encoding="utf-8")
+              match = base_pattern.search(source)
+              if not match:
+                  continue
+              body = match.group(2)
+              values = {
+                  "android:windowSplashScreenAnimatedIcon": "@android:color/transparent",
+                  "android:windowSplashScreenIconBackgroundColor": "@android:color/transparent",
+                  "android:windowSplashScreenBackground": "#07130F",
+              }
+              for name, value in values.items():
+                  item = f'<item name="{name}">{value}</item>'
+                  if not re.search(r'<item\\s+name="' + re.escape(name) + r'"\\s*>[\\s\\S]*?</item>', body):
+                      body += "\\n        " + item
+              path.write_text(source[:match.start(2)] + body + source[match.end(2):], encoding="utf-8")
+              print(f"Kept base Android theme consistent in {path}")
+              break
           PYEOF
 
       - name: Generate Official Iqama Islamic App Icons for Android
