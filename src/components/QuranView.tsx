@@ -171,7 +171,7 @@ export const QuranView: React.FC = () => {
             <div className="sticky top-0 z-20 flex items-center justify-between gap-2 p-2 rounded-xl bg-[#102A20]/95 border border-[#D4AF37]/40">
               <button onClick={leaveFullscreen} className="px-3 py-2 rounded-lg bg-[#D4AF37] text-[#07130F] text-xs font-bold">إنهاء ملء الشاشة</button>
               <span className="text-xs text-[#D9CCA7]">وضع القراءة الكاملة</span>
-              <button onClick={() => setShowReaderControls(false)} className="p-2 rounded-lg text-[#D9CCA7]" aria-label="إخفاء الأدوات">إخفاء</button>
+              <button onClick={(event) => { event.stopPropagation(); setShowReaderControls(false); }} onTouchStart={(event) => event.stopPropagation()} className="p-2 rounded-lg text-[#D9CCA7]" aria-label="إخفاء الأدوات">إخفاء</button>
             </div>
           )}
           {!isFullscreen && selectedSurah && (
