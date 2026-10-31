@@ -345,3 +345,28 @@ export function showPrayerNotification(title: string, body: string): void {
     }
   }
 }
+
+
+/** Play the bundled iqama recording for preview or scheduled iqama playback. */
+export async function playIqamaAudio(): Promise<void> {
+  stopAnyActiveAudio();
+  const audio = new Audio('/audio/iqama.mp3');
+  audio.volume = 1;
+  currentPlayingAudio = audio;
+  audio.onended = () => {
+    if (currentPlayingAudio === audio) currentPlayingAudio = null;
+    notifyAudioState(false, null);
+  };
+  audio.onerror = () => {
+    if (currentPlayingAudio === audio) currentPlayingAudio = null;
+    notifyAudioState(false, null);
+  };
+  notifyAudioState(true, 'iqama');
+  try {
+    await audio.play();
+  } catch (error) {
+    currentPlayingAudio = null;
+    notifyAudioState(false, null);
+    throw error;
+  }
+}
