@@ -138,33 +138,36 @@ provider.write_text(j, encoding="utf-8")
 # Add an Android immersive reader bridge without changing normal app navigation.
 main = Path("android/app/src/main/java/com/iqama/prayertimes/MainActivity.java")
 m = main.read_text(encoding="utf-8")
-anchor = '              @JavascriptInterface\n              public void showNotification(String title, String body) {'
+pattern = r'(?m)^(\\s*)@JavascriptInterface\\s*\\n\\s*public void showNotification\\(String title, String body\\) \\{'
 if 'setReaderMode(boolean enabled)' not in m:
-    if anchor not in m:
-        raise SystemExit("Could not locate native bridge insertion point for reader mode.")
-    method = '''                  @JavascriptInterface
-                  public void setReaderMode(boolean enabled) {
-                      if (!(context instanceof MainActivity)) return;
-                      MainActivity activity = (MainActivity) context;
-                      activity.runOnUiThread(() -> {
-                          android.view.View decor = activity.getWindow().getDecorView();
-                          if (enabled) {
-                              decor.setSystemUiVisibility(
-                                  android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                                  | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
-                                  | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                  | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                                  | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                                  | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                              );
-                              activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR);
-                          } else {
-                              decor.setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-                              activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-                          }
-                      });
-                  }
+    match = re.search(pattern, m)
+    if not match:
+        raise SystemExit("Could not locate showNotification method for reader mode.")
+    indent = match.group(1)
+    method = """@JavascriptInterface
+public void setReaderMode(boolean enabled) {
+    if (!(context instanceof MainActivity)) return;
+    MainActivity activity = (MainActivity) context;
+    activity.runOnUiThread(() -> {
+        android.view.View decor = activity.getWindow().getDecorView();
+        if (enabled) {
+            decor.setSystemUiVisibility(
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            );
+            activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR);
+        } else {
+            decor.setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
+    });
+}
 
-'''
-    m = m.replace(anchor, method + anchor, 1)
+"""
+    method = "".join(indent + line if line.strip() else line for line in method.splitlines(keepends=True))
+    m = m[:match.start()] + method + m[match.start():]
     main.write_text(m, encoding="utf-8")
