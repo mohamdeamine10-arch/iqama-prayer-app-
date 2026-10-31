@@ -13,7 +13,7 @@ import { MonthlyCalendarModal } from './components/MonthlyCalendarModal';
 import { AndroidApkModal } from './components/AndroidApkModal';
 import { AndroidWidgetView } from './components/AndroidWidgetView';
 import { AdhanSelectorModal } from './components/AdhanSelectorModal';
-import { AdhkarCard } from './components/AdhkarCard';
+import { AdhkarLibrary } from './components/AdhkarLibrary';
 
 import { City, CustomMosque, PrayerId, UserPreferences, AutoSilentSettings } from './types';
 import { findCityById, getRecommendedMethodForCountry } from './data/cities';
@@ -853,7 +853,7 @@ export default function App() {
             />
 
             {/* Morning & Evening Adhkar (أذكار الصباح والمساء) */}
-            <AdhkarCard />
+            <AdhkarLibrary />
 
             {/* Night Prayers Timing & Daily Ayah */}
             <QiyamCard
