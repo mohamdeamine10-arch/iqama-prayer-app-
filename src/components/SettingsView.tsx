@@ -410,6 +410,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
+      {/* Adhkar and sunrise reminder controls */}
+      <div className="p-4 rounded-3xl bg-[#0D221A] border border-[#1F4536] space-y-3">
+        <div className="text-xs font-bold text-[#E5C358] flex items-center gap-2"><Bell className="w-4 h-4"/> تنبيهات الأذكار والشروق</div>
+        {([
+          { key: 'adhkarMorningReminderEnabled', offset: 'adhkarMorningReminderOffset', title: 'تذكير أذكار الصباح', hint: 'بعد صلاة الفجر' },
+          { key: 'adhkarEveningReminderEnabled', offset: 'adhkarEveningReminderOffset', title: 'تذكير أذكار المساء', hint: 'بعد صلاة العصر' },
+          { key: 'sunriseReminderEnabled', offset: 'sunriseReminderOffset', title: 'تنبيه الشروق', hint: 'قبل الشروق أو عنده' },
+        ] as const).map((item) => (
+          <div key={item.key} className="rounded-2xl bg-[#091A13] border border-[#173B2E] p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div><div className="text-xs font-bold text-[#FAF8F5]">{item.title}</div><div className="text-[10px] text-[#D9CCA7]/60 mt-1">{item.hint}</div></div>
+              <input type="checkbox" checked={preferences[item.key]} onChange={(e) => onUpdatePreferences({ ...preferences, [item.key]: e.target.checked })} className="w-5 h-5 accent-[#D4AF37]"/>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] text-[#D9CCA7]/70">التوقيت</span>
+              <div className="flex gap-1">
+                {[0, 5, 10, 15].map((mins) => <button key={mins} onClick={() => onUpdatePreferences({ ...preferences, [item.offset]: mins })} className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${preferences[item.offset] === mins ? 'bg-[#D4AF37] text-[#07130F]' : 'bg-[#143327] text-[#D9CCA7] border border-[#235342]'}`}>{mins === 0 ? 'الوقت' : `${mins} د`}</button>)}
+              </div>
+            </div>
+          </div>
+        ))}
+        <p className="text-[10px] leading-5 text-[#D9CCA7]/60">تُجدول التنبيهات على أندرويد عند تفعيل إذن الإشعارات، وتُحدّث تلقائياً مع مواقيت الصلاة.</p>
+      </div>
+
       {/* 4. Asr Juristic Method */}
       <div className="p-4 rounded-3xl bg-[#0D221A] border border-[#1F4536] space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold text-[#E5C358]">
