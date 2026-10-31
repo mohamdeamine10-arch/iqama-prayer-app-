@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ADHKAR_LIST, getAdhkarByCategory } from '../data/adhkarData';
-import { BookOpen, Sun, Moon, Heart, RotateCcw, X, ChevronLeft } from 'lucide-react';
+import { getAdhkarByCategory } from '../data/adhkarData';
+import { BookOpen, Sun, Moon, Heart, RotateCcw, X } from 'lucide-react';
 import { triggerHaptic } from '../utils/audioNotification';
 
 type DoorId = 'morning' | 'evening' | 'after_prayer' | 'sleep' | 'wake' | 'mosque' | 'home' | 'travel';
