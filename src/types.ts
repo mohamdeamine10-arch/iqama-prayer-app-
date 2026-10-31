@@ -136,6 +136,7 @@ export interface UserPreferences {
   notificationEnabled: boolean;
   advanceReminderMinutes: number; // 0 = at adhan, 5, 10, 15
   adhanSound: AdhanSoundType;
+  iqamaSoundEnabled?: boolean; // Play the bundled iqama recording when enabled
   prayerAdhans?: Partial<Record<PrayerId, string>>;
   customAdhanAudio?: { name: string; dataUrl: string } | null;
   vibrate: boolean;
