@@ -217,56 +217,45 @@ jobs:
 
           res = Path("android/app/src/main/res")
           candidates = list(res.glob("values*/styles.xml")) + list(res.glob("values*/themes.xml"))
-          launch_pattern = re.compile(r'(<style\\s+name="AppTheme\\.NoActionBarLaunch"[^>]*>)([\\s\\S]*?)(</style>)')
-          base_pattern = re.compile(r'(<style\\s+name="AppTheme\\.NoActionBar"[^>]*>)([\\s\\S]*?)(</style>)')
-          launch_found = False
+          launch_pattern = re.compile(r'(<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*>)([\s\S]*?)(</style>)')
+          base_pattern = re.compile(r'(<style\s+name="AppTheme\.NoActionBar"[^>]*>)([\s\S]*?)(</style>)')
+          values = {
+              "android:windowSplashScreenAnimatedIcon": "@android:color/transparent",
+              "android:windowSplashScreenIconBackgroundColor": "@android:color/transparent",
+              "android:windowSplashScreenBackground": "#07130F",
+          }
 
+          def apply_items(body):
+              for name, value in values.items():
+                  item = f'<item name="{name}">{value}</item>'
+                  pattern = re.compile(r'<item\s+name="' + re.escape(name) + r'"\s*>[\s\S]*?</item>')
+                  if pattern.search(body):
+                      body = pattern.sub(item, body)
+                  else:
+                      body += "\n        " + item
+              return body
+
+          launch_found = False
           for path in candidates:
               source = path.read_text(encoding="utf-8")
               match = launch_pattern.search(source)
               if not match:
                   continue
-
               launch_found = True
-              body = match.group(2)
-              # Android 12+ reads these attributes from the ACTIVITY launch theme,
-              # not merely from its parent AppTheme.NoActionBar.
-              values = {
-                  "android:windowSplashScreenAnimatedIcon": "@android:color/transparent",
-                  "android:windowSplashScreenIconBackgroundColor": "@android:color/transparent",
-                  "android:windowSplashScreenBackground": "#07130F",
-              }
-              for name, value in values.items():
-                  item = f'<item name="{name}">{value}</item>'
-                  if re.search(r'<item\\s+name="' + re.escape(name) + r'"\\s*>[\\s\\S]*?</item>', body):
-                      body = re.sub(r'<item\\s+name="' + re.escape(name) + r'"\\s*>[\\s\\S]*?</item>', item, body)
-                  else:
-                      body += "\\n        " + item
-
-              updated = source[:match.start(2)] + body + source[match.end(2):]
-              path.write_text(updated, encoding="utf-8")
-              print(f"Configured Android launch splash theme in {path}")
+              body = apply_items(match.group(2))
+              path.write_text(source[:match.start(2)] + body + source[match.end(2):], encoding="utf-8")
+              print(f"Configured Android activity launch theme in {path}")
               break
 
           if not launch_found:
               raise SystemExit("AppTheme.NoActionBarLaunch not found; refusing to build with an unverified splash theme")
 
-          # Keep the base theme consistent without changing the app icon resources.
           for path in candidates:
               source = path.read_text(encoding="utf-8")
               match = base_pattern.search(source)
               if not match:
                   continue
-              body = match.group(2)
-              values = {
-                  "android:windowSplashScreenAnimatedIcon": "@android:color/transparent",
-                  "android:windowSplashScreenIconBackgroundColor": "@android:color/transparent",
-                  "android:windowSplashScreenBackground": "#07130F",
-              }
-              for name, value in values.items():
-                  item = f'<item name="{name}">{value}</item>'
-                  if not re.search(r'<item\\s+name="' + re.escape(name) + r'"\\s*>[\\s\\S]*?</item>', body):
-                      body += "\\n        " + item
+              body = apply_items(match.group(2))
               path.write_text(source[:match.start(2)] + body + source[match.end(2):], encoding="utf-8")
               print(f"Kept base Android theme consistent in {path}")
               break
