@@ -246,7 +246,6 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     audioPath: '/audio/faydah.mp3',
     isFajr: true,
   },
-  ,
   {
     id: 'uploaded_adhan_01',
     nameAr: 'أذان مميز 1',
