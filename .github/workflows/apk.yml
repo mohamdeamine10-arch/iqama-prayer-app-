@@ -949,11 +949,11 @@ jobs:
                       <TextView android:id="@+id/widget_prayer_heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الصلاة القادمة" android:textColor="#D9CCA7" android:textSize="19sp" />
                       <TextView android:id="@+id/widget_prayer_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الفجر" android:textColor="#FAF8F5" android:textSize="36sp" android:textStyle="bold" />
                       <TextView android:id="@+id/widget_prayer_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05:32" android:textColor="#E5C358" android:textSize="32sp" android:singleLine="true" android:textStyle="bold" android:fontFamily="monospace" />
-                      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical">
                           <TextView android:id="@+id/widget_iqama_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الإقامة :" android:textColor="#D9CCA7" android:textSize="15sp" />
                           <TextView android:id="@+id/widget_iqama_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#D9CCA7" android:textSize="15sp" />
                       </LinearLayout>
-                      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical">
                           <TextView android:id="@+id/widget_countdown_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="متبقي: " android:textColor="#D9CCA7" android:textSize="15sp" />
                           <Chronometer android:id="@+id/widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#00C99A" android:textSize="19sp" android:singleLine="true" android:textStyle="bold" android:format="%s" />
                       </LinearLayout>
