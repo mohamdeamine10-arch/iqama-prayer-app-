@@ -930,31 +930,60 @@ jobs:
                   android:layout_height="wrap_content"
                   android:gravity="center_vertical"
                   android:orientation="horizontal">
-                  <TextView android:id="@+id/widget_gregorian" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:textColor="#D9CCA7" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
-                  <TextView android:id="@+id/widget_hijri" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:textColor="#E5C358" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+                  <TextView android:id="@+id/widget_hijri" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="start|center_vertical" android:textColor="#E5C358" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
+                  <TextView android:id="@+id/widget_city" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:textColor="#FAF8F5" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+                  <TextView android:id="@+id/widget_gregorian" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end|center_vertical" android:textColor="#D9CCA7" android:textSize="11sp" android:maxLines="1" android:ellipsize="end" />
               </LinearLayout>
               <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="5dp" android:layout_marginBottom="5dp" android:background="#244A39" />
               <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:layoutDirection="ltr" android:orientation="horizontal">
                   <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
                       <ImageView android:id="@+id/widget_progress_ring" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="نسبة الوقت المنقضي" android:scaleType="fitCenter" />
                       <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
-                          <TextView android:id="@+id/widget_now_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الوقت الآن" android:textColor="#D9CCA7" android:textSize="18sp" />
-                          <Chronometer android:id="@+id/widget_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format="%s" android:singleLine="true" android:textColor="#FAF8F5" android:textSize="34sp" android:textStyle="bold" android:fontFamily="monospace" />
-                          <TextView android:id="@+id/widget_progress_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="انقضى 0%" android:textColor="#E5C358" android:textSize="18sp" />
+                          <TextView android:id="@+id/widget_now_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الوقت الآن" android:textColor="#D9CCA7" android:textSize="16sp" />
+                          <Chronometer android:id="@+id/widget_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format="%s" android:singleLine="true" android:textColor="#FAF8F5" android:textSize="28sp" android:textStyle="bold" android:fontFamily="monospace" />
+                          <TextView android:id="@+id/widget_progress_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="انقضى 0%" android:textColor="#E5C358" android:textSize="15sp" />
                       </LinearLayout>
                   </FrameLayout>
                   <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.15" android:gravity="center" android:orientation="vertical">
-                      <TextView android:id="@+id/widget_prayer_heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الصلاة القادمة" android:textColor="#D9CCA7" android:textSize="22sp" />
-                      <TextView android:id="@+id/widget_prayer_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الفجر" android:textColor="#FAF8F5" android:textSize="42sp" android:textStyle="bold" />
-                      <TextView android:id="@+id/widget_prayer_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05:32" android:textColor="#E5C358" android:textSize="36sp" android:singleLine="true" android:textStyle="bold" android:fontFamily="monospace" />
+                      <TextView android:id="@+id/widget_prayer_heading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الصلاة القادمة" android:textColor="#D9CCA7" android:textSize="19sp" />
+                      <TextView android:id="@+id/widget_prayer_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الفجر" android:textColor="#FAF8F5" android:textSize="36sp" android:textStyle="bold" />
+                      <TextView android:id="@+id/widget_prayer_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05:32" android:textColor="#E5C358" android:textSize="32sp" android:singleLine="true" android:textStyle="bold" android:fontFamily="monospace" />
                       <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-                          <TextView android:id="@+id/widget_iqama_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الإقامة" android:textColor="#D9CCA7" android:textSize="18sp" />
-                          <TextView android:id="@+id/widget_iqama_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#D9CCA7" android:textSize="18sp" />
+                          <TextView android:id="@+id/widget_iqama_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الإقامة :" android:textColor="#D9CCA7" android:textSize="15sp" />
+                          <TextView android:id="@+id/widget_iqama_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="--:--" android:textColor="#D9CCA7" android:textSize="15sp" />
                       </LinearLayout>
                       <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-                          <TextView android:id="@+id/widget_countdown_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="متبقي: " android:textColor="#D9CCA7" android:textSize="18sp" />
-                          <Chronometer android:id="@+id/widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#00C99A" android:textSize="24sp" android:singleLine="true" android:ellipsize="end" android:textStyle="bold" android:format="%s" />
+                          <TextView android:id="@+id/widget_countdown_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="متبقي: " android:textColor="#D9CCA7" android:textSize="15sp" />
+                          <Chronometer android:id="@+id/widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#00C99A" android:textSize="19sp" android:singleLine="true" android:textStyle="bold" android:format="%s" />
                       </LinearLayout>
+                  </LinearLayout>
+              </LinearLayout>
+              <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="5dp" android:layout_marginBottom="5dp" android:background="#244A39" />
+              <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:weightSum="5">
+                  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="3dp" android:background="#102F24">
+                      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☾" android:textColor="#E5C358" android:textSize="17sp" />
+                      <TextView android:id="@+id/widget_isha_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="العشاء" android:textColor="#D9CCA7" android:textSize="10sp" android:maxLines="1" />
+                      <TextView android:id="@+id/widget_isha_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="19:15" android:textColor="#FAF8F5" android:textSize="13sp" android:fontFamily="monospace" />
+                  </LinearLayout>
+                  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="3dp" android:background="#102F24">
+                      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☀" android:textColor="#E5C358" android:textSize="17sp" />
+                      <TextView android:id="@+id/widget_maghrib_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="المغرب" android:textColor="#D9CCA7" android:textSize="10sp" android:maxLines="1" />
+                      <TextView android:id="@+id/widget_maghrib_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="17:51" android:textColor="#FAF8F5" android:textSize="13sp" android:fontFamily="monospace" />
+                  </LinearLayout>
+                  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="3dp" android:background="#102F24">
+                      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☼" android:textColor="#E5C358" android:textSize="17sp" />
+                      <TextView android:id="@+id/widget_asr_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="العصر" android:textColor="#D9CCA7" android:textSize="10sp" android:maxLines="1" />
+                      <TextView android:id="@+id/widget_asr_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="15:30" android:textColor="#FAF8F5" android:textSize="13sp" android:fontFamily="monospace" />
+                  </LinearLayout>
+                  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="3dp" android:background="#102F24">
+                      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☀" android:textColor="#E5C358" android:textSize="17sp" />
+                      <TextView android:id="@+id/widget_dhuhr_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="الظهر" android:textColor="#D9CCA7" android:textSize="10sp" android:maxLines="1" />
+                      <TextView android:id="@+id/widget_dhuhr_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="12:45" android:textColor="#FAF8F5" android:textSize="13sp" android:fontFamily="monospace" />
+                  </LinearLayout>
+                  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="3dp" android:background="#102F24">
+                      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☀" android:textColor="#E5C358" android:textSize="17sp" />
+                      <TextView android:id="@+id/widget_sunrise_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="الشروق" android:textColor="#D9CCA7" android:textSize="10sp" android:maxLines="1" />
+                      <TextView android:id="@+id/widget_sunrise_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="06:58" android:textColor="#FAF8F5" android:textSize="13sp" android:fontFamily="monospace" />
                   </LinearLayout>
               </LinearLayout>
           </LinearLayout>
@@ -1007,9 +1036,15 @@ jobs:
                           SystemClock.elapsedRealtime() - millisSinceMidnight, "%s", true);
                       views.setTextViewText(R.id.widget_gregorian, data.optString("gregorianDate", "مواقيت الصلاة"));
                       views.setTextViewText(R.id.widget_hijri, data.optString("hijriDate", ""));
+                      views.setTextViewText(R.id.widget_city, data.optString("cityName", ""));
                       views.setTextViewText(R.id.widget_prayer_name, data.optString("prayerName", "الصلاة القادمة"));
                       views.setTextViewText(R.id.widget_prayer_time, data.optString("prayerTime", "--:--"));
                       views.setTextViewText(R.id.widget_iqama_time, data.optString("iqamaTime", "--:--"));
+                      views.setTextViewText(R.id.widget_sunrise_time, data.optString("sunriseTime", "--:--"));
+                      views.setTextViewText(R.id.widget_dhuhr_time, data.optString("dhuhrTime", "--:--"));
+                      views.setTextViewText(R.id.widget_asr_time, data.optString("asrTime", "--:--"));
+                      views.setTextViewText(R.id.widget_maghrib_time, data.optString("maghribTime", "--:--"));
+                      views.setTextViewText(R.id.widget_isha_time, data.optString("ishaTime", "--:--"));
                       int progress = Math.max(0, Math.min(100, data.optInt("progressPercent", 0)));
                       views.setTextViewText(R.id.widget_progress_label, "انقضى " + progress + "%");
                       android.os.Bundle options = manager.getAppWidgetOptions(id);
