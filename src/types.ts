@@ -137,6 +137,12 @@ export interface UserPreferences {
   advanceReminderMinutes: number; // 0 = at adhan, 5, 10, 15
   adhanSound: AdhanSoundType;
   iqamaSoundEnabled?: boolean; // Play the bundled iqama recording when enabled
+  adhkarMorningReminderEnabled: boolean;
+  adhkarEveningReminderEnabled: boolean;
+  sunriseReminderEnabled: boolean;
+  adhkarMorningReminderOffset: number; // minutes after Fajr
+  adhkarEveningReminderOffset: number; // minutes after Asr
+  sunriseReminderOffset: number; // minutes before sunrise
   prayerAdhans?: Partial<Record<PrayerId, string>>;
   customAdhanAudio?: { name: string; dataUrl: string } | null;
   vibrate: boolean;
