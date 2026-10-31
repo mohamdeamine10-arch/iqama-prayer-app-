@@ -63,6 +63,20 @@ export const QuranView: React.FC = () => {
   }, [isFullscreen, selectedSurah]);
 
   useEffect(() => {
+    if (!selectedSurah) return;
+    const saveVisibleVerse = () => {
+      const nodes = Array.from(document.querySelectorAll('[data-ayah-number]')) as HTMLElement[];
+      const visible = nodes.find(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.bottom > 8 && rect.top < window.innerHeight;
+      });
+      if (visible) saveReadingPosition(selectedSurah.number, Number(visible.dataset.ayahNumber));
+    };
+    window.addEventListener('scroll', saveVisibleVerse, { passive: true });
+    return () => window.removeEventListener('scroll', saveVisibleVerse);
+  }, [selectedSurah]);
+
+  useEffect(() => {
     if (!selectedSurah || !ayahs.length || pendingResumeAyah.current == null) return;
     const target = pendingResumeAyah.current;
     pendingResumeAyah.current = null;
