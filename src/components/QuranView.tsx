@@ -102,7 +102,7 @@ export const QuranView: React.FC = () => {
   const [selectedReciter, setSelectedReciter] = useState('مشاري العفاسي');
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const verseAudioEnd = useRef<number | null>(null);
-  const reciterOptions = ['ياسين الجزائري','مشاري العفاسي','الدوسري','سعد الغامدي','سعود الشريم','عبدالرحمن السديس','المنشاوي تجويد'];
+  const reciterOptions = ['ياسين الجزائري','مشاري العفاسي','الدوسري','سعد الغامدي','سعود الشريم','عبدالرحمن السديس','المنشاوي – تلاوة عادية'];
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Filter surahs
@@ -121,18 +121,19 @@ export const QuranView: React.FC = () => {
     stopAudio();
 
     // Check preloaded first
-    if (PRELOADED_SURAHS[surah.number]) {
-      setAyahs(PRELOADED_SURAHS[surah.number]);
+    const preloaded = PRELOADED_SURAHS[surah.number];
+    if (preloaded && preloaded.length === surah.numberOfAyahs) {
+      setAyahs(preloaded);
       setIsLoadingAyahs(false);
       return;
     }
 
     // Try fetching from AlQuran Cloud API
     try {
-      const res = await fetch(`https://api.alquran.cloud/v1/surah/${surah.number}`);
+      const res = await fetch(`https://api.alquran.cloud/v1/surah/${surah.number}/quran-uthmani`);
       if (res.ok) {
         const data = await res.json();
-        if (data.data && data.data.ayahs) {
+        if (data.data && Array.isArray(data.data.ayahs) && data.data.ayahs.length === surah.numberOfAyahs) {
           const mapped: Ayah[] = data.data.ayahs.map((a: { number: number; numberInSurah: number; text: string; juz?: number; hizbQuarter?: number }) => ({
             number: a.number,
             numberInSurah: a.numberInSurah,
@@ -149,13 +150,10 @@ export const QuranView: React.FC = () => {
       // ignore
     }
 
-    // Fallback if offline and not in preloaded
-    setAyahs([
-      { number: 1, numberInSurah: 1, textAr: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ' },
-      { number: 2, numberInSurah: 2, textAr: 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ' },
-      { number: 3, numberInSurah: 3, textAr: 'الرَّحْمَٰنِ الرَّحِيمِ' },
-    ]);
+    // Never display fabricated or partial Quran text when the complete surah is unavailable.
+    setAyahs([]);
     setIsLoadingAyahs(false);
+    window.alert('تعذر تحميل السورة كاملة من مصدر المصحف. تحقق من الإنترنت ثم أعد المحاولة. لم يتم عرض نص جزئي حفاظاً على دقة القرآن الكريم.');
   };
 
   const resumeLastRead = () => {
@@ -255,9 +253,26 @@ export const QuranView: React.FC = () => {
     'سعد الغامدي': ['سعد الغامدي', 'الغامدي'],
     'سعود الشريم': ['سعود الشريم', 'الشريم'],
     'عبدالرحمن السديس': ['عبدالرحمن السديس', 'عبد الرحمن السديس', 'السديس'],
-    'المنشاوي تجويد': ['محمد صديق المنشاوي', 'المنشاوي']
+    'المنشاوي – تلاوة عادية': ['محمد صديق المنشاوي', 'المنشاوي']
   };
   const findSelectedRead = async () => {
+    // Minshawi's ordinary full-surah recitation is listed in the general reciter catalog.
+    if (selectedReciter === 'المنشاوي – تلاوة عادية') {
+      const response = await fetch('https://mp3quran.net/api/v3/reciters?language=ar');
+      if (!response.ok) throw new Error('تعذر تحميل قائمة القراء');
+      const payload = await response.json();
+      const reciters = Array.isArray(payload) ? payload : (payload.reciters || []);
+      const reciter = reciters.find((item: any) =>
+        String(item.name || '').includes('محمد صديق المنشاوي')
+      );
+      const moshaf = Array.isArray(reciter?.moshaf) ? reciter.moshaf : [];
+      const ordinary = moshaf.find((item: any) =>
+        Number(item.surah_total) === 114 &&
+        /مرتل|murattal/i.test(String(item.name || '')) &&
+        !/مجود|تجويد/i.test(String(item.name || ''))
+      );
+      return ordinary?.server ? { folder_url: ordinary.server } : null;
+    }
     const response = await fetch('https://mp3quran.net/api/v3/ayat_timing/reads');
     if (!response.ok) throw new Error('تعذر تحميل قائمة القراء');
     const payload = await response.json();
@@ -265,8 +280,7 @@ export const QuranView: React.FC = () => {
     const aliases = reciterAliases[selectedReciter] || [selectedReciter];
     return reads.find((item: any) =>
       aliases.some(alias => String(item.name || '').includes(alias)) &&
-      (selectedReciter !== 'المنشاوي تجويد' ||
-        /مجود|تجويد/i.test(String(item.rewaya || '') + ' ' + String(item.name || '')))
+      item.folder_url
     );
   };
 
