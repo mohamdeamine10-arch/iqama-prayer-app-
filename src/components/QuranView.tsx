@@ -103,6 +103,12 @@ export const QuranView: React.FC = () => {
   // Audio state
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [currentAyahPlaying, setCurrentAyahPlaying] = useState<number | null>(null);
+  const [actionAyah, setActionAyah] = useState<Ayah | null>(null);
+  const [tafsirText, setTafsirText] = useState<string | null>(null);
+  const [selectedReciter, setSelectedReciter] = useState('مشاري العفاسي');
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const verseAudioEnd = useRef<number | null>(null);
+  const reciterOptions = ['ياسين الجزائري','مشاري العفاسي','الدوسري','سعد الغامدي','سعود الشريم','عبدالرحمن السديس','المنشاوي تجويد'];
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Filter surahs
@@ -193,8 +199,56 @@ export const QuranView: React.FC = () => {
     }
     setIsPlayingAudio(false);
     setCurrentAyahPlaying(null);
+    verseAudioEnd.current = null;
   };
 
+  const openTafsir = async (ayah: Ayah) => {
+    setActionAyah(ayah);
+    setTafsirText('جاري تحميل التفسير...');
+    try {
+      const response = await fetch(`https://api.alquran.cloud/v1/ayah/${ayah.number}/ar.muyassar`);
+      const data = await response.json();
+      setTafsirText(data?.data?.text || 'التفسير غير متوفر حالياً.');
+    } catch { setTafsirText('تعذر تحميل التفسير. تحقق من اتصال الإنترنت.'); }
+  };
+
+  const playSelectedAyah = async (ayah: Ayah) => {
+    if (!selectedSurah) return;
+    try {
+      const response = await fetch('https://mp3quran.net/api/v3/ayat_timing/reads');
+      if (!response.ok) throw new Error('reads');
+      const reads = await response.json();
+      const aliases: Record<string, string[]> = {
+        'ياسين الجزائري': ['ياسين'], 'مشاري العفاسي': ['مشاري العفاسي'],
+        'الدوسري': ['الدوسري'], 'سعد الغامدي': ['سعد الغامدي'],
+        'سعود الشريم': ['سعود الشريم'], 'عبدالرحمن السديس': ['عبدالرحمن السديس','عبد الرحمن السديس'],
+        'المنشاوي تجويد': ['محمد صديق المنشاوي','المنشاوي']
+      };
+      const read = (Array.isArray(reads) ? reads : []).find((item: any) =>
+        (aliases[selectedReciter] || []).some(alias => String(item.name || '').includes(alias)) &&
+        (selectedReciter !== 'المنشاوي تجويد' || String(item.rewaya || '').includes('مجود') || String(item.name || '').includes('مجود'))
+      );
+      if (!read) { window.alert('لا تتوفر بيانات توقيت الآية لهذا القارئ حالياً. اختر قارئاً آخر.'); return; }
+      const timingResponse = await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${selectedSurah.number}&read=${read.id}`);
+      if (!timingResponse.ok) throw new Error('timing');
+      const timings = await timingResponse.json();
+      const timing = (Array.isArray(timings) ? timings : []).find((item: any) => Number(item.ayah) === ayah.numberInSurah);
+      if (!timing) { window.alert('توقيت هذه الآية غير متوفر لهذا القارئ.'); return; }
+      const folder = String(read.folder_url || '').replace(/^http:/, 'https:');
+      const file = folder + String(selectedSurah.number).padStart(3, '0') + '.mp3';
+      if (!audioRef.current) audioRef.current = new Audio(file); else audioRef.current.src = file;
+      audioRef.current.onloadedmetadata = () => {
+        if (!audioRef.current) return;
+        audioRef.current.currentTime = Number(timing.start_time || 0) / 1000;
+        verseAudioEnd.current = Number(timing.end_time || 0) / 1000;
+        audioRef.current.play().then(() => setIsPlayingAudio(true)).catch(() => setIsPlayingAudio(false));
+      };
+      audioRef.current.ontimeupdate = () => {
+        if (audioRef.current && verseAudioEnd.current !== null && audioRef.current.currentTime >= verseAudioEnd.current) stopAudio();
+      };
+      setCurrentAyahPlaying(ayah.numberInSurah);
+    } catch { window.alert('تعذر تحميل تلاوة الآية. تحقق من الإنترنت وحاول مجدداً.'); }
+  };
   const toggleSurahAudio = () => {
     if (!selectedSurah) return;
 
@@ -329,6 +383,19 @@ export const QuranView: React.FC = () => {
             </button>
           </div>
 
+          {actionAyah && (
+            <div className="fixed inset-0 z-[220] bg-black/70 flex items-end sm:items-center justify-center p-3" onClick={() => { setActionAyah(null); setTafsirText(null); }}>
+              <div className="w-full max-w-md rounded-2xl bg-[#0D221A] border border-[#D4AF37]/50 p-4 space-y-3" onClick={event => event.stopPropagation()}>
+                <div className="flex items-center justify-between"><strong className="text-sm text-[#E5C358]">الآية {actionAyah.numberInSurah} · سورة {selectedSurah.nameAr}</strong><button onClick={() => { setActionAyah(null); setTafsirText(null); }} className="text-[#D9CCA7]">✕</button></div>
+                <div className="grid grid-cols-1 gap-2">
+                  <button onClick={() => openTafsir(actionAyah)} className="p-3 rounded-xl bg-[#173D2F] text-right text-sm">التفسير</button>
+                  <button onClick={() => { saveReadingPosition(selectedSurah.number, actionAyah.numberInSurah); setActionAyah(null); }} className="p-3 rounded-xl bg-[#173D2F] text-right text-sm">حفظ التوقف عند هذه الآية</button>
+                  <button onClick={() => { void playSelectedAyah(actionAyah); setActionAyah(null); }} className="p-3 rounded-xl bg-[#173D2F] text-right text-sm">سماع تلاوة هذه الآية</button>
+                </div>
+                {tafsirText && <div className="max-h-52 overflow-y-auto rounded-xl bg-[#081812] p-3 text-sm leading-8 text-[#FAF8F5]">{tafsirText}</div>}
+              </div>
+            </div>
+          )}
           {/* Basmala Banner (except Surah At-Tawba) */}
           {selectedSurah.number !== 9 && (
             <div className="text-center py-4 px-2">
@@ -370,7 +437,14 @@ export const QuranView: React.FC = () => {
                       </span>
                     )}
                     <span className="inline">
-                      <span data-ayah-number={ayah.numberInSurah}>{cleanText} </span>
+                      <span
+                        data-ayah-number={ayah.numberInSurah}
+                        className={lastReadPosition?.surahNumber === selectedSurah.number && lastReadPosition?.ayahNumber === ayah.numberInSurah ? 'rounded-md bg-[#D4AF37]/25 text-[#FFE7A0] px-1' : ''}
+                        onTouchStart={() => { longPressTimer.current = setTimeout(() => setActionAyah(ayah), 2000); }}
+                        onTouchEnd={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
+                        onTouchMove={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
+                        onContextMenu={event => { event.preventDefault(); setActionAyah(ayah); }}
+                      >{cleanText} </span>
                       <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans font-bold tabular-nums align-middle">
                         {ayah.numberInSurah}
                       </span>{' '}
