@@ -1,3 +1,4 @@
+# Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
 name: Build Android APK
 
