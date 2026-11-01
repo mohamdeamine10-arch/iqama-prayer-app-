@@ -801,7 +801,7 @@ export default function App() {
         onToggleMute={handleToggleGlobalMute}
       />
 
-      {(window as any).AndroidNative?.requestAddWidget && (
+      {activeTab === 'home' && (window as any).AndroidNative?.requestAddWidget && (
         <div className="px-4 pt-2">
           <button
             onClick={() => {
