@@ -16,10 +16,18 @@ export const QuranView: React.FC = () => {
   const [lastReadPosition, setLastReadPosition] = useState<{ surahNumber: number; ayahNumber: number } | null>(() => {
     try { const raw = localStorage.getItem('iqama_quran_last_position'); return raw ? JSON.parse(raw) : null; } catch { return null; }
   });
+  const [savedStopPosition, setSavedStopPosition] = useState<{ surahNumber: number; ayahNumber: number } | null>(() => {
+    try { const raw = localStorage.getItem('iqama_quran_saved_stop'); return raw ? JSON.parse(raw) : null; } catch { return null; }
+  });
   const saveReadingPosition = (surahNumber: number, ayahNumber: number) => {
     const position = { surahNumber, ayahNumber };
     setLastReadPosition(position);
     try { localStorage.setItem('iqama_quran_last_position', JSON.stringify(position)); } catch {}
+  };
+  const saveStopPosition = (surahNumber: number, ayahNumber: number) => {
+    const position = { surahNumber, ayahNumber };
+    setSavedStopPosition(position);
+    try { localStorage.setItem('iqama_quran_saved_stop', JSON.stringify(position)); } catch {}
   };
   const readerControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealReaderControls = () => {
@@ -171,6 +179,16 @@ export const QuranView: React.FC = () => {
     pendingResumeAyah.current = lastReadPosition.ayahNumber;
     openSurah(surah);
   };
+  const resumeSavedStop = () => {
+    if (!savedStopPosition) return;
+    const surah = SURAH_LIST.find(item => item.number === savedStopPosition.surahNumber);
+    if (!surah) return;
+    pendingResumeAyah.current = savedStopPosition.ayahNumber;
+    if (selectedSurah?.number === surah.number && ayahs.length) {
+      const node = readerScrollRef.current?.querySelector(`[data-ayah-number="${savedStopPosition.ayahNumber}"]`) as HTMLElement | null;
+      node?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } else openSurah(surah);
+  };
 
   const saveCurrentVisibleAyah = () => {
     if (!selectedSurah || !readerScrollRef.current) return;
@@ -180,7 +198,7 @@ export const QuranView: React.FC = () => {
       const rect = node.getBoundingClientRect();
       return rect.bottom > container.top + 8 && rect.top < container.bottom;
     }) || nodes[0];
-    if (visible) saveReadingPosition(selectedSurah.number, Number(visible.dataset.ayahNumber));
+    if (visible) saveStopPosition(selectedSurah.number, Number(visible.dataset.ayahNumber));
   };
 
   const handleBookmark = (surahNumber: number) => {
@@ -331,6 +349,7 @@ export const QuranView: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1">
+              {savedStopPosition && <button onClick={resumeSavedStop} className="px-2 py-1 rounded-lg text-[10px] font-bold text-[#E5C358] border border-[#D4AF37]/60">استئناف التوقف</button>}
               <button
                 onClick={saveCurrentVisibleAyah}
                 className="px-2 py-1 rounded-lg text-[10px] font-bold text-[#D4AF37] border border-[#D4AF37]/40"
@@ -383,13 +402,20 @@ export const QuranView: React.FC = () => {
             </button>
           </div>
 
+          <div className="px-3 py-2 rounded-xl bg-[#0D221A] border border-[#1F4536] flex items-center gap-2">
+            <label htmlFor="quran-reciter" className="text-xs text-[#D9CCA7] shrink-0">القارئ:</label>
+            <select id="quran-reciter" value={selectedReciter} onChange={event => { setSelectedReciter(event.target.value); stopAudio(); }} className="flex-1 min-w-0 bg-[#081812] border border-[#D4AF37]/40 rounded-lg px-2 py-2 text-xs text-[#FAF8F5]">
+              {reciterOptions.map(name => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </div>
+
           {actionAyah && (
             <div className="fixed inset-0 z-[220] bg-black/70 flex items-end sm:items-center justify-center p-3" onClick={() => { setActionAyah(null); setTafsirText(null); }}>
               <div className="w-full max-w-md rounded-2xl bg-[#0D221A] border border-[#D4AF37]/50 p-4 space-y-3" onClick={event => event.stopPropagation()}>
                 <div className="flex items-center justify-between"><strong className="text-sm text-[#E5C358]">الآية {actionAyah.numberInSurah} · سورة {selectedSurah.nameAr}</strong><button onClick={() => { setActionAyah(null); setTafsirText(null); }} className="text-[#D9CCA7]">✕</button></div>
                 <div className="grid grid-cols-1 gap-2">
                   <button onClick={() => openTafsir(actionAyah)} className="p-3 rounded-xl bg-[#173D2F] text-right text-sm">التفسير</button>
-                  <button onClick={() => { saveReadingPosition(selectedSurah.number, actionAyah.numberInSurah); setActionAyah(null); }} className="p-3 rounded-xl bg-[#173D2F] text-right text-sm">حفظ التوقف عند هذه الآية</button>
+                  <button onClick={() => { saveStopPosition(selectedSurah.number, actionAyah.numberInSurah); setActionAyah(null); }} className="p-3 rounded-xl bg-[#173D2F] text-right text-sm">حفظ التوقف عند هذه الآية</button>
                   <button onClick={() => { void playSelectedAyah(actionAyah); setActionAyah(null); }} className="p-3 rounded-xl bg-[#173D2F] text-right text-sm">سماع تلاوة هذه الآية</button>
                 </div>
                 {tafsirText && <div className="max-h-52 overflow-y-auto rounded-xl bg-[#081812] p-3 text-sm leading-8 text-[#FAF8F5]">{tafsirText}</div>}
@@ -439,7 +465,7 @@ export const QuranView: React.FC = () => {
                     <span className="inline">
                       <span
                         data-ayah-number={ayah.numberInSurah}
-                        className={lastReadPosition?.surahNumber === selectedSurah.number && lastReadPosition?.ayahNumber === ayah.numberInSurah ? 'rounded-md bg-[#D4AF37]/25 text-[#FFE7A0] px-1' : ''}
+                        className={savedStopPosition?.surahNumber === selectedSurah.number && savedStopPosition?.ayahNumber === ayah.numberInSurah ? 'rounded-md bg-[#D4AF37]/25 text-[#FFE7A0] px-1' : ''}
                         onTouchStart={() => { longPressTimer.current = setTimeout(() => setActionAyah(ayah), 2000); }}
                         onTouchEnd={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
                         onTouchMove={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
@@ -447,7 +473,8 @@ export const QuranView: React.FC = () => {
                       >{cleanText} </span>
                       <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans font-bold tabular-nums align-middle">
                         {ayah.numberInSurah}
-                      </span>{' '}
+                      </span>
+                      {savedStopPosition?.surahNumber === selectedSurah.number && savedStopPosition?.ayahNumber === ayah.numberInSurah && <span className="inline-flex items-center mx-0.5 text-[#D4AF37] text-sm font-bold" title="موضع التوقف المحفوظ" aria-label="موضع التوقف المحفوظ">🔖</span>}{' '}
                     </span>
                     </React.Fragment>
                   );
