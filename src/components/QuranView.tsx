@@ -10,7 +10,7 @@ export const QuranView: React.FC = () => {
   const [isLoadingAyahs, setIsLoadingAyahs] = useState(false);
   const [fontSize, setFontSize] = useState<number>(22); // px
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showReaderControls, setShowReaderControls] = useState(true);
+  const [showReaderControls, setShowReaderControls] = useState(false);
   const readerScrollRef = useRef<HTMLDivElement | null>(null);
   const pendingResumeAyah = useRef<number | null>(null);
   const [lastReadPosition, setLastReadPosition] = useState<{ surahNumber: number; ayahNumber: number } | null>(() => {
@@ -29,17 +29,7 @@ export const QuranView: React.FC = () => {
     setSavedStopPosition(position);
     try { localStorage.setItem('iqama_quran_saved_stop', JSON.stringify(position)); } catch {}
   };
-  const readerControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const revealReaderControls = () => {
-    setShowReaderControls(true);
-    if (readerControlsTimer.current) clearTimeout(readerControlsTimer.current);
-    readerControlsTimer.current = setTimeout(() => setShowReaderControls(false), 2000);
-  };
-  const hideReaderControls = () => {
-    if (readerControlsTimer.current) clearTimeout(readerControlsTimer.current);
-    readerControlsTimer.current = null;
-    setShowReaderControls(false);
-  };
+  const hideReaderControls = () => setShowReaderControls(false);
   const [savedScrollTop, setSavedScrollTop] = useState<number>(() => {
     try { return Number(localStorage.getItem('iqama_quran_scroll_top') || 0); } catch { return 0; }
   });
@@ -51,15 +41,11 @@ export const QuranView: React.FC = () => {
     try { if (document.fullscreenElement) void document.exitFullscreen(); } catch {}
   };
 
-  useEffect(() => () => {
-    if (readerControlsTimer.current) clearTimeout(readerControlsTimer.current);
-  }, []);
-
   useEffect(() => {
     const handleBack = (event: Event) => {
       if (isFullscreen) {
         event.preventDefault();
-        leaveFullscreen();
+        setShowReaderControls(true);
       } else if (selectedSurah) {
         event.preventDefault();
         stopAudio();
@@ -236,15 +222,10 @@ export const QuranView: React.FC = () => {
       const response = await fetch('https://mp3quran.net/api/v3/ayat_timing/reads');
       if (!response.ok) throw new Error('reads');
       const reads = await response.json();
-      const aliases: Record<string, string[]> = {
-        'ياسين الجزائري': ['ياسين'], 'مشاري العفاسي': ['مشاري العفاسي'],
-        'الدوسري': ['الدوسري'], 'سعد الغامدي': ['سعد الغامدي'],
-        'سعود الشريم': ['سعود الشريم'], 'عبدالرحمن السديس': ['عبدالرحمن السديس','عبد الرحمن السديس'],
-        'المنشاوي تجويد': ['محمد صديق المنشاوي','المنشاوي']
-      };
+      const aliases = reciterAliases[selectedReciter] || [selectedReciter];
       const read = (Array.isArray(reads) ? reads : []).find((item: any) =>
-        (aliases[selectedReciter] || []).some(alias => String(item.name || '').includes(alias)) &&
-        (selectedReciter !== 'المنشاوي تجويد' || String(item.rewaya || '').includes('مجود') || String(item.name || '').includes('مجود'))
+        aliases.some(alias => String(item.name || '').includes(alias)) &&
+        (selectedReciter !== 'المنشاوي تجويد' || /مجود|تجويد/i.test(String(item.rewaya || '') + ' ' + String(item.name || '')))
       );
       if (!read) { window.alert('لا تتوفر بيانات توقيت الآية لهذا القارئ حالياً. اختر قارئاً آخر.'); return; }
       const timingResponse = await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${selectedSurah.number}&read=${read.id}`);
@@ -267,33 +248,49 @@ export const QuranView: React.FC = () => {
       setCurrentAyahPlaying(ayah.numberInSurah);
     } catch { window.alert('تعذر تحميل تلاوة الآية. تحقق من الإنترنت وحاول مجدداً.'); }
   };
-  const toggleSurahAudio = () => {
+  const reciterAliases: Record<string, string[]> = {
+    'ياسين الجزائري': ['ياسين', 'ياسين الجزائري'],
+    'مشاري العفاسي': ['مشاري العفاسي', 'العفاسي'],
+    'الدوسري': ['الدوسري', 'ياسر الدوسري'],
+    'سعد الغامدي': ['سعد الغامدي', 'الغامدي'],
+    'سعود الشريم': ['سعود الشريم', 'الشريم'],
+    'عبدالرحمن السديس': ['عبدالرحمن السديس', 'عبد الرحمن السديس', 'السديس'],
+    'المنشاوي تجويد': ['محمد صديق المنشاوي', 'المنشاوي']
+  };
+  const findSelectedRead = async () => {
+    const response = await fetch('https://mp3quran.net/api/v3/ayat_timing/reads');
+    if (!response.ok) throw new Error('تعذر تحميل قائمة القراء');
+    const payload = await response.json();
+    const reads = Array.isArray(payload) ? payload : (payload.reads || payload.data || []);
+    const aliases = reciterAliases[selectedReciter] || [selectedReciter];
+    return reads.find((item: any) =>
+      aliases.some(alias => String(item.name || '').includes(alias)) &&
+      (selectedReciter !== 'المنشاوي تجويد' ||
+        /مجود|تجويد/i.test(String(item.rewaya || '') + ' ' + String(item.name || '')))
+    );
+  };
+
+  const toggleSurahAudio = async () => {
     if (!selectedSurah) return;
-
-    if (isPlayingAudio) {
-      stopAudio();
-      return;
-    }
-
-    // Audio stream URL (Alafasy recitation)
-    const pad3 = (n: number) => (n < 10 ? '00' + n : n < 100 ? '0' + n : '' + n);
-    const streamUrl = `https://server8.mp3quran.net/afs/${pad3(selectedSurah.number)}.mp3`;
-
-    if (!audioRef.current) {
-      audioRef.current = new Audio(streamUrl);
-    } else {
-      audioRef.current.src = streamUrl;
-    }
-
-    audioRef.current.play().then(() => {
+    if (isPlayingAudio) { stopAudio(); return; }
+    try {
+      const read = await findSelectedRead();
+      if (!read?.folder_url) {
+        window.alert(`لا تتوفر تلاوة كاملة موثوقة للقارئ ${selectedReciter} حالياً.`);
+        return;
+      }
+      const folder = String(read.folder_url).replace(/^http:/, 'https:').replace(/\\?$/, '/');
+      const pad3 = (n: number) => String(n).padStart(3, '0');
+      const streamUrl = folder + pad3(selectedSurah.number) + '.mp3';
+      if (!audioRef.current) audioRef.current = new Audio(streamUrl);
+      else { audioRef.current.pause(); audioRef.current.src = streamUrl; }
+      audioRef.current.onended = () => { setIsPlayingAudio(false); setCurrentAyahPlaying(null); };
+      await audioRef.current.play();
       setIsPlayingAudio(true);
-    }).catch(() => {
+    } catch {
       setIsPlayingAudio(false);
-    });
-
-    audioRef.current.onended = () => {
-      setIsPlayingAudio(false);
-    };
+      window.alert(`تعذر تشغيل تلاوة القارئ ${selectedReciter}. تحقق من الاتصال أو اختر قارئاً آخر.`);
+    }
   };
 
   useEffect(() => {
@@ -305,10 +302,10 @@ export const QuranView: React.FC = () => {
   }, []);
 
   return (
-    <div ref={readerScrollRef} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} const box = e.currentTarget.getBoundingClientRect(); const visible = Array.from(e.currentTarget.querySelectorAll('[data-ayah-number]')) as HTMLElement[]; const current = visible.find(node => { const r = node.getBoundingClientRect(); return r.bottom > box.top + 8 && r.top < box.bottom; }); if (current && selectedSurah) saveReadingPosition(selectedSurah.number, Number(current.dataset.ayahNumber)); } }} onTouchStart={() => { if (isFullscreen) revealReaderControls(); }}>
+    <div ref={readerScrollRef} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} const box = e.currentTarget.getBoundingClientRect(); const visible = Array.from(e.currentTarget.querySelectorAll('[data-ayah-number]')) as HTMLElement[]; const current = visible.find(node => { const r = node.getBoundingClientRect(); return r.bottom > box.top + 8 && r.top < box.bottom; }); if (current && selectedSurah) saveReadingPosition(selectedSurah.number, Number(current.dataset.ayahNumber)); } }} >
       {/* If Surah is opened: Reading View */}
       {selectedSurah ? (
-        <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"} onClick={() => { if (isFullscreen) revealReaderControls(); }}>
+        <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"}>
           {isFullscreen && showReaderControls && (
             <div className="sticky top-0 z-20 flex items-center justify-between gap-2 p-2 rounded-xl bg-[#102A20]/95 border border-[#D4AF37]/40">
               <button onClick={leaveFullscreen} className="px-3 py-2 rounded-lg bg-[#D4AF37] text-[#07130F] text-xs font-bold">إنهاء ملء الشاشة</button>
@@ -319,7 +316,7 @@ export const QuranView: React.FC = () => {
           {!isFullscreen && selectedSurah && (
             <button onClick={() => {
               setIsFullscreen(true);
-              revealReaderControls();
+              setShowReaderControls(false);
               try { (window as any).AndroidNative?.setReaderMode?.(true); } catch {}
               try { void document.documentElement.requestFullscreen?.(); } catch {}
               try { void (screen.orientation as any)?.lock?.('any'); } catch {}
@@ -382,7 +379,7 @@ export const QuranView: React.FC = () => {
               <Volume2 className="w-4 h-4 text-[#D4AF37]" />
               <div>
                 <span className="text-xs font-bold text-[#FAF8F5] block">
-                  تلاوة الشيخ مشاري العفاسي
+                  تلاوة الشيخ {selectedReciter}
                 </span>
                 <span className="text-[10px] text-[#D9CCA7]/60">
                   {isPlayingAudio ? 'جاري الاستماع الآن...' : 'انقر للاستماع إلى السورة كاملة'}
