@@ -279,7 +279,8 @@ export const QuranView: React.FC = () => {
         window.alert(`لا تتوفر تلاوة كاملة موثوقة للقارئ ${selectedReciter} حالياً.`);
         return;
       }
-      const folder = String(read.folder_url).replace(/^http:/, 'https:').replace(/\\/+$/, '') + '/';
+      const folderBase = String(read.folder_url).replace(/^http:/, 'https:');
+      const folder = folderBase.endsWith('/') ? folderBase : folderBase + '/';
       const pad3 = (n: number) => String(n).padStart(3, '0');
       const streamUrl = folder + pad3(selectedSurah.number) + '.mp3';
       if (!audioRef.current) audioRef.current = new Audio(streamUrl);
