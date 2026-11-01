@@ -61,18 +61,8 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     subTitle: 'الشيخ مشاري راشد العفاسي - الكويت',
     audioPath: '/audio/alafasy.mp3',
   },
-  {
-    id: 'essamaheri',
-    nameAr: 'عبد العزيز السماهري (المغرب)',
-    subTitle: 'الشيخ عبد العزيز السماهري - الطريقة المغربية',
-    audioPath: '/audio/essamaheri.mp3',
-  },
-  {
-    id: 'souilas',
-    nameAr: 'يونس صويلص',
-    subTitle: 'الأذان المغربي الأصيل - مسجد الحسن الثاني',
-    audioPath: '/audio/morocco_hassan2.mp3',
-  },
+
+
   {
     id: 'dossari',
     nameAr: 'ياسر الدوسري',
@@ -113,19 +103,8 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     audioPath: '/audio/qatami_fajr.mp3',
     isFajr: true,
   },
-  {
-    id: 'ali_malla',
-    nameAr: 'علي بن أحمد ملا',
-    subTitle: 'شيخ مؤذني المسجد الحرام بمكة المكرمة',
-    audioPath: '/audio/ali_malla.mp3',
-  },
-  {
-    id: 'ali_malla_fajr',
-    nameAr: 'علي بن أحمد ملا (فجر)',
-    subTitle: 'أذان الفجر من الحرم المكي - الشيخ علي أحمد ملا',
-    audioPath: '/audio/ali_malla_fajr.mp3',
-    isFajr: true,
-  },
+
+
   {
     id: 'bukhari',
     nameAr: 'عصام بخاري',
@@ -190,12 +169,7 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     subTitle: 'الشيخ محمود علي البنا - القاهرة، مصر',
     audioPath: '/audio/banna.mp3',
   },
-  {
-    id: 'refaat',
-    nameAr: 'محمد رفعت',
-    subTitle: 'الشيخ محمد رفعت - أذان القاهرة التاريخي',
-    audioPath: '/audio/refaat.mp3',
-  },
+
   {
     id: 'walid_mahsas',
     nameAr: 'وليد مهساس (الجزائر)',
@@ -265,12 +239,7 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     audioPath: '/audio/adhan_fajr_makkah.mp3',
     isFajr: true,
   },
-  {
-    id: 'uploaded_adhan_04',
-    nameAr: 'أذان مميز 2',
-    subTitle: 'تسجيل صوتي إضافي',
-    audioPath: '/audio/adhan_04.mp3',
-  },
+
   {
     id: 'uploaded_adhan_turkey',
     nameAr: 'الأذان التركي - حافظ مصطفى أوزجان',
