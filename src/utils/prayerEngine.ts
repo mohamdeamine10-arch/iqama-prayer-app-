@@ -347,7 +347,10 @@ export function getProcessedPrayerTimes(
   // Only actual prayers (and sunrise as waypoint)
   let nextIndex = -1;
   for (let i = 0; i < items.length; i++) {
-    if (currentTime < items[i].rawDate.getTime()) {
+    const item = items[i].item;
+    const iqamaAt = items[i].rawDate.getTime() + (item.isPrayer ? item.iqamaMinutes : 0) * 60000;
+    // Keep the just-started prayer as the active countdown target until its iqama time.
+    if (currentTime < (item.isPrayer ? iqamaAt : items[i].rawDate.getTime())) {
       nextIndex = i;
       break;
     }
@@ -390,7 +393,12 @@ export function getProcessedPrayerTimes(
     }
 
     nextPrayerItem = items[nextIndex].item;
-    nextPrayerDate = items[nextIndex].rawDate;
+    const selectedPrayer = items[nextIndex];
+    const selectedIqamaAt = selectedPrayer.rawDate.getTime() +
+      (selectedPrayer.item.isPrayer ? selectedPrayer.item.iqamaMinutes : 0) * 60000;
+    nextPrayerDate = currentTime >= selectedPrayer.rawDate.getTime()
+      ? new Date(selectedIqamaAt)
+      : selectedPrayer.rawDate;
     prevPrayerDate = nextIndex > 0 ? items[nextIndex - 1].rawDate : yesterdayRawTimes.isha;
   }
 
