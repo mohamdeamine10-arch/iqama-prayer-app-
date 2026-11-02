@@ -380,7 +380,15 @@ export default function App() {
       asrTime: prayerTimesData.prayers.find((p) => p.id === 'asr')?.timeFormatted || '--:--',
       maghribTime: prayerTimesData.prayers.find((p) => p.id === 'maghrib')?.timeFormatted || '--:--',
       ishaTime: prayerTimesData.prayers.find((p) => p.id === 'isha')?.timeFormatted || '--:--',
-      countdownMs: Math.max(0, prayerTimesData.countdownFormatted.hours * 3600000 + prayerTimesData.countdownFormatted.minutes * 60000 + prayerTimesData.countdownFormatted.seconds * 1000),
+      // Count down to iqama while the current prayer's iqama is still ahead.
+      // Otherwise keep the normal countdown to the next prayer.
+      countdownMs: (() => {
+        const now = currentTime.getTime();
+        const prayerAt = next.time.getTime();
+        const iqamaAt = prayerAt + (next.iqamaMinutes || 0) * 60000;
+        const targetAt = now >= prayerAt && now < iqamaAt ? iqamaAt : next.time.getTime();
+        return Math.max(0, targetAt - now);
+      })(),
       progressPercent: Math.max(0, Math.min(100, Math.round(prayerTimesData.progressRatio * 100))),
       silentActive: geofenceStatus.shouldSilence && !manualSilentDismissed,
       mosqueName: geofenceStatus.closestMosque?.nameAr || '',
@@ -462,7 +470,7 @@ export default function App() {
         }
       });
 
-      if (preferences.notificationEnabled) {
+      {
         const fajrMs = raw.fajr.getTime();
         const asrMs = raw.asr.getTime();
         const sunriseMs = raw.sunrise.getTime();
