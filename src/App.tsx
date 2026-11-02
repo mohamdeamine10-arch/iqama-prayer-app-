@@ -428,9 +428,6 @@ export default function App() {
         currentMethod,
         preferences.asrMethod
       );
-      const dayKey = targetDate.getFullYear() * 10000
-        + (targetDate.getMonth() + 1) * 100
-        + targetDate.getDate();
       const idFor = (eventIndex: number) => 10000 + dayOffset * 16 + eventIndex;
 
       prayerOrder.forEach((prayerId, prayerIndex) => {
