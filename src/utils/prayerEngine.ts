@@ -410,7 +410,7 @@ export function getProcessedPrayerTimes(
   const seconds = diffSec % 60;
 
   const pad = (n: number) => (n < 10 ? '0' + n : '' + n);
-  const countdownText = hours > 0 ? `-${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `-${pad(minutes)}:${pad(seconds)}`;
+  const countdownText = hours > 0 ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 
   // Progress ratio
   const totalWindow = nextPrayerDate.getTime() - prevPrayerDate.getTime();
