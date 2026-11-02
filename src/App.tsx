@@ -402,81 +402,111 @@ export default function App() {
   useEffect(() => {
     const native = (window as any).AndroidNative;
     if (!native?.scheduleAlarms) return;
+
+    // Keep a rolling 14-day native schedule so reminders survive WebView closure.
+    // The schedule is refreshed whenever the app opens or relevant settings/location change.
     const nowMs = Date.now();
     const cityName = customCoordsName || currentCity.nameAr;
     const scheduled: any[] = [];
+    const prayerNames: Record<string, string> = {
+      fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر',
+      asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء',
+    };
+    const prayerOrder = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+    const scheduleDays = 14;
 
-    prayerTimesData.prayers.forEach((prayer, index) => {
-      if (!prayer.isPrayer) return;
-      const enabled = preferences.prayerAlarmToggles[prayer.id] ?? true;
-      if (!enabled) return;
-      const prayerMs = prayer.time.getTime();
+    for (let dayOffset = 0; dayOffset < scheduleDays; dayOffset++) {
+      const targetDate = new Date();
+      targetDate.setHours(12, 0, 0, 0);
+      targetDate.setDate(targetDate.getDate() + dayOffset);
+      const timezoneOffsetHours = -targetDate.getTimezoneOffset() / 60;
+      const raw = calculateDayPrayerTimes(
+        targetDate,
+        activeLat,
+        activeLng,
+        timezoneOffsetHours,
+        currentMethod,
+        preferences.asrMethod
+      );
+      const dayKey = targetDate.getFullYear() * 10000
+        + (targetDate.getMonth() + 1) * 100
+        + targetDate.getDate();
+      const idFor = (eventIndex: number) => 10000 + dayOffset * 16 + eventIndex;
 
-      if (preferences.advanceReminderMinutes > 0) {
-        const reminderMs = prayerMs - preferences.advanceReminderMinutes * 60000;
-        if (reminderMs > nowMs + 5000) {
+      prayerOrder.forEach((prayerId, prayerIndex) => {
+        const prayerTime = raw[prayerId];
+        const prayerMs = prayerTime.getTime();
+        if (prayerId !== 'sunrise' && (preferences.prayerAlarmToggles[prayerId] ?? true)) {
+          if (preferences.advanceReminderMinutes > 0) {
+            const reminderAt = prayerMs - preferences.advanceReminderMinutes * 60000;
+            if (reminderAt > nowMs + 5000) scheduled.push({
+              id: idFor(prayerIndex * 2),
+              triggerAtMs: reminderAt,
+              title: `⏳ اقترب موعد صلاة ${prayerNames[prayerId]}`,
+              body: `بقي ${preferences.advanceReminderMinutes} دقائق على أذان ${prayerNames[prayerId]} — ${cityName}`,
+              isAdhan: false,
+              audioFile: '',
+            });
+          }
+          if (prayerMs > nowMs + 2000 && preferences.adhanSound !== 'silent') {
+            const selectedSound = prayerId === 'fajr' && preferences.prayerAdhans?.fajr
+              ? preferences.prayerAdhans.fajr
+              : preferences.adhanSound;
+            const muezzin = findMuezzinById(selectedSound);
+            scheduled.push({
+              id: idFor(prayerIndex * 2 + 1),
+              triggerAtMs: prayerMs,
+              title: `🕌 حان الآن موعد أذان ${prayerNames[prayerId]}`,
+              body: `الله أكبر، حان وقت صلاة ${prayerNames[prayerId]} في ${cityName}`,
+              isAdhan: true,
+              audioFile: (muezzin?.audioPath || '/audio/makkah.mp3').replace('/audio/', ''),
+            });
+          }
+        }
+      });
+
+      if (preferences.notificationEnabled) {
+        const fajrMs = raw.fajr.getTime();
+        const asrMs = raw.asr.getTime();
+        const sunriseMs = raw.sunrise.getTime();
+        const adhkarMorningAt = fajrMs + preferences.adhkarMorningReminderOffset * 60000;
+        const adhkarEveningAt = asrMs + preferences.adhkarEveningReminderOffset * 60000;
+        const sunriseAt = sunriseMs - preferences.sunriseReminderOffset * 60000;
+
+        if (preferences.adhkarMorningReminderEnabled && adhkarMorningAt > nowMs + 5000) {
           scheduled.push({
-            id: 100 + index,
-            triggerAtMs: reminderMs,
-            title: `⏳ اقترب موعد صلاة ${prayer.nameAr}`,
-            body: `بقي ${preferences.advanceReminderMinutes} دقائق على أذان ${prayer.nameAr} — ${prayer.timeFormatted} — ${cityName}`,
-            isAdhan: false,
-            audioFile: '',
+            id: idFor(12), triggerAtMs: adhkarMorningAt,
+            title: '🌅 أذكار الصباح',
+            body: 'حان وقت أذكار الصباح، ابدأ يومك بذكر الله.',
+            isAdhan: false, audioFile: '',
           });
         }
-      }
-
-      if (prayerMs > nowMs + 2000 && preferences.adhanSound !== 'silent') {
-        const selectedSound = prayer.id === 'fajr' && preferences.prayerAdhans?.fajr
-          ? preferences.prayerAdhans.fajr
-          : preferences.adhanSound;
-        const muezzin = findMuezzinById(selectedSound);
-        const audioFile = (muezzin?.audioPath || '/audio/makkah.mp3').replace('/audio/', '');
-        scheduled.push({
-          id: 200 + index,
-          triggerAtMs: prayerMs,
-          title: `🕌 حان الآن موعد أذان ${prayer.nameAr}`,
-          body: `الله أكبر، حان وقت صلاة ${prayer.nameAr} في ${cityName}`,
-          isAdhan: true,
-          audioFile,
-        });
-      }
-    });
-
-    if (preferences.notificationEnabled) {
-      const fajr = prayerTimesData.prayers.find((p) => p.id === 'fajr');
-      const asr = prayerTimesData.prayers.find((p) => p.id === 'asr');
-      const sunrise = prayerTimesData.prayers.find((p) => p.id === 'sunrise');
-
-      if (preferences.adhkarMorningReminderEnabled && fajr) {
-        const triggerAtMs = fajr.time.getTime() + preferences.adhkarMorningReminderOffset * 60000;
-        if (triggerAtMs > nowMs + 5000) scheduled.push({
-          id: 501, triggerAtMs, title: '🌅 أذكار الصباح',
-          body: 'حان وقت أذكار الصباح، ابدأ يومك بذكر الله.',
-          isAdhan: false, audioFile: '',
-        });
-      }
-      if (preferences.adhkarEveningReminderEnabled && asr) {
-        const triggerAtMs = asr.time.getTime() + preferences.adhkarEveningReminderOffset * 60000;
-        if (triggerAtMs > nowMs + 5000) scheduled.push({
-          id: 502, triggerAtMs, title: '🌇 أذكار المساء',
-          body: 'حان وقت أذكار المساء، اجعل لسانك رطباً بذكر الله.',
-          isAdhan: false, audioFile: '',
-        });
-      }
-      if (preferences.sunriseReminderEnabled && sunrise) {
-        const triggerAtMs = sunrise.time.getTime() - preferences.sunriseReminderOffset * 60000;
-        if (triggerAtMs > nowMs + 5000) scheduled.push({
-          id: 503, triggerAtMs, title: '☀️ تذكير الشروق',
-          body: `موعد شروق الشمس اليوم: ${sunrise.timeFormatted}`,
-          isAdhan: false, audioFile: '',
-        });
+        if (preferences.adhkarEveningReminderEnabled && adhkarEveningAt > nowMs + 5000) {
+          scheduled.push({
+            id: idFor(13), triggerAtMs: adhkarEveningAt,
+            title: '🌇 أذكار المساء',
+            body: 'حان وقت أذكار المساء، اجعل لسانك رطباً بذكر الله.',
+            isAdhan: false, audioFile: '',
+          });
+        }
+        if (preferences.sunriseReminderEnabled && sunriseAt > nowMs + 5000) {
+          scheduled.push({
+            id: idFor(14), triggerAtMs: sunriseAt,
+            title: '☀️ تذكير الشروق',
+            body: `موعد شروق الشمس اليوم: ${raw.sunrise.getHours().toString().padStart(2, '0')}:${raw.sunrise.getMinutes().toString().padStart(2, '0')}`,
+            isAdhan: false, audioFile: '',
+          });
+        }
       }
     }
 
     try { native.scheduleAlarms(JSON.stringify(scheduled)); } catch {}
   }, [
     prayerScheduleKey,
+    activeLat,
+    activeLng,
+    currentMethod,
+    preferences.asrMethod,
     preferences.advanceReminderMinutes,
     preferences.adhanSound,
     preferences.prayerAdhans,
