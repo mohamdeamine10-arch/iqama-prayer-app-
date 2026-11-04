@@ -925,9 +925,13 @@ jobs:
                           org.json.JSONObject widget = new org.json.JSONObject(widgetJson);
                           org.json.JSONArray schedule = widget.optJSONArray("prayerSchedule");
                           if (schedule != null) {
-                              android.app.AlarmManager alarmManager = (android.app.AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-                              if (alarmManager != null) {
-                                  for (int i = 0; i < schedule.length(); i++) {
+                              String scheduleSignature = schedule.toString();
+                              android.content.SharedPreferences schedulePrefs = context.getSharedPreferences("iqama_widget", Context.MODE_PRIVATE);
+                              String previousSignature = schedulePrefs.getString("widget_schedule_signature", "");
+                              if (!scheduleSignature.equals(previousSignature)) {
+                                  android.app.AlarmManager alarmManager = (android.app.AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                                  if (alarmManager != null) {
+                                      for (int i = 0; i < schedule.length(); i++) {
                                       org.json.JSONObject prayer = schedule.optJSONObject(i);
                                       if (prayer == null) continue;
                                       long[] transitions = new long[]{prayer.optLong("timeMs"), prayer.optLong("iqamaMs")};
@@ -947,7 +951,9 @@ jobs:
                                               alarmManager.set(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
                                           }
                                       }
+                                      }
                                   }
+                                  schedulePrefs.edit().putString("widget_schedule_signature", scheduleSignature).apply();
                               }
                           }
                           IqamaWidgetProvider.updateAll(context);
