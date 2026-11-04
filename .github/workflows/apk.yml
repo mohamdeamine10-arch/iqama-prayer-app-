@@ -874,6 +874,15 @@ jobs:
           from pathlib import Path
           p=Path("android/app/src/main/AndroidManifest.xml")
           s=p.read_text()
+          transition_receiver='''                  <receiver
+                      android:name=".WidgetTransitionReceiver"
+                      android:exported="false" />
+          '''
+          if 'android:name=".WidgetTransitionReceiver"' not in s:
+              import re
+              s, count = re.subn(r'</application\\s*>', transition_receiver + '\\n              </application>', s, count=1)
+              if count != 1:
+                  raise SystemExit("ERROR: Could not register WidgetTransitionReceiver.")
           receiver='''                  <receiver
                       android:name=".IqamaWidgetProvider"
                       android:label="إقامة - مواقيت الصلاة"
@@ -913,6 +922,34 @@ jobs:
                       try {
                           context.getSharedPreferences("iqama_widget", Context.MODE_PRIVATE)
                               .edit().putString("widget_data", widgetJson).apply();
+                          org.json.JSONObject widget = new org.json.JSONObject(widgetJson);
+                          org.json.JSONArray schedule = widget.optJSONArray("prayerSchedule");
+                          if (schedule != null) {
+                              android.app.AlarmManager alarmManager = (android.app.AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                              if (alarmManager != null) {
+                                  for (int i = 0; i < schedule.length(); i++) {
+                                      org.json.JSONObject prayer = schedule.optJSONObject(i);
+                                      if (prayer == null) continue;
+                                      long[] transitions = new long[]{prayer.optLong("timeMs"), prayer.optLong("iqamaMs")};
+                                      for (int j = 0; j < transitions.length; j++) {
+                                          long trigger = transitions[j];
+                                          if (trigger <= System.currentTimeMillis()) continue;
+                                          android.content.Intent refresh = new android.content.Intent(context, WidgetTransitionReceiver.class);
+                                          refresh.setAction("com.iqama.prayertimes.WIDGET_TRANSITION");
+                                          refresh.putExtra("triggerAt", trigger);
+                                          int requestCode = (int)(trigger / 60000L);
+                                          int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+                                          if (Build.VERSION.SDK_INT >= 23) flags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+                                          android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(context, requestCode, refresh, flags);
+                                          if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms())) {
+                                              alarmManager.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
+                                          } else {
+                                              alarmManager.set(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
+                                          }
+                                      }
+                                  }
+                              }
+                          }
                           IqamaWidgetProvider.updateAll(context);
                       } catch (Exception ignored) {}
                   }
@@ -1074,6 +1111,20 @@ jobs:
           </LinearLayout>
           EOF
 
+          cat << 'EOF' > android/app/src/main/java/com/iqama/prayertimes/WidgetTransitionReceiver.java
+          package com.iqama.prayertimes;
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class WidgetTransitionReceiver extends BroadcastReceiver {
+              @Override public void onReceive(Context context, Intent intent) {
+                  IqamaWidgetProvider.updateAll(context);
+              }
+          }
+          EOF
+
           cat << 'EOF' > android/app/src/main/java/com/iqama/prayertimes/IqamaWidgetProvider.java
           package com.iqama.prayertimes;
 
@@ -1110,6 +1161,35 @@ jobs:
                   String raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("widget_data", "{}");
                   JSONObject data;
                   try { data = new JSONObject(raw); } catch (Exception e) { data = new JSONObject(); }
+                  // Re-evaluate the active/next prayer from native timestamps every time Android refreshes the widget.
+                  long now = System.currentTimeMillis();
+                  org.json.JSONArray schedule = data.optJSONArray("prayerSchedule");
+                  if (schedule != null) {
+                      JSONObject selected = null;
+                      long targetAt = 0L;
+                      long previousBoundary = 0L;
+                      for (int i = 0; i < schedule.length(); i++) {
+                          JSONObject item = schedule.optJSONObject(i);
+                          if (item == null) continue;
+                          long prayerAt = item.optLong("timeMs");
+                          long iqamaAt = item.optLong("iqamaMs");
+                          if (iqamaAt <= now) { previousBoundary = Math.max(previousBoundary, iqamaAt); continue; }
+                          selected = item;
+                          targetAt = now < prayerAt ? prayerAt : iqamaAt;
+                          break;
+                      }
+                      if (selected != null) {
+                          data = new JSONObject(data.toString());
+                          data.put("prayerName", selected.optString("name", data.optString("prayerName")));
+                          data.put("prayerTime", selected.optString("time", data.optString("prayerTime")));
+                          data.put("iqamaTime", selected.optString("iqama", data.optString("iqamaTime")));
+                          data.put("countdownMs", Math.max(0L, targetAt - now));
+                          long nextPrayerAt = selected.optLong("timeMs");
+                          long span = Math.max(1L, nextPrayerAt - previousBoundary);
+                          int liveProgress = now < nextPrayerAt ? (int)Math.max(0L, Math.min(100L, (now - previousBoundary) * 100L / span)) : 100;
+                          data.put("progressPercent", liveProgress);
+                      }
+                  }
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.iqama_widget);
                       // TextClock follows the device wall clock and resets naturally at midnight.
