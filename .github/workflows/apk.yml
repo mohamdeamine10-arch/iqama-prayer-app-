@@ -1025,7 +1025,7 @@ jobs:
                       <ImageView android:id="@+id/widget_progress_ring" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="نسبة الوقت المنقضي" android:scaleType="fitCenter" />
                       <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
                           <TextView android:id="@+id/widget_now_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الوقت الآن" android:textColor="#D9CCA7" android:textSize="16sp" />
-                          <Chronometer android:id="@+id/widget_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format="%s" android:singleLine="true" android:textColor="#FAF8F5" android:textSize="28sp" android:textStyle="bold" android:fontFamily="monospace" />
+                          <TextClock android:id="@+id/widget_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:format12Hour="hh:mm:ss a" android:format24Hour="HH:mm:ss" android:singleLine="true" android:textColor="#FAF8F5" android:textSize="28sp" android:textStyle="bold" android:fontFamily="monospace" />
                           <TextView android:id="@+id/widget_progress_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="انقضى 0%" android:textColor="#E5C358" android:textSize="15sp" />
                       </LinearLayout>
                   </FrameLayout>
@@ -1112,13 +1112,8 @@ jobs:
                   try { data = new JSONObject(raw); } catch (Exception e) { data = new JSONObject(); }
                   for (int id : ids) {
                       RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.iqama_widget);
-                      java.util.Calendar clockNow = java.util.Calendar.getInstance();
-                      long millisSinceMidnight = (((clockNow.get(java.util.Calendar.HOUR_OF_DAY) * 60L
-                          + clockNow.get(java.util.Calendar.MINUTE)) * 60L
-                          + clockNow.get(java.util.Calendar.SECOND)) * 1000L)
-                          + clockNow.get(java.util.Calendar.MILLISECOND);
-                      views.setChronometer(R.id.widget_clock,
-                          SystemClock.elapsedRealtime() - millisSinceMidnight, "%s", true);
+                      // TextClock follows the device wall clock and resets naturally at midnight.
+                      // A Chronometer counts elapsed time continuously and can show 24+ hours after midnight.
                       views.setTextViewText(R.id.widget_gregorian, data.optString("gregorianDate", "مواقيت الصلاة"));
                       views.setTextViewText(R.id.widget_hijri, data.optString("hijriDate", ""));
                       views.setTextViewText(R.id.widget_city, data.optString("cityName", ""));
