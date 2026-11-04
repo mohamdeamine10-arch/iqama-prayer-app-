@@ -380,6 +380,35 @@ export default function App() {
       asrTime: prayerTimesData.prayers.find((p) => p.id === 'asr')?.timeFormatted || '--:--',
       maghribTime: prayerTimesData.prayers.find((p) => p.id === 'maghrib')?.timeFormatted || '--:--',
       ishaTime: prayerTimesData.prayers.find((p) => p.id === 'isha')?.timeFormatted || '--:--',
+      prayerSchedule: (() => {
+        const schedule: Array<{ name: string; timeMs: number; iqamaMs: number; time: string; iqama: string }> = [];
+        const prayerIds: Array<{ id: PrayerId; name: string }> = [
+          { id: 'fajr', name: 'الفجر' }, { id: 'dhuhr', name: 'الظهر' },
+          { id: 'asr', name: 'العصر' }, { id: 'maghrib', name: 'المغرب' },
+          { id: 'isha', name: 'العشاء' },
+        ];
+        for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+          const day = new Date(currentTime);
+          day.setDate(day.getDate() + dayOffset);
+          day.setHours(12, 0, 0, 0);
+          const dayRaw = calculateDayPrayerTimes(
+            day, activeLat, activeLng, -day.getTimezoneOffset() / 60,
+            currentMethod, preferences.asrMethod
+          );
+          for (const prayer of prayerIds) {
+            const prayerDate = dayRaw[prayer.id];
+            const iqamaDate = new Date(prayerDate.getTime() + (preferences.iqamaOffsets[prayer.id] || 0) * 60000);
+            schedule.push({
+              name: prayer.name,
+              timeMs: prayerDate.getTime(),
+              iqamaMs: iqamaDate.getTime(),
+              time: prayerDate.getHours().toString().padStart(2, '0') + ':' + prayerDate.getMinutes().toString().padStart(2, '0'),
+              iqama: iqamaDate.getHours().toString().padStart(2, '0') + ':' + iqamaDate.getMinutes().toString().padStart(2, '0'),
+            });
+          }
+        }
+        return schedule;
+      })(),
       // Count down to iqama while the current prayer's iqama is still ahead.
       // Otherwise keep the normal countdown to the next prayer.
       countdownMs: (() => {
