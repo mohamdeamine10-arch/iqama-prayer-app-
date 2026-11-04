@@ -880,7 +880,7 @@ jobs:
           '''
           if 'android:name=".WidgetTransitionReceiver"' not in s:
               import re
-              s, count = re.subn(r'</application\\s*>', transition_receiver + '\\n              </application>', s, count=1)
+              s, count = re.subn(r'</application\s*>', transition_receiver + '\n              </application>', s, count=1)
               if count != 1:
                   raise SystemExit("ERROR: Could not register WidgetTransitionReceiver.")
           receiver='''                  <receiver
