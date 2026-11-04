@@ -879,10 +879,9 @@ jobs:
                       android:exported="false" />
           '''
           if 'android:name=".WidgetTransitionReceiver"' not in s:
-              import re
-              s, count = re.subn(r'</application\s*>', transition_receiver + '\n              </application>', s, count=1)
-              if count != 1:
-                  raise SystemExit("ERROR: Could not register WidgetTransitionReceiver.")
+              if '</application>' not in s:
+                  raise SystemExit("ERROR: Could not find application closing tag for WidgetTransitionReceiver.")
+              s = s.replace('</application>', transition_receiver + '\\n              </application>', 1)
           receiver='''                  <receiver
                       android:name=".IqamaWidgetProvider"
                       android:label="إقامة - مواقيت الصلاة"
