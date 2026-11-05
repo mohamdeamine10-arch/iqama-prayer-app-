@@ -946,6 +946,8 @@ jobs:
                                           android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(context, requestCode, refresh, flags);
                                           if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms())) {
                                               alarmManager.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
+                                          } else if (Build.VERSION.SDK_INT >= 23) {
+                                              alarmManager.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
                                           } else {
                                               alarmManager.set(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
                                           }
@@ -1249,13 +1251,21 @@ jobs:
                       paint.setColor(Color.rgb(212, 175, 55));
                       canvas.drawArc(oval, -90, 360f * progress / 100f, false, paint);
                       views.setImageViewBitmap(R.id.widget_progress_ring, ring);
-                      long remaining = Math.max(0, data.optLong("countdownMs", 0));
-                      if (Build.VERSION.SDK_INT >= 24 && remaining > 0) {
-                          views.setChronometer(R.id.widget_countdown, SystemClock.elapsedRealtime() + remaining, "%s", true);
-                          views.setChronometerCountDown(R.id.widget_countdown, true);
+                      long remaining = Math.max(0L, data.optLong("countdownMs", 0L));
+                      // Render a non-negative snapshot. Transition alarms refresh this value at prayer/iqama boundaries.
+                      long totalSeconds = remaining / 1000L;
+                      long hoursLeft = totalSeconds / 3600L;
+                      long minutesLeft = (totalSeconds % 3600L) / 60L;
+                      long secondsLeft = totalSeconds % 60L;
+                      String countdownText;
+                      if (remaining <= 0L) {
+                          countdownText = "حان الوقت";
+                      } else if (hoursLeft > 0L) {
+                          countdownText = String.format(java.util.Locale.US, "%02d:%02d:%02d", hoursLeft, minutesLeft, secondsLeft);
                       } else {
-                          views.setTextViewText(R.id.widget_countdown, remaining > 0 ? "قريباً" : "حان الوقت");
+                          countdownText = String.format(java.util.Locale.US, "%02d:%02d", minutesLeft, secondsLeft);
                       }
+                      views.setTextViewText(R.id.widget_countdown, countdownText);
                       boolean silent = data.optBoolean("silentActive", false);
 
                       Intent open = new Intent(context, MainActivity.class);
@@ -1298,7 +1308,8 @@ jobs:
                       Intent refresh = new Intent(context, IqamaWidgetProvider.class);
                       refresh.setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
                       PendingIntent pi = PendingIntent.getBroadcast(context, 8300, refresh, flags());
-                      alarm.setInexactRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 900000, 900000, pi);
+                      // Safety refresh in case Android defers or drops an individual transition alarm.
+                      alarm.setInexactRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 60000, 60000, pi);
                   }
               }
 
