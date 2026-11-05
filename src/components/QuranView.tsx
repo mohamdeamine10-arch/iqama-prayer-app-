@@ -38,7 +38,12 @@ export const QuranView: React.FC = () => {
     setIsFullscreen(false);
     setShowReaderControls(true);
     try { (window as any).AndroidNative?.setReaderMode?.(false); } catch {}
-    try { if (document.fullscreenElement) void document.exitFullscreen(); } catch {}
+    try {
+      if (document.fullscreenElement) {
+        const exitResult = document.exitFullscreen();
+        void exitResult?.catch?.(() => {});
+      }
+    } catch {}
   };
 
   useEffect(() => {
@@ -333,8 +338,18 @@ export const QuranView: React.FC = () => {
               setIsFullscreen(true);
               setShowReaderControls(false);
               try { (window as any).AndroidNative?.setReaderMode?.(true); } catch {}
-              try { void document.documentElement.requestFullscreen?.(); } catch {}
-              try { void (screen.orientation as any)?.lock?.('any'); } catch {}
+              // Fullscreen and orientation locking are optional in Android WebView.
+              try {
+                const fullscreenResult = document.documentElement.requestFullscreen?.();
+                void fullscreenResult?.catch?.(() => {});
+              } catch {}
+              try {
+                const orientation = screen.orientation as ScreenOrientation & { lock?: (value: string) => Promise<void> };
+                if (typeof orientation?.lock === 'function') {
+                  const lockResult = orientation.lock('any');
+                  void lockResult?.catch?.(() => {});
+                }
+              } catch {}
             }} className="w-full py-2 rounded-xl border border-[#D4AF37]/50 text-[#E5C358] text-xs font-bold">⛶ قراءة بملء الشاشة</button>
           )}
           {/* Reader Top Bar */}
