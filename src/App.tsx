@@ -318,16 +318,24 @@ export default function App() {
 
   // Require three consecutive valid GPS evaluations before changing the geofence state.
   useEffect(() => {
+    if (isSimulatedInsideMosque) {
+      geofenceSamplesRef.current = 3;
+      setConfirmedGeofenceInside(true);
+      return;
+    }
     if (!preferences.autoSilent.enabled || !preferences.useGps || !liveGpsFix || liveGpsFix.accuracy > 100) {
       geofenceSamplesRef.current = 0;
       if (!liveGpsFix) setConfirmedGeofenceInside(false);
       return;
     }
+    const lastSample = (geofenceSamplesRef as any).lastTimestamp || 0;
+    if (liveGpsFix.timestamp === lastSample) return;
+    (geofenceSamplesRef as any).lastTimestamp = liveGpsFix.timestamp;
     const candidateInside = geofenceStatus.isInsideMosque;
     geofenceSamplesRef.current = candidateInside ? Math.max(0, geofenceSamplesRef.current) + 1 : Math.min(0, geofenceSamplesRef.current) - 1;
     if (geofenceSamplesRef.current >= 3) setConfirmedGeofenceInside(true);
     if (geofenceSamplesRef.current <= -3) setConfirmedGeofenceInside(false);
-  }, [geofenceStatus.isInsideMosque, liveGpsFix, preferences.autoSilent.enabled, preferences.useGps]);
+  }, [geofenceStatus.isInsideMosque, liveGpsFix, preferences.autoSilent.enabled, preferences.useGps, isSimulatedInsideMosque]);
 
   // Expose only the confirmed state to the automatic ringer controller.
   const stableGeofenceStatus = useMemo(() => ({
