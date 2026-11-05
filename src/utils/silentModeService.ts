@@ -56,7 +56,9 @@ export function evaluateMosqueGeofence(
   customMosques: CustomMosque[],
   prayers: PrayerItem[],
   settings: AutoSilentSettings,
-  now: Date = new Date()
+  now: Date = new Date(),
+  wasInside: boolean = false,
+  gpsAccuracyMeters: number = 0
 ): GeofenceEvaluation {
   if (!settings.enabled) {
     return {
@@ -97,7 +99,7 @@ export function evaluateMosqueGeofence(
     }
   }
 
-  const isInside = nearestMosque !== null && minDistance <= settings.radiusMeters;
+  // On entry use the configured radius; on exit add 20m plus reported GPS uncertainty.\n  const exitRadius = settings.radiusMeters + 20 + Math.max(0, gpsAccuracyMeters);\n  const isInside = nearestMosque !== null && minDistance <= (wasInside ? exitRadius : settings.radiusMeters);
 
   // Check prayer time constraint
   if (settings.onlyDuringPrayerTimes) {
