@@ -99,7 +99,9 @@ export function evaluateMosqueGeofence(
     }
   }
 
-  // On entry use the configured radius; on exit add 20m plus reported GPS uncertainty.\n  const exitRadius = settings.radiusMeters + 20 + Math.max(0, gpsAccuracyMeters);\n  const isInside = nearestMosque !== null && minDistance <= (wasInside ? exitRadius : settings.radiusMeters);
+  // On entry use the configured radius; on exit add 20m plus reported GPS uncertainty.
+  const exitRadius = settings.radiusMeters + 20 + Math.max(0, gpsAccuracyMeters);
+  const isInside = nearestMosque !== null && minDistance <= (wasInside ? exitRadius : settings.radiusMeters);
 
   // Check prayer time constraint
   if (settings.onlyDuringPrayerTimes) {
