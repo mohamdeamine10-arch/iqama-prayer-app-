@@ -20,7 +20,37 @@
     <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
   </head>
   <body class="bg-[#07130F] text-[#FAF8F5] antialiased select-none font-['Cairo',sans-serif]">
-    <div id="root"></div>
+    <div id="root"><div id="boot-fallback" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#D9CCA7;background:#07130F;font-family:Arial,sans-serif" dir="rtl">جارٍ تشغيل تطبيق إقامة…</div></div>
+    <script>
+      (function () {
+        function showStartupError(message) {
+          var root = document.getElementById('root');
+          if (!root || root.querySelector('[data-startup-error]')) return;
+          var panel = document.createElement('div');
+          panel.setAttribute('data-startup-error', 'true');
+          panel.setAttribute('dir', 'rtl');
+          panel.style.cssText = 'min-height:100vh;box-sizing:border-box;padding:28px 20px;background:#07130F;color:#FAF8F5;font-family:Arial,sans-serif;display:flex;flex-direction:column;justify-content:center;gap:14px';
+          var title = document.createElement('h2');
+          title.textContent = 'تعذر تشغيل تطبيق إقامة';
+          title.style.cssText = 'color:#E5C358;font-size:22px;margin:0';
+          var detail = document.createElement('pre');
+          detail.textContent = String(message || 'خطأ غير معروف').slice(0, 1800);
+          detail.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.7;color:#D9CCA7';
+          var hint = document.createElement('p');
+          hint.textContent = 'صوّر هذه الرسالة وأرسلها للدعم لتحديد سبب المشكلة.';
+          hint.style.cssText = 'font-size:13px;line-height:1.8;color:#FAF8F5';
+          panel.appendChild(title); panel.appendChild(detail); panel.appendChild(hint);
+          root.replaceChildren(panel);
+        }
+        window.addEventListener('error', function (event) {
+          showStartupError(event.message || (event.error && event.error.stack) || 'فشل تحميل أحد ملفات التطبيق');
+        });
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event.reason;
+          showStartupError(reason && (reason.stack || reason.message) || reason || 'فشل بدء التطبيق');
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
