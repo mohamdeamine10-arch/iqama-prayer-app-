@@ -340,8 +340,8 @@ export default function App() {
   // Expose only the confirmed state to the automatic ringer controller.
   const stableGeofenceStatus = useMemo(() => ({
     ...geofenceStatus,
-    isInsideMosque: confirmedGeofenceInside,
-    shouldSilence: stableGeofenceStatus.shouldSilence && confirmedGeofenceInside,
+    isInsideMosque: isSimulatedInsideMosque || confirmedGeofenceInside,
+    shouldSilence: geofenceStatus.shouldSilence && (isSimulatedInsideMosque || confirmedGeofenceInside),
   }), [geofenceStatus, confirmedGeofenceInside]);
 
   // Ask for special DND access during first app setup, before the user enters a mosque.
