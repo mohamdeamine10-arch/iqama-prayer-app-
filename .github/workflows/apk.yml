@@ -1184,15 +1184,18 @@ jobs:
                           break;
                       }
                       if (selected != null) {
-                          data = new JSONObject(data.toString());
-                          data.put("prayerName", selected.optString("name", data.optString("prayerName")));
-                          data.put("prayerTime", selected.optString("time", data.optString("prayerTime")));
-                          data.put("iqamaTime", selected.optString("iqama", data.optString("iqamaTime")));
-                          data.put("countdownMs", Math.max(0L, targetAt - now));
-                          long nextPrayerAt = selected.optLong("timeMs");
-                          long span = Math.max(1L, nextPrayerAt - previousBoundary);
-                          int liveProgress = now < nextPrayerAt ? (int)Math.max(0L, Math.min(100L, (now - previousBoundary) * 100L / span)) : 100;
-                          data.put("progressPercent", liveProgress);
+                          try {
+                              data.put("prayerName", selected.optString("name", data.optString("prayerName")));
+                              data.put("prayerTime", selected.optString("time", data.optString("prayerTime")));
+                              data.put("iqamaTime", selected.optString("iqama", data.optString("iqamaTime")));
+                              data.put("countdownMs", Math.max(0L, targetAt - now));
+                              long nextPrayerAt = selected.optLong("timeMs");
+                              long span = Math.max(1L, nextPrayerAt - previousBoundary);
+                              int liveProgress = now < nextPrayerAt ? (int)Math.max(0L, Math.min(100L, (now - previousBoundary) * 100L / span)) : 100;
+                              data.put("progressPercent", liveProgress);
+                          } catch (org.json.JSONException e) {
+                              android.util.Log.e("IqamaWidget", "Unable to update live prayer data", e);
+                          }
                       }
                   }
                   for (int id : ids) {
