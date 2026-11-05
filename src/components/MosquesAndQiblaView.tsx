@@ -301,7 +301,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
           ) : (
             <div className="space-y-2.5">
               {filteredMosques.map((mosque) => {
-                const isInside = mosque.distanceMeters <= autoSilentSettings.radiusMeters;
+                const isWithinMosqueRadius = mosque.distanceMeters <= autoSilentSettings.radiusMeters;
                 const distanceText =
                   mosque.distanceMeters < 1000
                     ? `${mosque.distanceMeters} م`
@@ -315,7 +315,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
                   <div
                     key={mosque.id}
                     className={`p-3.5 rounded-2xl border transition-all flex items-start justify-between gap-3 text-[#FAF8F5] ${
-                      isInside
+                      isWithinMosqueRadius
                         ? 'bg-gradient-to-r from-[#173D2F] to-[#10271E] border-emerald-500/60 shadow-lg shadow-emerald-950/40'
                         : mosque.isCustom
                         ? 'bg-[#0F281E] border-[#D4AF37]/40'
@@ -325,7 +325,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
                     <div className="flex items-start gap-3">
                       <div
                         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                          isInside
+                          isWithinMosqueRadius
                             ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/50'
                             : mosque.isCustom
                             ? 'bg-[#1C473A] text-[#D4AF37] border border-[#D4AF37]/40'
@@ -345,7 +345,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
                               مسجدك المخصص
                             </span>
                           )}
-                          {isInside && (
+                          {isWithinMosqueRadius && (
                             <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-900 text-emerald-300 font-bold">
                               أنت داخل المسجد الآن
                             </span>
