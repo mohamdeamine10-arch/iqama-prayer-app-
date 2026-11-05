@@ -124,6 +124,11 @@ export default function App() {
   // Auto-Silent geofence state & simulation
   const [isSimulatedInsideMosque, setIsSimulatedInsideMosque] = useState(false);
   const [mosquesList, setMosquesList] = useState<any[]>([]);
+  // Live device GPS is used only for mosque geofencing; prayer-time coordinates remain unchanged.
+  const [liveGpsFix, setLiveGpsFix] = useState<{ lat: number; lng: number; accuracy: number; timestamp: number } | null>(null);
+  const [confirmedGeofenceInside, setConfirmedGeofenceInside] = useState(false);
+  const geofenceSamplesRef = useRef(0);
+
 
   // Prayer alarm fired tracking
   const lastTriggeredPrayerRef = useRef<string | null>(null);
@@ -239,6 +244,30 @@ export default function App() {
     return formatGregorianArabic(currentTime);
   }, [currentTime]);
 
+  // Continuously refresh real GPS while automatic mosque silence is enabled.
+  // This browser watcher is foreground-only; native background tracking is a separate required feature.
+  useEffect(() => {
+    if (!preferences.autoSilent.enabled || !preferences.useGps || !navigator.geolocation) {
+      setLiveGpsFix(null);
+      setConfirmedGeofenceInside(false);
+      geofenceSamplesRef.current = 0;
+      return;
+    }
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        setLiveGpsFix({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          timestamp: Date.now(),
+        });
+      },
+      () => setLiveGpsFix(null),
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [preferences.autoSilent.enabled, preferences.useGps]);
+
   // Load mosques for geofencing
   useEffect(() => {
     fetchNearbyMosques(activeLat, activeLng)
@@ -258,14 +287,23 @@ export default function App() {
         restoreAt: new Date(Date.now() + preferences.autoSilent.durationMinutes * 60000),
       };
     }
+    const gpsIsFresh = !!liveGpsFix && Date.now() - liveGpsFix.timestamp < 30000 && liveGpsFix.accuracy <= 100;
+    if (!preferences.useGps || !gpsIsFresh) {
+      return {
+        isInsideMosque: false, closestMosque: null, distanceMeters: null,
+        shouldSilence: false, activePrayerName: null, restoreAt: null,
+      };
+    }
     return evaluateMosqueGeofence(
-      activeLat,
-      activeLng,
+      liveGpsFix!.lat,
+      liveGpsFix!.lng,
       mosquesList,
       preferences.customMosques,
       prayerTimesData.prayers,
       preferences.autoSilent,
-      currentTime
+      currentTime,
+      confirmedGeofenceInside,
+      liveGpsFix!.accuracy
     );
   }, [
     isSimulatedInsideMosque,
@@ -277,6 +315,26 @@ export default function App() {
     preferences.autoSilent,
     currentTime,
   ]);
+
+  // Require three consecutive valid GPS evaluations before changing the geofence state.
+  useEffect(() => {
+    if (!preferences.autoSilent.enabled || !preferences.useGps || !liveGpsFix || liveGpsFix.accuracy > 100) {
+      geofenceSamplesRef.current = 0;
+      if (!liveGpsFix) setConfirmedGeofenceInside(false);
+      return;
+    }
+    const candidateInside = geofenceStatus.isInsideMosque;
+    geofenceSamplesRef.current = candidateInside ? Math.max(0, geofenceSamplesRef.current) + 1 : Math.min(0, geofenceSamplesRef.current) - 1;
+    if (geofenceSamplesRef.current >= 3) setConfirmedGeofenceInside(true);
+    if (geofenceSamplesRef.current <= -3) setConfirmedGeofenceInside(false);
+  }, [geofenceStatus.isInsideMosque, liveGpsFix, preferences.autoSilent.enabled, preferences.useGps]);
+
+  // Expose only the confirmed state to the automatic ringer controller.
+  const stableGeofenceStatus = useMemo(() => ({
+    ...geofenceStatus,
+    isInsideMosque: confirmedGeofenceInside,
+    shouldSilence: stableGeofenceStatus.shouldSilence && confirmedGeofenceInside,
+  }), [geofenceStatus, confirmedGeofenceInside]);
 
   // Ask for special DND access during first app setup, before the user enters a mosque.
   useEffect(() => {
@@ -321,11 +379,11 @@ export default function App() {
 
   useEffect(() => {
     const native = (window as any).AndroidNative;
-    if (!geofenceStatus.shouldSilence) {
+    if (!stableGeofenceStatus.shouldSilence) {
       manualSilentDismissedRef.current = false;
       setManualSilentDismissed(false);
     }
-    if (geofenceStatus.shouldSilence && !manualSilentDismissedRef.current) {
+    if (stableGeofenceStatus.shouldSilence && !manualSilentDismissedRef.current) {
       if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
         try {
           const result = native.setRingerSilent(true);
@@ -336,7 +394,7 @@ export default function App() {
             triggerHaptic('silent');
             showPrayerNotification(
               '🕌 تم تفعيل الصامت داخل المسجد',
-              `أنت الآن في ${geofenceStatus.closestMosque?.nameAr || 'المسجد'}. تم حفظ وضع الرنين السابق وسيُستعاد عند الخروج.`
+              `أنت الآن في ${stableGeofenceStatus.closestMosque?.nameAr || 'المسجد'}. تم حفظ وضع الرنين السابق وسيُستعاد عند الخروج.`
             );
           } else if (result === 'NEEDS_DND_PERMISSION' && !dndPromptedRef.current) {
             dndPromptedRef.current = true;
@@ -359,7 +417,7 @@ export default function App() {
         }
       } catch {}
     }
-  }, [geofenceStatus.shouldSilence, currentTime]);
+  }, [stableGeofenceStatus.shouldSilence, currentTime]);
 
   // Send live prayer information to the native Android home-screen widget.
   useEffect(() => {
@@ -419,15 +477,15 @@ export default function App() {
         return Math.max(0, targetAt - now);
       })(),
       progressPercent: Math.max(0, Math.min(100, Math.round(prayerTimesData.progressRatio * 100))),
-      silentActive: geofenceStatus.shouldSilence && !manualSilentDismissed,
-      mosqueName: geofenceStatus.closestMosque?.nameAr || '',
+      silentActive: stableGeofenceStatus.shouldSilence && !manualSilentDismissed,
+      mosqueName: stableGeofenceStatus.closestMosque?.nameAr || '',
       adhanAudio: (findMuezzinById(preferences.adhanSound)?.audioPath || '/audio/makkah.mp3').replace('/audio/', ''),
     };
     try {
       native.updatePrayerWidget(JSON.stringify(data));
       (window as any).__iqamaWidgetLastUpdate = currentTime.getTime();
     } catch {}
-  }, [currentTime, prayerTimesData.nextPrayer, prayerTimesData.countdownFormatted, prayerTimesData.progressRatio, gregorianDate.formatted, hijriDate.formatted, geofenceStatus.shouldSilence, manualSilentDismissed, geofenceStatus.closestMosque?.nameAr, preferences.adhanSound]);
+  }, [currentTime, prayerTimesData.nextPrayer, prayerTimesData.countdownFormatted, prayerTimesData.progressRatio, gregorianDate.formatted, hijriDate.formatted, stableGeofenceStatus.shouldSilence, manualSilentDismissed, stableGeofenceStatus.closestMosque?.nameAr, preferences.adhanSound]);
 
   // Keep a stable key for the day's prayer times. The clock ticks every second,
   // but native alarms must only be replaced when a prayer time or setting changes.
@@ -830,8 +888,8 @@ export default function App() {
         nextPrayer={prayerTimesData.nextPrayer}
         countdown={prayerTimesData.countdownFormatted}
         progressRatio={prayerTimesData.progressRatio}
-        isSilentActive={geofenceStatus.shouldSilence}
-        mosqueName={geofenceStatus.closestMosque?.nameAr || null}
+        isSilentActive={stableGeofenceStatus.shouldSilence}
+        mosqueName={stableGeofenceStatus.closestMosque?.nameAr || null}
         isPlayingAudio={isPlayingAudio}
         onToggleAdhan={isPlayingAudio ? handleStopAudio : handlePlayAdhanPreview}
       />
@@ -908,13 +966,13 @@ export default function App() {
       )}
 
       {/* Persistent Auto-Silent Banner if inside mosque */}
-      {geofenceStatus.shouldSilence && !manualSilentDismissed && (
+      {stableGeofenceStatus.shouldSilence && !manualSilentDismissed && (
         <div className="bg-gradient-to-r from-emerald-950 via-[#103023] to-emerald-950 border-b border-emerald-500/50 px-4 py-2 text-xs flex items-center justify-between text-emerald-200 shadow-md">
           <div className="flex items-center gap-2">
             <VolumeX className="w-4 h-4 text-emerald-400 animate-pulse shrink-0" />
             <div>
               <span className="font-bold text-white block">
-                وضع المسجد الصامت مفعّل ({geofenceStatus.closestMosque?.nameAr})
+                وضع المسجد الصامت مفعّل ({stableGeofenceStatus.closestMosque?.nameAr})
               </span>
               <span className="text-[10px] text-emerald-300/80">
                 تم كتم الهاتف تلقائياً لوجودك داخل نطاق المسجد أثناء الصلاة
