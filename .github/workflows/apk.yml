@@ -1252,20 +1252,17 @@ jobs:
                       canvas.drawArc(oval, -90, 360f * progress / 100f, false, paint);
                       views.setImageViewBitmap(R.id.widget_progress_ring, ring);
                       long remaining = Math.max(0L, data.optLong("countdownMs", 0L));
-                      // Render a non-negative snapshot. Transition alarms refresh this value at prayer/iqama boundaries.
-                      long totalSeconds = remaining / 1000L;
-                      long hoursLeft = totalSeconds / 3600L;
-                      long minutesLeft = (totalSeconds % 3600L) / 60L;
-                      long secondsLeft = totalSeconds % 60L;
-                      String countdownText;
-                      if (remaining <= 0L) {
-                          countdownText = "حان الوقت";
-                      } else if (hoursLeft > 0L) {
-                          countdownText = String.format(java.util.Locale.US, "%02d:%02d:%02d", hoursLeft, minutesLeft, secondsLeft);
+                      // Chronometer is used only for the countdown; the device clock remains a separate TextClock.
+                      // This keeps seconds moving continuously without depending on WebView/app refreshes.
+                      if (remaining > 0L) {
+                          views.setChronometer(R.id.widget_countdown,
+                              SystemClock.elapsedRealtime() + remaining, "%s", true);
+                          views.setChronometerCountDown(R.id.widget_countdown, true);
                       } else {
-                          countdownText = String.format(java.util.Locale.US, "%02d:%02d", minutesLeft, secondsLeft);
+                          views.setChronometer(R.id.widget_countdown,
+                              SystemClock.elapsedRealtime(), "%s", false);
+                          views.setTextViewText(R.id.widget_countdown, "حان الوقت");
                       }
-                      views.setTextViewText(R.id.widget_countdown, countdownText);
                       boolean silent = data.optBoolean("silentActive", false);
 
                       Intent open = new Intent(context, MainActivity.class);
