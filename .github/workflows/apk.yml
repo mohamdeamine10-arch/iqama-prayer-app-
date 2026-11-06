@@ -1171,17 +1171,24 @@ jobs:
                   // Re-evaluate the active/next prayer from native timestamps every time Android refreshes the widget.
                   long now = System.currentTimeMillis();
                   org.json.JSONArray schedule = data.optJSONArray("prayerSchedule");
-                  if (schedule != null) {
+                  if (schedule != null && schedule.length() > 0) {
                       JSONObject selected = null;
                       long targetAt = 0L;
                       long previousBoundary = 0L;
+                      int selectedIndex = -1;
+                      // Select the first prayer whose iqama has not finished yet.
+                      // Keep the immediately preceding iqama as the progress start.
                       for (int i = 0; i < schedule.length(); i++) {
                           JSONObject item = schedule.optJSONObject(i);
                           if (item == null) continue;
-                          long prayerAt = item.optLong("timeMs");
-                          long iqamaAt = item.optLong("iqamaMs");
-                          if (iqamaAt <= now) { previousBoundary = Math.max(previousBoundary, iqamaAt); continue; }
+                          long prayerAt = item.optLong("timeMs", 0L);
+                          long iqamaAt = item.optLong("iqamaMs", prayerAt);
+                          if (iqamaAt <= now) {
+                              previousBoundary = Math.max(previousBoundary, iqamaAt);
+                              continue;
+                          }
                           selected = item;
+                          selectedIndex = i;
                           targetAt = now < prayerAt ? prayerAt : iqamaAt;
                           break;
                       }
@@ -1191,13 +1198,34 @@ jobs:
                               data.put("prayerTime", selected.optString("time", data.optString("prayerTime")));
                               data.put("iqamaTime", selected.optString("iqama", data.optString("iqamaTime")));
                               data.put("countdownMs", Math.max(0L, targetAt - now));
-                              long nextPrayerAt = selected.optLong("timeMs");
-                              long span = Math.max(1L, nextPrayerAt - previousBoundary);
-                              int liveProgress = now < nextPrayerAt ? (int)Math.max(0L, Math.min(100L, (now - previousBoundary) * 100L / span)) : 100;
+                              long nextPrayerAt = selected.optLong("timeMs", 0L);
+                              // Defensive fallback: if the stored schedule has no valid prior
+                              // iqama boundary, use the previous prayer's timestamp rather than
+                              // silently rendering a permanent 0% ring.
+                              if (previousBoundary <= 0L && selectedIndex > 0) {
+                                  JSONObject previous = schedule.optJSONObject(selectedIndex - 1);
+                                  if (previous != null) {
+                                      previousBoundary = previous.optLong("iqamaMs",
+                                          previous.optLong("timeMs", 0L));
+                                  }
+                              }
+                              long span = nextPrayerAt - previousBoundary;
+                              int liveProgress;
+                              if (span <= 0L || previousBoundary <= 0L) {
+                                  liveProgress = 0;
+                              } else {
+                                  long elapsed = Math.max(0L, Math.min(span, now - previousBoundary));
+                                  liveProgress = (int)Math.max(0L, Math.min(100L, (elapsed * 100L) / span));
+                              }
+                              // During the current prayer's adhan-to-iqama interval, the
+                              // elapsed portion of the interval is complete for this cycle.
+                              if (now >= nextPrayerAt) liveProgress = 100;
                               data.put("progressPercent", liveProgress);
                           } catch (org.json.JSONException e) {
                               android.util.Log.e("IqamaWidget", "Unable to update live prayer data", e);
                           }
+                      } else {
+                          android.util.Log.w("IqamaWidget", "No upcoming prayer found in widget schedule");
                       }
                   }
                   for (int id : ids) {
