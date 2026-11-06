@@ -244,36 +244,67 @@ export default function App() {
     return formatGregorianArabic(currentTime);
   }, [currentTime]);
 
-  // Continuously refresh real GPS while automatic mosque silence is enabled.
-  // This browser watcher is foreground-only; native background tracking is a separate required feature.
+  // Live mosque tracking uses Google Fused Location Provider only.
+  // The native foreground service remains active while the app is in the background.
   useEffect(() => {
-    if (!preferences.autoSilent.enabled || !preferences.useGps || !navigator.geolocation) {
+    const native = (window as any).AndroidNative;
+    if (!preferences.autoSilent.enabled || !preferences.useGps) {
+      try { native?.stopFusedLocationService?.(); } catch {}
       setLiveGpsFix(null);
       setConfirmedGeofenceInside(false);
       geofenceSamplesRef.current = 0;
       return;
     }
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        setLiveGpsFix({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          accuracy: position.coords.accuracy,
-          timestamp: Date.now(),
-        });
-      },
-      () => setLiveGpsFix(null),
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
-    );
-    return () => navigator.geolocation.clearWatch(watchId);
+    if (!native?.startFusedLocationService || !native?.getFusedLocationFix) {
+      setLiveGpsFix(null);
+      return;
+    }
+
+    const pollNativeFix = () => {
+      try {
+        native.startFusedLocationService();
+        const raw = native.getFusedLocationFix();
+        if (!raw) return;
+        const fix = JSON.parse(raw);
+        if (fix?.source !== 'google_fused') return;
+        if (
+          Number.isFinite(fix.lat) && Number.isFinite(fix.lng) &&
+          Number.isFinite(fix.accuracy) && Number.isFinite(fix.timestamp) &&
+          fix.timestamp > 0
+        ) {
+          setLiveGpsFix((previous) =>
+            !previous || fix.timestamp >= previous.timestamp
+              ? { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, timestamp: fix.timestamp }
+              : previous
+          );
+        }
+      } catch {
+        // Keep the last known fix; temporary provider interruptions must not trigger a false mosque exit.
+      }
+    };
+
+    pollNativeFix();
+    const timer = window.setInterval(pollNativeFix, 5000);
+    return () => window.clearInterval(timer);
   }, [preferences.autoSilent.enabled, preferences.useGps]);
 
-  // Load mosques for geofencing
+  // Load nearby mosques around the current Fused GPS position, refreshing only after meaningful movement.
+  const lastMosqueFetchLocationRef = useRef<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
-    fetchNearbyMosques(activeLat, activeLng)
+    const fixIsUsable = !!liveGpsFix && Date.now() - liveGpsFix.timestamp <= 30000 && liveGpsFix.accuracy <= 100;
+    const targetLat = fixIsUsable ? liveGpsFix!.lat : activeLat;
+    const targetLng = fixIsUsable ? liveGpsFix!.lng : activeLng;
+    const previous = lastMosqueFetchLocationRef.current;
+    if (previous) {
+      const latMeters = (targetLat - previous.lat) * 111000;
+      const lngMeters = (targetLng - previous.lng) * 111000 * Math.cos(targetLat * Math.PI / 180);
+      if (Math.hypot(latMeters, lngMeters) < 500) return;
+    }
+    lastMosqueFetchLocationRef.current = { lat: targetLat, lng: targetLng };
+    fetchNearbyMosques(targetLat, targetLng)
       .then((data) => setMosquesList(data))
       .catch(() => {});
-  }, [activeLat, activeLng]);
+  }, [activeLat, activeLng, liveGpsFix?.lat, liveGpsFix?.lng, liveGpsFix?.timestamp, liveGpsFix?.accuracy]);
 
   // Evaluate Mosque Geofence (Auto Silent Mode)
   const geofenceStatus = useMemo(() => {
@@ -287,13 +318,14 @@ export default function App() {
         restoreAt: new Date(Date.now() + preferences.autoSilent.durationMinutes * 60000),
       };
     }
-    const gpsIsFresh = !!liveGpsFix && Date.now() - liveGpsFix.timestamp < 30000 && liveGpsFix.accuracy <= 100;
-    if (!preferences.useGps || !gpsIsFresh) {
+    if (!preferences.useGps || !liveGpsFix) {
       return {
         isInsideMosque: false, closestMosque: null, distanceMeters: null,
         shouldSilence: false, activePrayerName: null, restoreAt: null,
       };
     }
+    // Use the last known fix to preserve the current state during temporary GPS loss.
+    // Freshness is enforced by the transition sampler below, not by forcing an exit.
     return evaluateMosqueGeofence(
       liveGpsFix!.lat,
       liveGpsFix!.lng,
@@ -313,6 +345,9 @@ export default function App() {
     preferences.customMosques,
     prayerTimesData.prayers,
     preferences.autoSilent,
+    preferences.useGps,
+    confirmedGeofenceInside,
+    liveGpsFix,
     currentTime,
   ]);
 
@@ -323,9 +358,13 @@ export default function App() {
       setConfirmedGeofenceInside(true);
       return;
     }
-    if (!preferences.autoSilent.enabled || !preferences.useGps || !liveGpsFix || liveGpsFix.accuracy > 100) {
+    if (!preferences.autoSilent.enabled || !preferences.useGps) {
       geofenceSamplesRef.current = 0;
-      if (!liveGpsFix) setConfirmedGeofenceInside(false);
+      setConfirmedGeofenceInside(false);
+      return;
+    }
+    if (!liveGpsFix || Date.now() - liveGpsFix.timestamp > 30000 || liveGpsFix.accuracy > 100) {
+      // Missing, stale, or inaccurate fixes are not evidence that the user left the mosque.
       return;
     }
     const lastSample = (geofenceSamplesRef as any).lastTimestamp || 0;
@@ -335,7 +374,7 @@ export default function App() {
     geofenceSamplesRef.current = candidateInside ? Math.max(0, geofenceSamplesRef.current) + 1 : Math.min(0, geofenceSamplesRef.current) - 1;
     if (geofenceSamplesRef.current >= 3) setConfirmedGeofenceInside(true);
     if (geofenceSamplesRef.current <= -3) setConfirmedGeofenceInside(false);
-  }, [geofenceStatus.isInsideMosque, liveGpsFix, preferences.autoSilent.enabled, preferences.useGps, isSimulatedInsideMosque]);
+  }, [geofenceStatus.isInsideMosque, liveGpsFix, currentTime, preferences.autoSilent.enabled, preferences.useGps, isSimulatedInsideMosque]);
 
   // Expose only the confirmed state to the automatic ringer controller.
   const stableGeofenceStatus = useMemo(() => ({
@@ -453,7 +492,7 @@ export default function App() {
           { id: 'asr', name: 'العصر' }, { id: 'maghrib', name: 'المغرب' },
           { id: 'isha', name: 'العشاء' },
         ];
-        for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+        for (let dayOffset = -1; dayOffset < 7; dayOffset++) {
           const day = new Date(currentTime);
           day.setDate(day.getDate() + dayOffset);
           day.setHours(12, 0, 0, 0);
@@ -531,12 +570,25 @@ export default function App() {
         currentMethod,
         preferences.asrMethod
       );
-      const idFor = (eventIndex: number) => 10000 + dayOffset * 16 + eventIndex;
+      const idFor = (eventIndex: number) => 10000 + (dayOffset + 1) * 24 + eventIndex;
 
       prayerOrder.forEach((prayerId, prayerIndex) => {
         const prayerTime = raw[prayerId];
         const prayerMs = prayerTime.getTime();
-        if (prayerId !== 'sunrise' && (preferences.prayerAlarmToggles[prayerId] ?? true)) {
+        if (prayerId !== 'sunrise') {
+          // Iqama sound is controlled by its own setting, independently of Adhan alarm toggles.
+          const iqamaAt = prayerMs + (preferences.iqamaOffsets[prayerId] || 0) * 60000;
+          if (preferences.iqamaSoundEnabled !== false && iqamaAt > nowMs + 2000) {
+            scheduled.push({
+              id: idFor(16 + prayerIndex),
+              triggerAtMs: iqamaAt,
+              title: `🕌 حان الآن وقت إقامة صلاة ${prayerNames[prayerId]}`,
+              body: `حان وقت إقامة صلاة ${prayerNames[prayerId]} — ${cityName}`,
+              isAdhan: true,
+              audioFile: 'iqama.mp3',
+            });
+          }
+          if (preferences.prayerAlarmToggles[prayerId] ?? true) {
           if (preferences.advanceReminderMinutes > 0) {
             const reminderAt = prayerMs - preferences.advanceReminderMinutes * 60000;
             if (reminderAt > nowMs + 5000) scheduled.push({
@@ -561,6 +613,7 @@ export default function App() {
               isAdhan: true,
               audioFile: (muezzin?.audioPath || '/audio/makkah.mp3').replace('/audio/', ''),
             });
+          }
           }
         }
       });
@@ -609,6 +662,8 @@ export default function App() {
     preferences.asrMethod,
     preferences.advanceReminderMinutes,
     preferences.adhanSound,
+    preferences.iqamaSoundEnabled,
+    preferences.iqamaOffsets,
     preferences.prayerAdhans,
     preferences.prayerAlarmToggles,
     preferences.notificationEnabled,
@@ -656,7 +711,8 @@ export default function App() {
 
   // Foreground Iqama audio checker: play once when each configured iqama time arrives.
   useEffect(() => {
-    if (preferences.iqamaSoundEnabled === false) return;
+    // Android uses native exact alarms so iqama audio also works while the WebView is suspended.
+    if (preferences.iqamaSoundEnabled === false || (window as any).AndroidNative?.scheduleAlarms) return;
 
     for (const prayer of prayerTimesData.prayers) {
       if (!prayer.isPrayer) continue;
@@ -941,8 +997,7 @@ export default function App() {
                   ? 'تم إرسال طلب إضافة ودجة إقامة إلى الشاشة الرئيسية'
                   : result === 'UNSUPPORTED' || result === 'UNAVAILABLE'
                     ? 'يمكنك إضافة الودجة من قائمة التطبيقات المصغّرة في الشاشة الرئيسية'
-                    : 'تعذر طلب إضافة الودجة');
-              } catch {
+                    : 'تعذر طلب إضافة الودجة');              } catch {
                 setToastMessage('تعذر طلب إضافة الودجة');
               }
               setTimeout(() => setToastMessage(null), 3500);
