@@ -155,7 +155,10 @@ public final class MosqueGeofenceManager {
                     .addGeofences(fences)
                     .build();
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
-                    && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+                    && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    if (pending != null) pending.finish();
+                    return;
+                }
                 client.addGeofences(request, pi).addOnCompleteListener(addTask -> {
                     if (!addTask.isSuccessful()) {
                         Exception error = addTask.getException();
