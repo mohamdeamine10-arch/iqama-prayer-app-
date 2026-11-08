@@ -357,7 +357,7 @@ export default function App() {
     ...geofenceStatus,
     isInsideMosque: isSimulatedInsideMosque || confirmedGeofenceInside,
     shouldSilence: geofenceStatus.shouldSilence && (isSimulatedInsideMosque || confirmedGeofenceInside),
-  }), [geofenceStatus, confirmedGeofenceInside]);
+  }), [geofenceStatus, confirmedGeofenceInside, isSimulatedInsideMosque]);
 
   // Ask for special DND access during first app setup, before the user enters a mosque.
   useEffect(() => {
