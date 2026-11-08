@@ -151,6 +151,7 @@ export function playSynthesizedAdhan(): Promise<void> {
     });
 
     setTimeout(() => {
+      stopNativeAdhanPlayback();
       notifyAudioState(false, null);
       resolve();
     }, (currentTime - ctx.currentTime) * 1000);
