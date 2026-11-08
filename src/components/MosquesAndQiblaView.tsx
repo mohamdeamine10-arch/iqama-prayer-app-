@@ -69,6 +69,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   const [filterJumuahOnly, setFilterJumuahOnly] = useState<boolean>(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   // Use the live device GPS for distances and geofencing; prayer-time coordinates remain independent.
+  const hasLiveLocation = liveUserLat !== null && liveUserLng !== null;
   const distanceOriginLat = liveUserLat ?? userLat;
   const distanceOriginLng = liveUserLng ?? userLng;
 
@@ -170,7 +171,16 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
         activePrayerName: 'وقت الصلاة المفروضة',
         restoreAt: new Date(Date.now() + autoSilentSettings.durationMinutes * 60000),
       }
-    : evaluateMosqueGeofence(distanceOriginLat, distanceOriginLng, mosques, customMosques, prayers, autoSilentSettings);
+    : hasLiveLocation
+      ? evaluateMosqueGeofence(distanceOriginLat, distanceOriginLng, mosques, customMosques, prayers, autoSilentSettings)
+      : {
+          isInsideMosque: false,
+          closestMosque: null,
+          distanceMeters: null,
+          shouldSilence: false,
+          activePrayerName: null,
+          restoreAt: null,
+        };
 
   const combinedMosques: Mosque[] = [
     ...customMosques.map((cm) => ({
@@ -196,7 +206,23 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
       hasParking: cm.hasParking,
       isCustom: true,
     })),
-    ...mosques,
+    ...mosques.map((mosque) => ({
+      ...mosque,
+      distanceMeters: hasLiveLocation
+        ? Math.round(
+            6371000 *
+              2 *
+              Math.asin(
+                Math.sqrt(
+                  Math.pow(Math.sin(((mosque.lat - distanceOriginLat) * Math.PI) / 360), 2) +
+                    Math.cos((distanceOriginLat * Math.PI) / 180) *
+                      Math.cos((mosque.lat * Math.PI) / 180) *
+                      Math.pow(Math.sin(((mosque.lng - distanceOriginLng) * Math.PI) / 360), 2)
+                )
+              )
+          )
+        : mosque.distanceMeters,
+    })),
   ];
 
   const filteredMosques = filterJumuahOnly
@@ -308,9 +334,10 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
           ) : (
             <div className="space-y-2.5">
               {filteredMosques.map((mosque) => {
-                const isWithinMosqueRadius = mosque.distanceMeters <= autoSilentSettings.radiusMeters;
-                const distanceText =
-                  mosque.distanceMeters < 1000
+                const isWithinMosqueRadius = hasLiveLocation && mosque.distanceMeters <= autoSilentSettings.radiusMeters;
+                const distanceText = !hasLiveLocation
+                  ? '...'
+                  : mosque.distanceMeters < 1000
                     ? `${mosque.distanceMeters} م`
                     : `${(mosque.distanceMeters / 1000).toFixed(1)} كم`;
 
