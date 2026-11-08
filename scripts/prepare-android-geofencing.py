@@ -23,9 +23,11 @@ if dependency not in gradle_text:
 manifest = root / "AndroidManifest.xml"
 xml = manifest.read_text(encoding="utf-8")
 # Fail early instead of silently generating an Android app without location permissions.
-if ('android.permission.ACCESS_FINE_LOCATION' not in xml and
-        'android.permission.ACCESS_COARSE_LOCATION' not in xml):
-    raise SystemExit("AndroidManifest.xml must declare foreground location permission")
+if 'android.permission.ACCESS_FINE_LOCATION' not in xml:
+    application_tag = xml.find("<application")
+    if application_tag < 0:
+        raise SystemExit("Could not find application element in AndroidManifest.xml")
+    xml = xml[:application_tag] + '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\\n    ' + xml[application_tag:]
 
 required_permissions = [
     '    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />',
@@ -123,8 +125,7 @@ public final class MosqueGeofenceManager {
                 MosqueGeofenceReceiver.refreshSilentState(context);
                 return "NO_GEOFENCES";
             }
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
-                && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 return "NEEDS_FINE_LOCATION_PERMISSION";
             }
             if (Build.VERSION.SDK_INT >= 29 &&
@@ -168,8 +169,7 @@ public final class MosqueGeofenceManager {
                     .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER | GeofencingRequest.INITIAL_TRIGGER_DWELL)
                     .addGeofences(fences)
                     .build();
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
-                    && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                     if (pending != null) pending.finish();
                     return;
                 }
