@@ -113,7 +113,9 @@ public final class MosqueGeofenceManager {
             if (!config.optBoolean("enabled", false)) {
                 GeofencingClient client = LocationServices.getGeofencingClient(context);
                 client.removeGeofences(geofencePendingIntent(context));
-                prefs.edit().putString(CONFIG, config.toString()).putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+                prefs.edit().putString(CONFIG, config.toString())
+                    .putStringSet("inside_ids", new java.util.HashSet<>())
+                    .putBoolean("manual_silent_dismissed", false).apply();
                 MosqueGeofenceReceiver.refreshSilentState(context);
                 return "DISABLED";
             }
@@ -121,7 +123,9 @@ public final class MosqueGeofenceManager {
             if (places == null || places.length() == 0) {
                 GeofencingClient client = LocationServices.getGeofencingClient(context);
                 client.removeGeofences(geofencePendingIntent(context));
-                prefs.edit().putString(CONFIG, config.toString()).putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+                prefs.edit().putString(CONFIG, config.toString())
+                    .putStringSet("inside_ids", new java.util.HashSet<>())
+                    .putBoolean("manual_silent_dismissed", false).apply();
                 MosqueGeofenceReceiver.refreshSilentState(context);
                 return "NO_GEOFENCES";
             }
