@@ -321,6 +321,8 @@ export default function App() {
     prayerTimesData.prayers,
     preferences.autoSilent,
     currentTime,
+    liveGpsFix,
+    confirmedGeofenceInside,
   ]);
 
   // Require three consecutive valid GPS evaluations before changing the geofence state.
