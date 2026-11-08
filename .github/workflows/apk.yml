@@ -1357,6 +1357,10 @@ jobs:
           python3 scripts/fix-native-widget-v2.py
           echo "Native widget v2 validation completed."
 
+      - name: Apply Adhan interruption and hardware volume stop controls
+        run: |
+          python3 scripts/fix-adhan-controls.py
+
       - name: Build APK with Gradle
 
         run: |
