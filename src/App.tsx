@@ -440,6 +440,9 @@ export default function App() {
       const result = native.syncMosqueGeofences(JSON.stringify(config));
       if (result === 'NEEDS_BACKGROUND_LOCATION_PERMISSION') {
         setShowBackgroundLocationPrompt(true);
+      } else if (result === 'NEEDS_FINE_LOCATION_PERMISSION') {
+        setToastMessage('يرجى السماح بإذن الموقع أثناء استخدام التطبيق لتفعيل اكتشاف المساجد تلقائياً.');
+        setTimeout(() => setToastMessage(null), 4000);
       } else if (typeof result === 'string' && result.startsWith('REGISTERING:')) {
         setShowBackgroundLocationPrompt(false);
       } else if (typeof result === 'string' && result.startsWith('ERROR:')) {
