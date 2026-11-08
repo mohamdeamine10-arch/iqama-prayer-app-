@@ -558,7 +558,10 @@ export default function App() {
           }
         } catch {}
       }
-    } else if (ringerSilentByMosqueRef.current && native?.setRingerSilent) {
+    } else if (native?.setRingerSilent && (
+      ringerSilentByMosqueRef.current ||
+      (typeof native.isRingerSilentByMosque === 'function' && native.isRingerSilentByMosque() === true)
+    )) {
       try {
         const result = native.setRingerSilent(false);
         if (result === 'OK') {
@@ -570,6 +573,9 @@ export default function App() {
             'انتهت فترة الصامت التلقائي',
             'انتهت خدمة الصامت داخل المسجد، وتمت استعادة وضع الرنين السابق للهاتف.'
           );
+        } else if (result === 'NEEDS_DND_PERMISSION' && !dndPromptedRef.current) {
+          dndPromptedRef.current = true;
+          setShowDndPermissionPrompt(true);
         }
       } catch {}
     }
