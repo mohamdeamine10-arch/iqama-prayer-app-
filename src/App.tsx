@@ -361,20 +361,24 @@ export default function App() {
     shouldSilence: geofenceStatus.shouldSilence && (isSimulatedInsideMosque || confirmedGeofenceInside),
   }), [geofenceStatus, confirmedGeofenceInside, isSimulatedInsideMosque]);
 
-  // Calculate tomorrow's full prayer schedule too: geofence transitions can occur while the app
-  // remains closed overnight, so the native receiver needs windows beyond today's prayers.
-  const nativeTomorrowPrayerTimes = useMemo(() => {
-    const tomorrow = new Date(currentTime);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const raw = calculateDayPrayerTimes(
-      tomorrow,
-      activeLat,
-      activeLng,
-      -currentTime.getTimezoneOffset() / 60,
-      currentMethod,
-      preferences.asrMethod
-    );
-    return [raw.fajr, raw.dhuhr, raw.asr, raw.maghrib, raw.isha].map((time) => time.getTime());
+  // Precompute seven days of prayer windows so native geofencing keeps working
+  // even if the app stays closed for several days in a row.
+  const nativeFuturePrayerTimes = useMemo(() => {
+    const timestamps: number[] = [];
+    for (let offset = 1; offset <= 7; offset += 1) {
+      const date = new Date(currentTime);
+      date.setDate(date.getDate() + offset);
+      const raw = calculateDayPrayerTimes(
+        date,
+        activeLat,
+        activeLng,
+        -currentTime.getTimezoneOffset() / 60,
+        currentMethod,
+        preferences.asrMethod
+      );
+      timestamps.push(raw.fajr.getTime(), raw.dhuhr.getTime(), raw.asr.getTime(), raw.maghrib.getTime(), raw.isha.getTime());
+    }
+    return timestamps;
   }, [
     currentTime.getFullYear(),
     currentTime.getMonth(),
@@ -389,7 +393,7 @@ export default function App() {
   // Stable timestamp keys prevent a geofence re-registration on every one-second clock tick.
   const nativePrayerWindowsKey = [
     ...prayerTimesData.prayers.filter((prayer) => prayer.isPrayer).map((prayer) => prayer.time.getTime()),
-    ...nativeTomorrowPrayerTimes,
+    ...nativeFuturePrayerTimes,
   ].join(',');
 
   useEffect(() => {
@@ -452,7 +456,7 @@ export default function App() {
     preferences.customMosques,
     mosquesList,
     nativePrayerWindowsKey,
-    nativeTomorrowPrayerTimes,
+    nativeFuturePrayerTimes,
     geofenceSyncNonce,
   ]);
 
