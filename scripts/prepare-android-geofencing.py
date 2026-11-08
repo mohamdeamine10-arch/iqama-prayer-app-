@@ -48,7 +48,7 @@ receiver = '''        <receiver
 boot_receiver_manifest = '''        <receiver
             android:name=".MosqueGeofenceBootReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
