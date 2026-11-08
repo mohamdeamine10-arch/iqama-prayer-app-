@@ -528,7 +528,18 @@ export default function App() {
       manualSilentDismissedRef.current = false;
       setManualSilentDismissed(false);
     }
-    if (stableGeofenceStatus.shouldSilence && !manualSilentDismissedRef.current) {
+    // Restore the persisted native override after an app restart or WebView recreation.
+    let nativeManualDismissed = false;
+    if (stableGeofenceStatus.shouldSilence && typeof native?.isMosqueSilentDismissed === 'function') {
+      try {
+        nativeManualDismissed = native.isMosqueSilentDismissed() === true;
+      } catch {}
+    }
+    if (nativeManualDismissed) {
+      manualSilentDismissedRef.current = true;
+      setManualSilentDismissed(true);
+    }
+    if (stableGeofenceStatus.shouldSilence && !manualSilentDismissedRef.current && !nativeManualDismissed) {
       if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
         try {
           const result = native.setRingerSilent(true);
