@@ -251,10 +251,11 @@ export default function App() {
     return formatGregorianArabic(currentTime);
   }, [currentTime]);
 
-  // Continuously refresh real GPS while automatic mosque silence is enabled.
+  // Track live GPS whenever mosque distances are visible or automatic mosque silence is enabled.
   // This browser watcher is foreground-only; native background tracking is a separate required feature.
+  const shouldTrackMosqueLocation = preferences.autoSilent.enabled || activeTab === 'mosques';
   useEffect(() => {
-    if (!preferences.autoSilent.enabled || !navigator.geolocation) {
+    if (!shouldTrackMosqueLocation || !navigator.geolocation) {
       setLiveGpsFix(null);
       setConfirmedGeofenceInside(false);
       geofenceSamplesRef.current = 0;
@@ -273,7 +274,7 @@ export default function App() {
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [preferences.autoSilent.enabled]);
+  }, [shouldTrackMosqueLocation]);
 
   // Load mosques for geofencing
   useEffect(() => {
