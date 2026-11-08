@@ -114,6 +114,8 @@ export default function App() {
   const [adhanModalPrayerId, setAdhanModalPrayerId] = useState<PrayerId | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [showDndPermissionPrompt, setShowDndPermissionPrompt] = useState(false);
+  const [showBackgroundLocationPrompt, setShowBackgroundLocationPrompt] = useState(false);
+  const [geofenceSyncNonce, setGeofenceSyncNonce] = useState(0);
 
   // Live Time
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -416,7 +418,9 @@ export default function App() {
     try {
       const result = native.syncMosqueGeofences(JSON.stringify(config));
       if (result === 'NEEDS_BACKGROUND_LOCATION_PERMISSION') {
-        setToastMessage('لعمل الصامت عند إغلاق التطبيق، اسمح للموقع بالوصول طوال الوقت من إعدادات التطبيق');
+        setShowBackgroundLocationPrompt(true);
+      } else if (typeof result === 'string' && result.startsWith('REGISTERING:')) {
+        setShowBackgroundLocationPrompt(false);
       } else if (typeof result === 'string' && result.startsWith('ERROR:')) {
         console.warn('Native mosque geofence registration failed:', result);
       }
@@ -431,7 +435,21 @@ export default function App() {
     preferences.customMosques,
     mosquesList,
     nativePrayerWindowsKey,
+    geofenceSyncNonce,
   ]);
+
+  // Re-register native geofences after the user returns from Android's background-location settings.
+  useEffect(() => {
+    const retryRegistration = () => {
+      if (document.visibilityState === 'visible') setGeofenceSyncNonce((value) => value + 1);
+    };
+    document.addEventListener('visibilitychange', retryRegistration);
+    window.addEventListener('focus', retryRegistration);
+    return () => {
+      document.removeEventListener('visibilitychange', retryRegistration);
+      window.removeEventListener('focus', retryRegistration);
+    };
+  }, []);
 
   // Ask for special DND access during first app setup, before the user enters a mosque.
   useEffect(() => {
@@ -1040,6 +1058,18 @@ export default function App() {
           >
             ＋ إضافة ودجة إقامة إلى الشاشة الرئيسية
           </button>
+        </div>
+      )}
+
+      {showBackgroundLocationPrompt && (
+        <div className="fixed inset-0 z-[101] bg-black/75 backdrop-blur-sm flex items-center justify-center p-5" dir="rtl">
+          <div className="w-full max-w-sm rounded-3xl border border-[#D4AF37]/50 bg-[#0D221A] p-5 shadow-2xl">
+            <div className="mx-auto mb-3 w-14 h-14 rounded-2xl bg-[#184232] border border-[#D4AF37]/40 flex items-center justify-center text-[#E5C358] text-3xl">📍</div>
+            <h3 className="text-lg font-extrabold text-[#FAF8F5] text-center">السماح بالموقع في الخلفية</h3>
+            <p className="mt-2 text-sm leading-7 text-[#D9CCA7] text-center">حتى يكتشف إقامة دخولك إلى المسجد عندما تكون الشاشة مغلقة أو التطبيق في الخلفية، اختر إذن الموقع «السماح طوال الوقت» من معلومات التطبيق. لن يعمل الاكتشاف في الخلفية دون هذا الإذن.</p>
+            <button onClick={() => { try { (window as any).AndroidNative?.requestBackgroundLocationPermission?.(); } catch {} }} className="mt-4 w-full rounded-xl bg-[#D4AF37] py-3 font-bold text-[#07130F]">فتح إعدادات إذن الموقع</button>
+            <button onClick={() => setShowBackgroundLocationPrompt(false)} className="mt-2 w-full rounded-xl border border-[#315744] py-2.5 text-[#D9CCA7]">لاحقاً</button>
+          </div>
         </div>
       )}
 
