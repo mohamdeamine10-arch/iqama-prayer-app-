@@ -34,7 +34,7 @@ receiver = '''        <receiver
             android:enabled="true"
             android:exported="false" />'''
 if 'android:name=".MosqueGeofenceReceiver"' not in xml:
-    xml = xml.replace("            </application>", receiver + "\n            </application>")
+    xml = xml.replace("    </application>", receiver + "\n    </application>")
 manifest.write_text(xml, encoding="utf-8")
 
 manager = r'''package com.iqama.prayertimes;
@@ -286,28 +286,28 @@ main = java_dir / "MainActivity.java"
 source = main.read_text(encoding="utf-8")
 if "MosqueGeofenceManager.sync" not in source:
     source = source.replace(
-        '                  @JavascriptInterface\n                  public void showNotification(String title, String body) {',
-        '''                  @JavascriptInterface
-                  public String syncMosqueGeofences(String configJson) {
-                      return MosqueGeofenceManager.sync(context, configJson);
-                  }
+        '        @JavascriptInterface\n        public void showNotification(String title, String body) {',
+        '''        @JavascriptInterface
+        public String syncMosqueGeofences(String configJson) {
+            return MosqueGeofenceManager.sync(context, configJson);
+        }
 
-                  @JavascriptInterface
-                  public boolean hasBackgroundLocationPermission() {
-                      return Build.VERSION.SDK_INT < 29 ||
-                          ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
-                  }
+        @JavascriptInterface
+        public boolean hasBackgroundLocationPermission() {
+            return Build.VERSION.SDK_INT < 29 ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        }
 
-                  @JavascriptInterface
-                  public void requestBackgroundLocationPermission() {
-                      Intent settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                          android.net.Uri.parse("package:" + context.getPackageName()));
-                      settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                      context.startActivity(settings);
-                  }
+        @JavascriptInterface
+        public void requestBackgroundLocationPermission() {
+            Intent settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:" + context.getPackageName()));
+            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(settings);
+        }
 
-                  @JavascriptInterface
-                  public void showNotification(String title, String body) {'''
+        @JavascriptInterface
+        public void showNotification(String title, String body) {'''
     )
     main.write_text(source, encoding="utf-8")
 
