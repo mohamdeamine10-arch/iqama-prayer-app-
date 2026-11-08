@@ -338,6 +338,10 @@ public class MosqueGeofenceBootReceiver extends BroadcastReceiver {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String config = prefs.getString(CONFIG, null);
         if (config == null || config.isEmpty()) return;
+        // A reboot invalidates the in-memory geofence state. Clear stale INSIDE markers and
+        // restore the pre-mosque ringer mode before Android reports fresh initial ENTER events.
+        prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+        MosqueGeofenceReceiver.refreshSilentState(context);
         BroadcastReceiver.PendingResult pending = goAsync();
         MosqueGeofenceManager.syncAfterBoot(context, config, pending);
     }
