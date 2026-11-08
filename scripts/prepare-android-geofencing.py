@@ -366,7 +366,7 @@ public class MosqueGeofenceBootReceiver extends BroadcastReceiver {
 main = java_dir / "MainActivity.java"
 source = main.read_text(encoding="utf-8")
 if "MosqueGeofenceManager.sync" not in source:
-    bridge_anchor = '        @JavascriptInterface\\n        public void showNotification(String title, String body) {'
+    bridge_anchor = '        @JavascriptInterface\n        public void showNotification(String title, String body) {'
     if bridge_anchor not in source:
         raise SystemExit("Could not find IqamaNativeBridge.showNotification() insertion point")
     source = source.replace(
