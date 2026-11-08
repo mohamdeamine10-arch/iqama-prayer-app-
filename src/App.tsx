@@ -359,6 +359,80 @@ export default function App() {
     shouldSilence: geofenceStatus.shouldSilence && (isSimulatedInsideMosque || confirmedGeofenceInside),
   }), [geofenceStatus, confirmedGeofenceInside, isSimulatedInsideMosque]);
 
+  // Register mosque boundaries with Android so entry/exit can be detected while the WebView is backgrounded.
+  // The key contains only stable prayer timestamps; currentTime ticks do not re-register geofences every second.
+  const nativePrayerWindowsKey = prayerTimesData.prayers
+    .filter((prayer) => prayer.isPrayer)
+    .map((prayer) => prayer.time.getTime())
+    .join(',');
+
+  useEffect(() => {
+    const native = (window as any).AndroidNative;
+    if (!native?.syncMosqueGeofences) return;
+
+    const prayerWindows = prayerTimesData.prayers
+      .filter((prayer) => prayer.isPrayer)
+      .map((prayer) => ({
+        startMs: prayer.time.getTime() - 5 * 60 * 1000,
+        endMs: prayer.time.getTime() + preferences.autoSilent.durationMinutes * 60 * 1000,
+      }));
+
+    // Include the next prayer when it belongs to tomorrow and is not in today's list.
+    const nextPrayer = prayerTimesData.nextPrayer;
+    if (nextPrayer?.isPrayer && !prayerTimesData.prayers.some((prayer) => prayer.time.getTime() === nextPrayer.time.getTime())) {
+      prayerWindows.push({
+        startMs: nextPrayer.time.getTime() - 5 * 60 * 1000,
+        endMs: nextPrayer.time.getTime() + preferences.autoSilent.durationMinutes * 60 * 1000,
+      });
+    }
+
+    const customPlaces = preferences.customMosques.map((mosque) => ({
+      id: `custom-${mosque.id}`,
+      name: mosque.nameAr,
+      lat: mosque.lat,
+      lng: mosque.lng,
+      radiusMeters: mosque.radiusMeters || preferences.autoSilent.radiusMeters,
+    }));
+    const nearbyPlaces = mosquesList
+      .filter((mosque) => Number.isFinite(Number(mosque.lat)) && Number.isFinite(Number(mosque.lng)))
+      .map((mosque) => ({
+        id: `nearby-${String(mosque.id)}`,
+        name: mosque.nameAr || mosque.name || 'مسجد',
+        lat: Number(mosque.lat),
+        lng: Number(mosque.lng),
+        radiusMeters: preferences.autoSilent.radiusMeters,
+      }));
+    const uniquePlaces = new Map<string, { id: string; name: string; lat: number; lng: number; radiusMeters: number }>();
+    [...customPlaces, ...nearbyPlaces].forEach((place) => uniquePlaces.set(place.id, place));
+
+    const config = {
+      enabled: preferences.autoSilent.enabled,
+      onlyDuringPrayerTimes: preferences.autoSilent.onlyDuringPrayerTimes,
+      durationMinutes: preferences.autoSilent.durationMinutes,
+      mosques: Array.from(uniquePlaces.values()).slice(0, 90),
+      prayerWindows,
+    };
+
+    try {
+      const result = native.syncMosqueGeofences(JSON.stringify(config));
+      if (result === 'NEEDS_BACKGROUND_LOCATION_PERMISSION') {
+        setToastMessage('لعمل الصامت عند إغلاق التطبيق، اسمح للموقع بالوصول طوال الوقت من إعدادات التطبيق');
+      } else if (typeof result === 'string' && result.startsWith('ERROR:')) {
+        console.warn('Native mosque geofence registration failed:', result);
+      }
+    } catch (error) {
+      console.warn('Native mosque geofence bridge is unavailable:', error);
+    }
+  }, [
+    preferences.autoSilent.enabled,
+    preferences.autoSilent.onlyDuringPrayerTimes,
+    preferences.autoSilent.durationMinutes,
+    preferences.autoSilent.radiusMeters,
+    preferences.customMosques,
+    mosquesList,
+    nativePrayerWindowsKey,
+  ]);
+
   // Ask for special DND access during first app setup, before the user enters a mosque.
   useEffect(() => {
     const native = (window as any).AndroidNative;
