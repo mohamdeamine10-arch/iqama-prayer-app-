@@ -412,6 +412,12 @@ if "MosqueGeofenceManager.sync" not in source:
         }
 
         @JavascriptInterface
+        public boolean isRingerSilentByMosque() {
+            return context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE)
+                .getBoolean("silent_active", false);
+        }
+
+        @JavascriptInterface
         public boolean hasBackgroundLocationPermission() {
             return Build.VERSION.SDK_INT < 29 ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -434,6 +440,7 @@ if "MosqueGeofenceManager.sync" not in source:
 if ("syncMosqueGeofences(String configJson)" not in source or
         "dismissMosqueSilent()" not in source or
         "isMosqueSilentDismissed()" not in source or
+        "isRingerSilentByMosque()" not in source or
         "hasBackgroundLocationPermission()" not in source or
         "requestBackgroundLocationPermission()" not in source):
     raise SystemExit("AndroidNative geofencing bridge injection validation failed")
