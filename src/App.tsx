@@ -333,7 +333,12 @@ export default function App() {
       setConfirmedGeofenceInside(true);
       return;
     }
-    if (!preferences.autoSilent.enabled || !liveGpsFix || liveGpsFix.accuracy > 100) {
+    if (!preferences.autoSilent.enabled) {
+      geofenceSamplesRef.current = 0;
+      setConfirmedGeofenceInside(false);
+      return;
+    }
+    if (!liveGpsFix || liveGpsFix.accuracy > 100) {
       geofenceSamplesRef.current = 0;
       if (!liveGpsFix) setConfirmedGeofenceInside(false);
       return;
