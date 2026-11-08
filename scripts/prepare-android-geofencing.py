@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Inject native Android geofencing support after Capacitor creates the Android project."""
+from pathlib import Path
+import re
+
+root = Path("android/app/src/main")
+java_dir = root / "java/com/iqama/prayertimes"
+java_dir.mkdir(parents=True, exist_ok=True)
+
+gradle = Path("android/app/build.gradle")
+if not gradle.exists():
+    raise SystemExit("Android app Gradle file was not generated")
+gradle_text = gradle.read_text(encoding="utf-8")
+dependency = "implementation 'com.google.android.gms:play-services-location:21.3.0'"
+if dependency not in gradle_text:
+    match = re.search(r"dependencies\s*\{", gradle_text)
+    if not match:
+        raise SystemExit("Could not find dependencies block in android/app/build.gradle")
+    insert_at = match.end()
+    gradle_text = gradle_text[:insert_at] + "\n    " + dependency + gradle_text[insert_at:]
+    gradle.write_text(gradle_text, encoding="utf-8")
+
+manifest = root / "AndroidManifest.xml"
+xml = manifest.read_text(encoding="utf-8")
+permissions = [
+    '    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />',
+]
+for permission in permissions:
+    if permission not in xml:
+        xml = xml.replace('    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+                          '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n' + permission)
+receiver = '''        <receiver
+            android:name=".MosqueGeofenceReceiver"
+            android:enabled="true"
+            android:exported="false" />'''
+if 'android:name=".MosqueGeofenceReceiver"' not in xml:
+    xml = xml.replace("            </application>", receiver + "\n            </application>")
+manifest.write_text(xml, encoding="utf-8")
+
+manager = r'''package com.iqama.prayertimes;
+
+import android.Manifest;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import androidx.core.content.ContextCompat;
+import com.google.android.gms.location.Geofence;
+import com.google.android.gms.location.GeofencingClient;
+import com.google.android.gms.location.GeofencingRequest;
+import com.google.android.gms.location.LocationServices;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class MosqueGeofenceManager {
+    private static final String PREFS = "iqama_mosque_geofences";
+    private static final String CONFIG = "config_json";
+    private static final int REQUEST_CODE = 7319;
+
+    private MosqueGeofenceManager() {}
+
+    static PendingIntent geofencePendingIntent(Context context) {
+        Intent intent = new Intent(context, MosqueGeofenceReceiver.class)
+            .setAction(MosqueGeofenceReceiver.ACTION_TRANSITION);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_MUTABLE;
+        return PendingIntent.getBroadcast(context, REQUEST_CODE, intent, flags);
+    }
+
+    public static String sync(Context context, String json) {
+        try {
+            JSONObject config = new JSONObject(json);
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            if (!config.optBoolean("enabled", false)) {
+                GeofencingClient client = LocationServices.getGeofencingClient(context);
+                client.removeGeofences(geofencePendingIntent(context));
+                prefs.edit().putString(CONFIG, config.toString()).putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+                MosqueGeofenceReceiver.refreshSilentState(context);
+                return "DISABLED";
+            }
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                return "NEEDS_FINE_LOCATION_PERMISSION";
+            }
+            if (Build.VERSION.SDK_INT >= 29 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                return "NEEDS_BACKGROUND_LOCATION_PERMISSION";
+            }
+
+            JSONArray places = config.optJSONArray("mosques");
+            List<Geofence> fences = new ArrayList<>();
+            if (places != null) {
+                for (int i = 0; i < places.length() && fences.size() < 90; i++) {
+                    JSONObject place = places.optJSONObject(i);
+                    if (place == null) continue;
+                    String id = place.optString("id", "");
+                    double lat = place.optDouble("lat", Double.NaN);
+                    double lng = place.optDouble("lng", Double.NaN);
+                    float radius = (float) Math.max(50, Math.min(1000, place.optDouble("radiusMeters", 100)));
+                    if (id.isEmpty() || !Double.isFinite(lat) || !Double.isFinite(lng) ||
+                        lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+                    fences.add(new Geofence.Builder()
+                        .setRequestId(id)
+                        .setCircularRegion(lat, lng, radius)
+                        .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER |
+                            Geofence.GEOFENCE_TRANSITION_EXIT | Geofence.GEOFENCE_TRANSITION_DWELL)
+                        .setLoiteringDelay(60000)
+                        .setNotificationResponsiveness(30000)
+                        .setExpirationDuration(Geofence.NEVER_EXPIRE)
+                        .build());
+                }
+            }
+            prefs.edit().putString(CONFIG, config.toString()).apply();
+            GeofencingClient client = LocationServices.getGeofencingClient(context);
+            PendingIntent pi = geofencePendingIntent(context);
+            client.removeGeofences(pi).addOnCompleteListener(task -> {
+                if (fences.isEmpty()) {
+                    prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+                    MosqueGeofenceReceiver.refreshSilentState(context);
+                    return;
+                }
+                GeofencingRequest request = new GeofencingRequest.Builder()
+                    .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER | GeofencingRequest.INITIAL_TRIGGER_DWELL)
+                    .addGeofences(fences)
+                    .build();
+                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                    && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+                client.addGeofences(request, pi).addOnFailureListener(error ->
+                    prefs.edit().putString("last_error", error.getClass().getSimpleName() + ": " + error.getMessage()).apply()
+                );
+            });
+            return "REGISTERING:" + fences.size();
+        } catch (Exception error) {
+            return "ERROR:" + error.getMessage();
+        }
+    }
+}
+'''
+(java_dir / "MosqueGeofenceManager.java").write_text(manager, encoding="utf-8")
+
+receiver_java = r'''package com.iqama.prayertimes;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioManager;
+import android.app.NotificationManager;
+import android.os.Build;
+import com.google.android.gms.location.Geofence;
+import com.google.android.gms.location.GeofencingEvent;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.HashSet;
+import java.util.Set;
+
+public class MosqueGeofenceReceiver extends BroadcastReceiver {
+    public static final String ACTION_TRANSITION = "com.iqama.prayertimes.MOSQUE_GEOFENCE_TRANSITION";
+    public static final String ACTION_REFRESH = "com.iqama.prayertimes.MOSQUE_GEOFENCE_REFRESH";
+    private static final String PREFS = "iqama_mosque_geofences";
+
+    @Override public void onReceive(Context context, Intent intent) {
+        if (intent == null) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (ACTION_REFRESH.equals(intent.getAction())) {
+            refreshSilentState(context);
+            return;
+        }
+        GeofencingEvent event = GeofencingEvent.fromIntent(intent);
+        if (event == null || event.hasError()) return;
+        Set<String> inside = new HashSet<>(prefs.getStringSet("inside_ids", new HashSet<>()));
+        int transition = event.getGeofenceTransition();
+        if (transition == Geofence.GEOFENCE_TRANSITION_ENTER || transition == Geofence.GEOFENCE_TRANSITION_DWELL) {
+            for (Geofence fence : event.getTriggeringGeofences()) inside.add(fence.getRequestId());
+        } else if (transition == Geofence.GEOFENCE_TRANSITION_EXIT) {
+            for (Geofence fence : event.getTriggeringGeofences()) inside.remove(fence.getRequestId());
+        } else return;
+        prefs.edit().putStringSet("inside_ids", inside).apply();
+        refreshSilentState(context);
+    }
+
+    public static void refreshSilentState(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        boolean shouldSilence = false;
+        try {
+            JSONObject config = new JSONObject(prefs.getString("config_json", "{}"));
+            if (!config.optBoolean("enabled", false)) {
+                setRingerSilent(context, false);
+                return;
+            }
+            Set<String> inside = prefs.getStringSet("inside_ids", new HashSet<>());
+            JSONArray places = config.optJSONArray("mosques");
+            boolean insideEligibleMosque = false;
+            if (places != null) {
+                for (int i = 0; i < places.length(); i++) {
+                    JSONObject place = places.optJSONObject(i);
+                    if (place != null && inside.contains(place.optString("id"))) {
+                        insideEligibleMosque = true;
+                        break;
+                    }
+                }
+            }
+            if (insideEligibleMosque) {
+                if (!config.optBoolean("onlyDuringPrayerTimes", true)) {
+                    shouldSilence = true;
+                } else {
+                    JSONArray windows = config.optJSONArray("prayerWindows");
+                    long now = System.currentTimeMillis();
+                    if (windows != null) {
+                        for (int i = 0; i < windows.length(); i++) {
+                            JSONObject window = windows.optJSONObject(i);
+                            if (window != null && now >= window.optLong("startMs") && now <= window.optLong("endMs")) {
+                                shouldSilence = true;
+                                break;
+                            }
+                        }
+                    }
+                    scheduleWindowRefreshes(context, windows);
+                }
+            }
+        } catch (Exception ignored) {}
+        setRingerSilent(context, shouldSilence);
+    }
+
+    private static void scheduleWindowRefreshes(Context context, JSONArray windows) {
+        if (windows == null) return;
+        AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarm == null) return;
+        for (int i = 0; i < windows.length(); i++) {
+            JSONObject window = windows.optJSONObject(i);
+            if (window == null) continue;
+            scheduleRefresh(context, alarm, window.optLong("startMs"), 7400 + i * 2);
+            scheduleRefresh(context, alarm, window.optLong("endMs") + 1000, 7401 + i * 2);
+        }
+    }
+
+    private static void scheduleRefresh(Context context, AlarmManager alarm, long at, int requestCode) {
+        if (at <= System.currentTimeMillis()) return;
+        Intent intent = new Intent(context, MosqueGeofenceReceiver.class).setAction(ACTION_REFRESH);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent pi = PendingIntent.getBroadcast(context, requestCode, intent, flags);
+        if (Build.VERSION.SDK_INT >= 23) alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        else alarm.set(AlarmManager.RTC_WAKEUP, at, pi);
+    }
+
+    private static void setRingerSilent(Context context, boolean enable) {
+        try {
+            AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            NotificationManager notifications = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (audio == null) return;
+            if (Build.VERSION.SDK_INT >= 23 && notifications != null && !notifications.isNotificationPolicyAccessGranted()) return;
+            SharedPreferences state = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
+            if (enable) {
+                if (!state.getBoolean("silent_active", false)) {
+                    state.edit().putInt("previous_ringer_mode", audio.getRingerMode()).putBoolean("silent_active", true).apply();
+                }
+                audio.setRingerMode(AudioManager.RINGER_MODE_SILENT);
+            } else if (state.getBoolean("silent_active", false)) {
+                audio.setRingerMode(state.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
+                state.edit().putBoolean("silent_active", false).apply();
+            }
+        } catch (Exception ignored) {}
+    }
+}
+'''
+(java_dir / "MosqueGeofenceReceiver.java").write_text(receiver_java, encoding="utf-8")
+
+main = java_dir / "MainActivity.java"
+source = main.read_text(encoding="utf-8")
+if "MosqueGeofenceManager.sync" not in source:
+    source = source.replace(
+        '                  @JavascriptInterface\n                  public void showNotification(String title, String body) {',
+        '''                  @JavascriptInterface
+                  public String syncMosqueGeofences(String configJson) {
+                      return MosqueGeofenceManager.sync(context, configJson);
+                  }
+
+                  @JavascriptInterface
+                  public boolean hasBackgroundLocationPermission() {
+                      return Build.VERSION.SDK_INT < 29 ||
+                          ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                  }
+
+                  @JavascriptInterface
+                  public void requestBackgroundLocationPermission() {
+                      Intent settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                          android.net.Uri.parse("package:" + context.getPackageName()));
+                      settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      context.startActivity(settings);
+                  }
+
+                  @JavascriptInterface
+                  public void showNotification(String title, String body) {'''
+    )
+    main.write_text(source, encoding="utf-8")
+
+print("Native Android geofencing sources, dependency, manifest permissions and bridge injected.")
