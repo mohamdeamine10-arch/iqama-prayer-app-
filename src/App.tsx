@@ -135,6 +135,13 @@ export default function App() {
   const lastTriggeredIqamaRef = useRef<string | null>(null);
 
 
+  // Stop both WebView and native Adhan playback when Android reports a call or volume-key stop.
+  useEffect(() => {
+    const stopAdhan = () => stopAnyActiveAudio();
+    window.addEventListener('iqama:stop-adhan', stopAdhan);
+    return () => window.removeEventListener('iqama:stop-adhan', stopAdhan);
+  }, []);
+
   // Subscribe to audio state
   useEffect(() => {
     const unsub = subscribeAudioState((playing) => {
