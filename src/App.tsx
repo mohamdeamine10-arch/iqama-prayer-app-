@@ -441,7 +441,7 @@ export default function App() {
       if (result === 'NEEDS_BACKGROUND_LOCATION_PERMISSION') {
         setShowBackgroundLocationPrompt(true);
       } else if (result === 'NEEDS_FINE_LOCATION_PERMISSION') {
-        setToastMessage('يرجى السماح بإذن الموقع أثناء استخدام التطبيق لتفعيل اكتشاف المساجد تلقائياً.');
+        setToastMessage('يلزم السماح باستخدام الموقع الدقيق أثناء استعمال التطبيق لتفعيل اكتشاف المساجد تلقائياً. اختر الموقع الدقيق وليس التقريبي.');
         setTimeout(() => setToastMessage(null), 4000);
       } else if (typeof result === 'string' && result.startsWith('REGISTERING:')) {
         setShowBackgroundLocationPrompt(false);
