@@ -68,7 +68,7 @@ methods = dedent("""\
             result = webAudioManager.requestAudioFocus(
                 webAudioFocusListener, AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN);
         }
-        webAdhanActive = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        webAdhanActive = true; // The WebView starts playback immediately after this bridge call.
     }
 
     private void releaseWebAdhanAudioFocus() {
