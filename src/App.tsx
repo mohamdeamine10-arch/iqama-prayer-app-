@@ -500,6 +500,11 @@ export default function App() {
       return;
     }
     try {
+      // Persist the manual override in Android too, otherwise a later native
+      // geofence/window refresh could silently re-enable the ringer mode.
+      if (typeof native.dismissMosqueSilent === 'function') {
+        native.dismissMosqueSilent();
+      }
       const result = native.setRingerSilent(false);
       if (result === 'OK') {
         ringerSilentByMosqueRef.current = false;
