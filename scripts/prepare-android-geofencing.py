@@ -67,7 +67,7 @@ public final class MosqueGeofenceManager {
         Intent intent = new Intent(context, MosqueGeofenceReceiver.class)
             .setAction(MosqueGeofenceReceiver.ACTION_TRANSITION);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_MUTABLE;
+        if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
         return PendingIntent.getBroadcast(context, REQUEST_CODE, intent, flags);
     }
 
@@ -233,12 +233,21 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
         if (windows == null) return;
         AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarm == null) return;
+        long now = System.currentTimeMillis();
+        long nextRefresh = Long.MAX_VALUE;
         for (int i = 0; i < windows.length(); i++) {
             JSONObject window = windows.optJSONObject(i);
             if (window == null) continue;
-            scheduleRefresh(context, alarm, window.optLong("startMs"), 7400 + i * 2);
-            scheduleRefresh(context, alarm, window.optLong("endMs") + 1000, 7401 + i * 2);
+            long start = window.optLong("startMs");
+            long end = window.optLong("endMs") + 1000;
+            // If currently inside a prayer window, wake at its end; otherwise wake at the next start.
+            if (now >= start && now <= end) {
+                nextRefresh = Math.min(nextRefresh, end);
+                break;
+            }
+            if (start > now) nextRefresh = Math.min(nextRefresh, start);
         }
+        if (nextRefresh != Long.MAX_VALUE) scheduleRefresh(context, alarm, nextRefresh, 7400);
     }
 
     private static void scheduleRefresh(Context context, AlarmManager alarm, long at, int requestCode) {
