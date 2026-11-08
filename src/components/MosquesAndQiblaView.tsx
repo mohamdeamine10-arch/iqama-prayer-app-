@@ -24,6 +24,8 @@ import { AddMosqueModal } from './AddMosqueModal';
 interface MosquesAndQiblaViewProps {
   userLat: number;
   userLng: number;
+  liveUserLat: number | null;
+  liveUserLng: number | null;
   cityName: string;
   prayers: PrayerItem[];
   autoSilentSettings: AutoSilentSettings;
@@ -39,6 +41,8 @@ interface MosquesAndQiblaViewProps {
 export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   userLat,
   userLng,
+  liveUserLat,
+  liveUserLng,
   cityName,
   prayers,
   autoSilentSettings,
@@ -64,6 +68,9 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   const [isLoadingMosques, setIsLoadingMosques] = useState<boolean>(true);
   const [filterJumuahOnly, setFilterJumuahOnly] = useState<boolean>(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
+  // Use the live device GPS for distances and geofencing; prayer-time coordinates remain independent.
+  const distanceOriginLat = liveUserLat ?? userLat;
+  const distanceOriginLng = liveUserLng ?? userLng;
 
   // Recalculate Qibla when coordinates change
   useEffect(() => {
@@ -163,7 +170,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
         activePrayerName: 'وقت الصلاة المفروضة',
         restoreAt: new Date(Date.now() + autoSilentSettings.durationMinutes * 60000),
       }
-    : evaluateMosqueGeofence(userLat, userLng, mosques, customMosques, prayers, autoSilentSettings);
+    : evaluateMosqueGeofence(distanceOriginLat, distanceOriginLng, mosques, customMosques, prayers, autoSilentSettings);
 
   const combinedMosques: Mosque[] = [
     ...customMosques.map((cm) => ({
@@ -174,10 +181,10 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
           2 *
           Math.asin(
             Math.sqrt(
-              Math.pow(Math.sin(((cm.lat - userLat) * Math.PI) / 360), 2) +
-                Math.cos((userLat * Math.PI) / 180) *
+              Math.pow(Math.sin(((cm.lat - distanceOriginLat) * Math.PI) / 360), 2) +
+                Math.cos((distanceOriginLat * Math.PI) / 180) *
                   Math.cos((cm.lat * Math.PI) / 180) *
-                  Math.pow(Math.sin(((cm.lng - userLng) * Math.PI) / 360), 2)
+                  Math.pow(Math.sin(((cm.lng - distanceOriginLng) * Math.PI) / 360), 2)
             )
           )
       ),
@@ -308,7 +315,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
                     : `${(mosque.distanceMeters / 1000).toFixed(1)} كم`;
 
                 const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                  `${mosque.nameAr} ${mosque.lat},${mosque.lng}`
+                  `${mosque.lat},${mosque.lng}`
                 )}`;
 
                 return (
