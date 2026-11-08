@@ -129,6 +129,9 @@ export default function App() {
   // Live device GPS is used only for mosque geofencing; prayer-time coordinates remain unchanged.
   const [liveGpsFix, setLiveGpsFix] = useState<{ lat: number; lng: number; accuracy: number; timestamp: number } | null>(null);
   const [confirmedGeofenceInside, setConfirmedGeofenceInside] = useState(false);
+  // Location is authoritative only after three consecutive accurate samples.
+  // Unknown/stale GPS must never be interpreted as a confirmed mosque exit.
+  const [geofenceEvaluationReady, setGeofenceEvaluationReady] = useState(false);
   const geofenceSamplesRef = useRef(0);
 
 
@@ -260,6 +263,7 @@ export default function App() {
     if (!shouldTrackMosqueLocation || !navigator.geolocation) {
       setLiveGpsFix(null);
       setConfirmedGeofenceInside(false);
+      setGeofenceEvaluationReady(false);
       geofenceSamplesRef.current = 0;
       return;
     }
@@ -333,16 +337,19 @@ export default function App() {
     if (isSimulatedInsideMosque) {
       geofenceSamplesRef.current = 3;
       setConfirmedGeofenceInside(true);
+      setGeofenceEvaluationReady(true);
       return;
     }
     if (!preferences.autoSilent.enabled) {
       geofenceSamplesRef.current = 0;
       setConfirmedGeofenceInside(false);
+      setGeofenceEvaluationReady(true);
       return;
     }
     if (!liveGpsFix || liveGpsFix.accuracy > 100) {
       geofenceSamplesRef.current = 0;
-      if (!liveGpsFix) setConfirmedGeofenceInside(false);
+      // Keep the last confirmed state, but mark it unknown until accurate GPS returns.
+      setGeofenceEvaluationReady(false);
       return;
     }
     const lastSample = (geofenceSamplesRef as any).lastTimestamp || 0;
@@ -350,16 +357,28 @@ export default function App() {
     (geofenceSamplesRef as any).lastTimestamp = liveGpsFix.timestamp;
     const candidateInside = geofenceStatus.isInsideMosque;
     geofenceSamplesRef.current = candidateInside ? Math.max(0, geofenceSamplesRef.current) + 1 : Math.min(0, geofenceSamplesRef.current) - 1;
-    if (geofenceSamplesRef.current >= 3) setConfirmedGeofenceInside(true);
-    if (geofenceSamplesRef.current <= -3) setConfirmedGeofenceInside(false);
+    if (geofenceSamplesRef.current >= 3) {
+      setConfirmedGeofenceInside(true);
+      setGeofenceEvaluationReady(true);
+    }
+    if (geofenceSamplesRef.current <= -3) {
+      setConfirmedGeofenceInside(false);
+      setGeofenceEvaluationReady(true);
+    }
   }, [geofenceStatus.isInsideMosque, liveGpsFix, preferences.autoSilent.enabled, isSimulatedInsideMosque]);
 
   // Expose only the confirmed state to the automatic ringer controller.
-  const stableGeofenceStatus = useMemo(() => ({
-    ...geofenceStatus,
-    isInsideMosque: isSimulatedInsideMosque || confirmedGeofenceInside,
-    shouldSilence: geofenceStatus.shouldSilence && (isSimulatedInsideMosque || confirmedGeofenceInside),
-  }), [geofenceStatus, confirmedGeofenceInside, isSimulatedInsideMosque]);
+  const stableGeofenceStatus = useMemo(() => {
+    const isInsideMosque = isSimulatedInsideMosque || confirmedGeofenceInside;
+    const prayerWindowAllowsSilence = !preferences.autoSilent.onlyDuringPrayerTimes || !!geofenceStatus.activePrayerName;
+    return {
+      ...geofenceStatus,
+      isInsideMosque,
+      // Use the confirmed inside state for hysteresis; a single noisy GPS fix
+      // must not restore the ringer while the device is still in the mosque.
+      shouldSilence: isSimulatedInsideMosque || (confirmedGeofenceInside && prayerWindowAllowsSilence),
+    };
+  }, [geofenceStatus, confirmedGeofenceInside, isSimulatedInsideMosque, preferences.autoSilent.onlyDuringPrayerTimes]);
 
   // Precompute seven days of prayer windows so native geofencing keeps working
   // even if the app stays closed for several days in a row.
@@ -524,7 +543,8 @@ export default function App() {
 
   useEffect(() => {
     const native = (window as any).AndroidNative;
-    if (!stableGeofenceStatus.shouldSilence) {
+    // A missing/low-accuracy GPS fix is unknown, not proof that the user left.
+    if (geofenceEvaluationReady && !stableGeofenceStatus.shouldSilence) {
       manualSilentDismissedRef.current = false;
       setManualSilentDismissed(false);
     }
@@ -540,7 +560,10 @@ export default function App() {
       setManualSilentDismissed(true);
     }
     if (stableGeofenceStatus.shouldSilence && !manualSilentDismissedRef.current && !nativeManualDismissed) {
-      if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
+      const alreadySilencedNatively = typeof native?.isRingerSilentByMosque === 'function' && native.isRingerSilentByMosque() === true;
+      if (alreadySilencedNatively) {
+        ringerSilentByMosqueRef.current = true;
+      } else if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
         try {
           const result = native.setRingerSilent(true);
           if (result === 'OK' && !ringerSilentByMosqueRef.current) {
@@ -558,7 +581,7 @@ export default function App() {
           }
         } catch {}
       }
-    } else if (native?.setRingerSilent && (
+    } else if (geofenceEvaluationReady && native?.setRingerSilent && (
       ringerSilentByMosqueRef.current ||
       (typeof native.isRingerSilentByMosque === 'function' && native.isRingerSilentByMosque() === true)
     )) {
@@ -579,7 +602,7 @@ export default function App() {
         }
       } catch {}
     }
-  }, [stableGeofenceStatus.shouldSilence, currentTime]);
+  }, [stableGeofenceStatus.shouldSilence, currentTime, geofenceEvaluationReady]);
 
   // Send live prayer information to the native Android home-screen widget.
   useEffect(() => {
