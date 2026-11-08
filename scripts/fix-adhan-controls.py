@@ -32,7 +32,8 @@ fields = """    private PowerManager.WakeLock wakeLock;
     private AudioManager webAudioManager;
     private AudioManager.OnAudioFocusChangeListener webAudioFocusListener;
     private AudioFocusRequest webAudioFocusRequest;
-    private volatile boolean webAdhanActive = false;"""
+    private volatile boolean webAdhanActive = false;
+    private MediaSession webVolumeStopSession;"""
 if "webAudioFocusRequest" not in main:
     if fields_anchor not in main:
         raise SystemExit("Could not locate MainActivity field insertion point.")
@@ -184,7 +185,12 @@ if destroy_anchor in main:
 main_path.write_text(main, encoding="utf-8")
 
 service = service_path.read_text(encoding="utf-8")
-for item in ("import android.media.AudioManager;", "import android.media.AudioFocusRequest;"):
+for item in (
+    "import android.media.AudioManager;",
+    "import android.media.AudioFocusRequest;",
+    "import android.media.VolumeProvider;",
+    "import android.media.session.MediaSession;",
+):
     service = add_import(service, item)
 
 if "public static boolean isPlaying()" not in service:
