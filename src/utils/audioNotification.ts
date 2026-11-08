@@ -43,6 +43,13 @@ function getAudioContext(): AudioContext {
 }
 
 export function stopAnyActiveAudio(): void {
+  // Stop native background playback as well as WebView audio so both paths stay in sync.
+  try {
+    const native = (window as any).AndroidNative;
+    if (typeof native?.stopAdhan === 'function') native.stopAdhan();
+  } catch {
+    // Native bridge is unavailable in browser preview.
+  }
   if (currentPlayingAudio) {
     try {
       currentPlayingAudio.pause();
