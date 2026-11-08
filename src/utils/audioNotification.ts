@@ -6,6 +6,7 @@ let currentPlayingAudio: HTMLAudioElement | null = null;
 let activeOscillators: { stop: () => void }[] = [];
 let audioStateListeners: ((isPlaying: boolean, sound: AdhanSoundType | null) => void)[] = [];
 let currentlyPlayingSound: AdhanSoundType | null = null;
+let playbackGeneration = 0;
 
 function notifyAudioState(isPlaying: boolean, sound: AdhanSoundType | null) {
   currentlyPlayingSound = isPlaying ? sound : null;
@@ -61,6 +62,7 @@ function startNativeAdhanPlayback(): void {
 }
 
 export function stopAnyActiveAudio(): void {
+  playbackGeneration += 1;
   // Stop native background playback as well as WebView audio so both paths stay in sync.
   stopNativeAdhanPlayback();
   if (currentPlayingAudio) {
@@ -90,6 +92,7 @@ export function stopAnyActiveAudio(): void {
  */
 export function playSynthesizedAdhan(): Promise<void> {
   stopAnyActiveAudio();
+  const generation = playbackGeneration;
   startNativeAdhanPlayback();
   const ctx = getAudioContext();
   notifyAudioState(true, 'chime');
@@ -151,8 +154,10 @@ export function playSynthesizedAdhan(): Promise<void> {
     });
 
     setTimeout(() => {
-      stopNativeAdhanPlayback();
-      notifyAudioState(false, null);
+      if (generation === playbackGeneration) {
+        stopNativeAdhanPlayback();
+        notifyAudioState(false, null);
+      }
       resolve();
     }, (currentTime - ctx.currentTime) * 1000);
   });
@@ -163,6 +168,7 @@ export function playSynthesizedAdhan(): Promise<void> {
  */
 export function playChimeSound(): Promise<void> {
   stopAnyActiveAudio();
+  const generation = playbackGeneration;
   startNativeAdhanPlayback();
   const ctx = getAudioContext();
   notifyAudioState(true, 'chime');
@@ -202,8 +208,10 @@ export function playChimeSound(): Promise<void> {
     });
 
     setTimeout(() => {
-      stopNativeAdhanPlayback();
-      notifyAudioState(false, null);
+      if (generation === playbackGeneration) {
+        stopNativeAdhanPlayback();
+        notifyAudioState(false, null);
+      }
       resolve();
     }, (t - ctx.currentTime + 1.8) * 1000);
   });
@@ -214,6 +222,7 @@ export function playChimeSound(): Promise<void> {
  */
 export function playBeepSound(): Promise<void> {
   stopAnyActiveAudio();
+  const generation = playbackGeneration;
   startNativeAdhanPlayback();
   const ctx = getAudioContext();
   notifyAudioState(true, 'beep');
@@ -236,8 +245,10 @@ export function playBeepSound(): Promise<void> {
     osc.stop(ctx.currentTime + 0.35);
 
     setTimeout(() => {
-      stopNativeAdhanPlayback();
-      notifyAudioState(false, null);
+      if (generation === playbackGeneration) {
+        stopNativeAdhanPlayback();
+        notifyAudioState(false, null);
+      }
       resolve();
     }, 350);
   });
