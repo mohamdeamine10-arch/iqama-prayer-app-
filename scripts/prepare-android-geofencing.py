@@ -296,6 +296,11 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
         setRingerSilent(context, false);
     }
 
+    public static boolean isMosqueSilentDismissed(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean("manual_silent_dismissed", false);
+    }
+
     private static void scheduleWindowRefreshes(Context context, JSONArray windows) {
         if (windows == null) return;
         AlarmManager alarm = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
@@ -402,6 +407,11 @@ if "MosqueGeofenceManager.sync" not in source:
         }
 
         @JavascriptInterface
+        public boolean isMosqueSilentDismissed() {
+            return MosqueGeofenceReceiver.isMosqueSilentDismissed(context);
+        }
+
+        @JavascriptInterface
         public boolean hasBackgroundLocationPermission() {
             return Build.VERSION.SDK_INT < 29 ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -423,6 +433,7 @@ if "MosqueGeofenceManager.sync" not in source:
 
 if ("syncMosqueGeofences(String configJson)" not in source or
         "dismissMosqueSilent()" not in source or
+        "isMosqueSilentDismissed()" not in source or
         "hasBackgroundLocationPermission()" not in source or
         "requestBackgroundLocationPermission()" not in source):
     raise SystemExit("AndroidNative geofencing bridge injection validation failed")
