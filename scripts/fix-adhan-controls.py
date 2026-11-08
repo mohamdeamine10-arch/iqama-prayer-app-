@@ -22,6 +22,8 @@ for item in (
     "import android.media.AudioAttributes;",
     "import android.media.AudioFocusRequest;",
     "import android.view.KeyEvent;",
+    "import android.media.VolumeProvider;",
+    "import android.media.session.MediaSession;",
 ):
     main = add_import(main, item)
 
@@ -38,6 +40,29 @@ if "webAudioFocusRequest" not in main:
 
 methods_anchor = "    @Override\n    public void onResume() {"
 methods = dedent("""\
+    private void activateWebVolumeStopSession() {
+        if (webVolumeStopSession != null) return;
+        webVolumeStopSession = new MediaSession(this, "IqamaAdhanWeb");
+        webVolumeStopSession.setFlags(
+            MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        webVolumeStopSession.setPlaybackToRemote(new VolumeProvider(
+            VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, 50) {
+            @Override public void onAdjustVolume(int direction) {
+                runOnUiThread(MainActivity.this::stopAdhanFromSystem);
+            }
+            @Override public void onSetVolumeTo(int volume) {
+                runOnUiThread(MainActivity.this::stopAdhanFromSystem);
+            }
+        });
+        webVolumeStopSession.setActive(true);
+    }
+
+    private void deactivateWebVolumeStopSession() {
+        if (webVolumeStopSession == null) return;
+        try { webVolumeStopSession.setActive(false); webVolumeStopSession.release(); } catch (Exception ignored) {}
+        webVolumeStopSession = null;
+    }
+
     private void requestWebAdhanAudioFocus() {
         webAudioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (webAudioManager == null) return;
@@ -69,10 +94,12 @@ methods = dedent("""\
                 webAudioFocusListener, AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN);
         }
         webAdhanActive = true; // The WebView starts playback immediately after this bridge call.
+        activateWebVolumeStopSession();
     }
 
     private void releaseWebAdhanAudioFocus() {
         webAdhanActive = false;
+        deactivateWebVolumeStopSession();
         if (webAudioManager == null || webAudioFocusListener == null) return;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && webAudioFocusRequest != null) {
@@ -168,8 +195,28 @@ if "public static boolean isPlaying()" not in service:
     private AudioManager audioManager;
     private AudioManager.OnAudioFocusChangeListener focusListener;
     private AudioFocusRequest focusRequest;
+    private MediaSession volumeStopSession;
 
     public static boolean isPlaying() { return active; }
+
+    private void activateVolumeStopSession() {
+        if (volumeStopSession != null) return;
+        volumeStopSession = new MediaSession(this, "IqamaAdhanService");
+        volumeStopSession.setFlags(
+            MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        volumeStopSession.setPlaybackToRemote(new VolumeProvider(
+            VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, 50) {
+            @Override public void onAdjustVolume(int direction) { finishPlayback(); }
+            @Override public void onSetVolumeTo(int volume) { finishPlayback(); }
+        });
+        volumeStopSession.setActive(true);
+    }
+
+    private void deactivateVolumeStopSession() {
+        if (volumeStopSession == null) return;
+        try { volumeStopSession.setActive(false); volumeStopSession.release(); } catch (Exception ignored) {}
+        volumeStopSession = null;
+    }
 
     private void requestPlaybackAudioFocus() {
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
@@ -200,9 +247,11 @@ if "public static boolean isPlaying()" not in service:
             audioManager.requestAudioFocus(
                 focusListener, AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN);
         }
+        activateVolumeStopSession();
     }
 
     private void abandonPlaybackAudioFocus() {
+        deactivateVolumeStopSession();
         if (audioManager == null || focusListener == null) return;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && focusRequest != null) {
