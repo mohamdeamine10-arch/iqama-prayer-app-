@@ -32,7 +32,16 @@ for permission in permissions:
 receiver = '''        <receiver
             android:name=".MosqueGeofenceReceiver"
             android:enabled="true"
-            android:exported="false" />'''
+            android:exported="false" />
+        <receiver
+            android:name=".MosqueGeofenceBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>'''
 if 'android:name=".MosqueGeofenceReceiver"' not in xml:
     xml = xml.replace("    </application>", receiver + "\n    </application>")
 manifest.write_text(xml, encoding="utf-8")
@@ -41,6 +50,7 @@ manager = r'''package com.iqama.prayertimes;
 
 import android.Manifest;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -72,6 +82,15 @@ public final class MosqueGeofenceManager {
     }
 
     public static String sync(Context context, String json) {
+        return syncInternal(context, json, null);
+    }
+
+    public static void syncAfterBoot(Context context, String json, BroadcastReceiver.PendingResult pending) {
+        String result = syncInternal(context, json, pending);
+        if (pending != null && !result.startsWith("REGISTERING:")) pending.finish();
+    }
+
+    private static String syncInternal(Context context, String json, BroadcastReceiver.PendingResult pending) {
         try {
             JSONObject config = new JSONObject(json);
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -128,6 +147,7 @@ public final class MosqueGeofenceManager {
                 if (fences.isEmpty()) {
                     prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>()).apply();
                     MosqueGeofenceReceiver.refreshSilentState(context);
+                    if (pending != null) pending.finish();
                     return;
                 }
                 GeofencingRequest request = new GeofencingRequest.Builder()
@@ -136,9 +156,16 @@ public final class MosqueGeofenceManager {
                     .build();
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
                     && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
-                client.addGeofences(request, pi).addOnFailureListener(error ->
-                    prefs.edit().putString("last_error", error.getClass().getSimpleName() + ": " + error.getMessage()).apply()
-                );
+                client.addGeofences(request, pi).addOnCompleteListener(addTask -> {
+                    if (!addTask.isSuccessful()) {
+                        Exception error = addTask.getException();
+                        prefs.edit().putString("last_error", error == null ? "Geofence registration failed" :
+                            error.getClass().getSimpleName() + ": " + error.getMessage()).apply();
+                    } else {
+                        prefs.edit().remove("last_error").apply();
+                    }
+                    if (pending != null) pending.finish();
+                });
             });
             return "REGISTERING:" + fences.size();
         } catch (Exception error) {
@@ -288,6 +315,32 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
 }
 '''
 (java_dir / "MosqueGeofenceReceiver.java").write_text(receiver_java, encoding="utf-8")
+
+boot_receiver = r'''package com.iqama.prayertimes;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+
+public class MosqueGeofenceBootReceiver extends BroadcastReceiver {
+    private static final String PREFS = "iqama_mosque_geofences";
+    private static final String CONFIG = "config_json";
+
+    @Override public void onReceive(Context context, Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(action) &&
+            !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) return;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String config = prefs.getString(CONFIG, null);
+        if (config == null || config.isEmpty()) return;
+        BroadcastReceiver.PendingResult pending = goAsync();
+        MosqueGeofenceManager.syncAfterBoot(context, config, pending);
+    }
+}
+'''
+(java_dir / "MosqueGeofenceBootReceiver.java").write_text(boot_receiver, encoding="utf-8")
 
 main = java_dir / "MainActivity.java"
 source = main.read_text(encoding="utf-8")
