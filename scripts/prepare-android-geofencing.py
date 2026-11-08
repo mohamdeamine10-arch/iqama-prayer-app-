@@ -34,10 +34,10 @@ required_permissions = [
 for permission in required_permissions:
     permission_name = re.search(r'android:name="([^"]+)"', permission).group(1)
     if permission_name not in xml:
-        application_tag = re.search(r'\\s*<application\\b', xml)
-        if not application_tag:
+        application_tag = xml.find("<application")
+        if application_tag < 0:
             raise SystemExit("Could not find application element in AndroidManifest.xml")
-        xml = xml[:application_tag.start()] + permission + "\\n    " + xml[application_tag.start():]
+        xml = xml[:application_tag] + permission + "\n    " + xml[application_tag:]
 
 receiver = '''        <receiver
             android:name=".MosqueGeofenceReceiver"
@@ -55,9 +55,9 @@ boot_receiver_manifest = '''        <receiver
 if "</application>" not in xml:
     raise SystemExit("Could not find closing application element in AndroidManifest.xml")
 if 'android:name=".MosqueGeofenceReceiver"' not in xml:
-    xml = xml.replace("    </application>", receiver + "\\n    </application>", 1)
+    xml = xml.replace("    </application>", receiver + "\n    </application>", 1)
 if 'android:name=".MosqueGeofenceBootReceiver"' not in xml:
-    xml = xml.replace("    </application>", boot_receiver_manifest + "\\n    </application>", 1)
+    xml = xml.replace("    </application>", boot_receiver_manifest + "\n    </application>", 1)
 manifest.write_text(xml, encoding="utf-8")
 
 manager = r'''package com.iqama.prayertimes;
