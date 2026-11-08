@@ -27,7 +27,7 @@ if 'android.permission.ACCESS_FINE_LOCATION' not in xml:
     application_tag = xml.find("<application")
     if application_tag < 0:
         raise SystemExit("Could not find application element in AndroidManifest.xml")
-    xml = xml[:application_tag] + '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\\n    ' + xml[application_tag:]
+    xml = xml[:application_tag] + '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    ' + xml[application_tag:]
 
 required_permissions = [
     '    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />',
