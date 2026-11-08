@@ -229,7 +229,7 @@ if "active = true;" not in service:
         raise SystemExit("Could not locate MediaPlayer start call.")
     service = service.replace(anchor, "            player.prepare(); player.start(); active = true;", 1)
 
-if "active = false;" not in service:
+if "private void stopPlayback() {\n        active = false;" not in service:
     anchor = "    private void stopPlayback() {\n        if (player != null) {"
     replacement = "    private void stopPlayback() {\n        active = false;\n        abandonPlaybackAudioFocus();\n        if (player != null) {"
     if anchor not in service:
