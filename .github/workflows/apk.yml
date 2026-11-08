@@ -210,7 +210,6 @@ jobs:
           EOF
           npx cap add android
           npx cap sync android
-          python3 scripts/prepare-android-geofencing.py
 
       - name: Fix Android 12+ launch splash theme (preserve in-app welcome screen)
         run: |
@@ -1352,6 +1351,9 @@ jobs:
               }
           }
           EOF
+
+      - name: Inject Native Android Mosque Geofencing
+        run: python3 scripts/prepare-android-geofencing.py
 
       - name: Apply verified prayer widget v2 fixes (robust XML matching v2)
         run: |
