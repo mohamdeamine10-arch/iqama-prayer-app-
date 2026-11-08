@@ -401,4 +401,28 @@ if ("syncMosqueGeofences(String configJson)" not in source or
         "requestBackgroundLocationPermission()" not in source):
     raise SystemExit("AndroidNative geofencing bridge injection validation failed")
 
-print("Native Android geofencing sources, dependency, manifest permissions and bridge injected and validated.")
+# Structural checks catch incomplete generation, but do not replace Java/Gradle compilation.
+generated_sources = {
+    "MosqueGeofenceManager.java": "public final class MosqueGeofenceManager",
+    "MosqueGeofenceReceiver.java": "public class MosqueGeofenceReceiver",
+    "MosqueGeofenceBootReceiver.java": "public class MosqueGeofenceBootReceiver",
+}
+for filename, class_declaration in generated_sources.items():
+    generated_path = java_dir / filename
+    if not generated_path.exists() or class_declaration not in generated_path.read_text(encoding="utf-8"):
+        raise SystemExit("Generated Android source validation failed: " + filename)
+
+for required in (
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_BACKGROUND_LOCATION",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    'android:name=".MosqueGeofenceReceiver"',
+    'android:name=".MosqueGeofenceBootReceiver"',
+):
+    if required not in xml:
+        raise SystemExit("AndroidManifest validation failed: missing " + required)
+
+if dependency not in gradle_text:
+    raise SystemExit("Gradle dependency validation failed: Play Services Location missing")
+
+print("Geofencing Java files, AndroidManifest, Gradle dependency and AndroidNative bridge passed structural checks; compilation was not run.")
