@@ -361,32 +361,49 @@ export default function App() {
     shouldSilence: geofenceStatus.shouldSilence && (isSimulatedInsideMosque || confirmedGeofenceInside),
   }), [geofenceStatus, confirmedGeofenceInside, isSimulatedInsideMosque]);
 
+  // Calculate tomorrow's full prayer schedule too: geofence transitions can occur while the app
+  // remains closed overnight, so the native receiver needs windows beyond today's prayers.
+  const nativeTomorrowPrayerTimes = useMemo(() => {
+    const tomorrow = new Date(currentTime);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const raw = calculateDayPrayerTimes(
+      tomorrow,
+      activeLat,
+      activeLng,
+      -currentTime.getTimezoneOffset() / 60,
+      currentMethod,
+      preferences.asrMethod
+    );
+    return [raw.fajr, raw.dhuhr, raw.asr, raw.maghrib, raw.isha].map((time) => time.getTime());
+  }, [
+    currentTime.getFullYear(),
+    currentTime.getMonth(),
+    currentTime.getDate(),
+    activeLat,
+    activeLng,
+    currentMethod,
+    preferences.asrMethod,
+  ]);
+
   // Register mosque boundaries with Android so entry/exit can be detected while the WebView is backgrounded.
-  // The key contains only stable prayer timestamps; currentTime ticks do not re-register geofences every second.
-  const nativePrayerWindowsKey = prayerTimesData.prayers
-    .filter((prayer) => prayer.isPrayer)
-    .map((prayer) => prayer.time.getTime())
-    .join(',');
+  // Stable timestamp keys prevent a geofence re-registration on every one-second clock tick.
+  const nativePrayerWindowsKey = [
+    ...prayerTimesData.prayers.filter((prayer) => prayer.isPrayer).map((prayer) => prayer.time.getTime()),
+    ...nativeTomorrowPrayerTimes,
+  ].join(',');
 
   useEffect(() => {
     const native = (window as any).AndroidNative;
     if (!native?.syncMosqueGeofences) return;
 
-    const prayerWindows = prayerTimesData.prayers
-      .filter((prayer) => prayer.isPrayer)
-      .map((prayer) => ({
-        startMs: prayer.time.getTime() - 5 * 60 * 1000,
-        endMs: prayer.time.getTime() + preferences.autoSilent.durationMinutes * 60 * 1000,
-      }));
-
-    // Include the next prayer when it belongs to tomorrow and is not in today's list.
-    const nextPrayer = prayerTimesData.nextPrayer;
-    if (nextPrayer?.isPrayer && !prayerTimesData.prayers.some((prayer) => prayer.time.getTime() === nextPrayer.time.getTime())) {
-      prayerWindows.push({
-        startMs: nextPrayer.time.getTime() - 5 * 60 * 1000,
-        endMs: nextPrayer.time.getTime() + preferences.autoSilent.durationMinutes * 60 * 1000,
-      });
-    }
+    const prayerTimestamps = new Set([
+      ...prayerTimesData.prayers.filter((prayer) => prayer.isPrayer).map((prayer) => prayer.time.getTime()),
+      ...nativeTomorrowPrayerTimes,
+    ]);
+    const prayerWindows = Array.from(prayerTimestamps).map((time) => ({
+      startMs: time - 5 * 60 * 1000,
+      endMs: time + preferences.autoSilent.durationMinutes * 60 * 1000,
+    }));
 
     const customPlaces = preferences.customMosques.map((mosque) => ({
       id: `custom-${mosque.id}`,
@@ -435,6 +452,7 @@ export default function App() {
     preferences.customMosques,
     mosquesList,
     nativePrayerWindowsKey,
+    nativeTomorrowPrayerTimes,
     geofenceSyncNonce,
   ]);
 
