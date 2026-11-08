@@ -650,7 +650,10 @@ jobs:
                           } else {
                               android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
                               if (prefs.getBoolean("silent_active", false)) {
-                                  am.setRingerMode(prefs.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
+                                  // Do not overwrite a ringer mode the user changed manually.
+                                  if (am.getRingerMode() == AudioManager.RINGER_MODE_SILENT) {
+                                      am.setRingerMode(prefs.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
+                                  }
                                   prefs.edit().putBoolean("silent_active", false).apply();
                               }
                               runOnUiThread(() -> Toast.makeText(context, "تمت استعادة وضع الصوت العام للهاتف", Toast.LENGTH_SHORT).show());
