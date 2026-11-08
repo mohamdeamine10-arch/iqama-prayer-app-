@@ -417,7 +417,7 @@ export default function App() {
       radiusMeters: mosque.radiusMeters || preferences.autoSilent.radiusMeters,
     }));
     const nearbyPlaces = mosquesList
-      .filter((mosque) => Number.isFinite(Number(mosque.lat)) && Number.isFinite(Number(mosque.lng)))
+      .filter((mosque) => mosque.id != null && mosque.lat != null && mosque.lng != null && Number.isFinite(Number(mosque.lat)) && Number.isFinite(Number(mosque.lng)))
       .map((mosque) => ({
         id: `nearby-${String(mosque.id)}`,
         name: mosque.nameAr || mosque.name || 'مسجد',
