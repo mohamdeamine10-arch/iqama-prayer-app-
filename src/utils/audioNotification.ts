@@ -282,14 +282,17 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
       currentPlayingAudio = audio;
 
       audio.onended = () => {
+        if (currentPlayingAudio !== audio) return;
         currentPlayingAudio = null;
         stopNativeAdhanPlayback();
         notifyAudioState(false, null);
       };
 
       audio.onerror = () => {
+        if (currentPlayingAudio !== audio) return;
+        currentPlayingAudio = null;
         stopNativeAdhanPlayback();
-        playSynthesizedAdhan();
+        void playSynthesizedAdhan();
       };
 
       notifyAudioState(true, 'custom');
@@ -311,14 +314,17 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
       currentPlayingAudio = audio;
 
       audio.onended = () => {
+        if (currentPlayingAudio !== audio) return;
         currentPlayingAudio = null;
         stopNativeAdhanPlayback();
         notifyAudioState(false, null);
       };
 
       audio.onerror = () => {
+        if (currentPlayingAudio !== audio) return;
+        currentPlayingAudio = null;
         stopNativeAdhanPlayback();
-        playSynthesizedAdhan();
+        void playSynthesizedAdhan();
       };
 
       notifyAudioState(true, normalizedId);
