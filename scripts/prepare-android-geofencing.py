@@ -101,7 +101,7 @@ public final class MosqueGeofenceManager {
                     double lat = place.optDouble("lat", Double.NaN);
                     double lng = place.optDouble("lng", Double.NaN);
                     float radius = (float) Math.max(50, Math.min(1000, place.optDouble("radiusMeters", 100)));
-                    if (id.isEmpty() || !Double.isFinite(lat) || !Double.isFinite(lng) ||
+                    if (id.isEmpty() || (Double.isNaN(lat) || Double.isInfinite(lat)) || (Double.isNaN(lng) || Double.isInfinite(lng)) ||
                         lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
                     fences.add(new Geofence.Builder()
                         .setRequestId(id)
@@ -175,6 +175,7 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
         GeofencingEvent event = GeofencingEvent.fromIntent(intent);
         if (event == null || event.hasError()) return;
         Set<String> inside = new HashSet<>(prefs.getStringSet("inside_ids", new HashSet<>()));
+        if (event.getTriggeringGeofences() == null) return;
         int transition = event.getGeofenceTransition();
         if (transition == Geofence.GEOFENCE_TRANSITION_ENTER || transition == Geofence.GEOFENCE_TRANSITION_DWELL) {
             for (Geofence fence : event.getTriggeringGeofences()) inside.add(fence.getRequestId());
