@@ -210,6 +210,7 @@ jobs:
           EOF
           npx cap add android
           npx cap sync android
+          python3 scripts/prepare-android-geofencing.py
 
       - name: Fix Android 12+ launch splash theme (preserve in-app welcome screen)
         run: |
