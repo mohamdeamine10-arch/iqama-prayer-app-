@@ -340,7 +340,11 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
                 }
                 audio.setRingerMode(AudioManager.RINGER_MODE_SILENT);
             } else if (state.getBoolean("silent_active", false)) {
-                audio.setRingerMode(state.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
+                // Restore only if the phone is still in the silent mode set by this feature.
+                // If the user changed the ringer mode manually, preserve that newer choice.
+                if (audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT) {
+                    audio.setRingerMode(state.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
+                }
                 state.edit().putBoolean("silent_active", false).apply();
             }
         } catch (Exception ignored) {}
