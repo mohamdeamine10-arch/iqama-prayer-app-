@@ -450,10 +450,12 @@ for filename, class_declaration in generated_sources.items():
         raise SystemExit("Generated Android source validation failed: " + filename)
 
 receiver_source = (java_dir / "MosqueGeofenceReceiver.java").read_text(encoding="utf-8")
-if "manual_silent_dismissed" not in receiver_source or "dismissMosqueSilent(Context context)" not in receiver_source:
+if ("manual_silent_dismissed" not in receiver_source or
+        "dismissMosqueSilent(Context context)" not in receiver_source or
+        "isMosqueSilentDismissed(Context context)" not in receiver_source):
     raise SystemExit("Generated native receiver is missing manual-dismiss handling")
-if "dismissMosqueSilent()" not in source:
-    raise SystemExit("MainActivity bridge is missing dismissMosqueSilent()")
+if "dismissMosqueSilent()" not in source or "isMosqueSilentDismissed()" not in source:
+    raise SystemExit("MainActivity bridge is missing manual-dismiss state methods")
 
 for required in (
     "android.permission.ACCESS_FINE_LOCATION",
