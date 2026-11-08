@@ -42,14 +42,27 @@ function getAudioContext(): AudioContext {
   return audioCtx;
 }
 
-export function stopAnyActiveAudio(): void {
-  // Stop native background playback as well as WebView audio so both paths stay in sync.
+function stopNativeAdhanPlayback(): void {
   try {
     const native = (window as any).AndroidNative;
     if (typeof native?.stopAdhan === 'function') native.stopAdhan();
   } catch {
     // Native bridge is unavailable in browser preview.
   }
+}
+
+function startNativeAdhanPlayback(): void {
+  try {
+    const native = (window as any).AndroidNative;
+    if (typeof native?.startAdhanAudio === 'function') native.startAdhanAudio();
+  } catch {
+    // Native bridge is unavailable in browser preview.
+  }
+}
+
+export function stopAnyActiveAudio(): void {
+  // Stop native background playback as well as WebView audio so both paths stay in sync.
+  stopNativeAdhanPlayback();
   if (currentPlayingAudio) {
     try {
       currentPlayingAudio.pause();
@@ -77,6 +90,7 @@ export function stopAnyActiveAudio(): void {
  */
 export function playSynthesizedAdhan(): Promise<void> {
   stopAnyActiveAudio();
+  startNativeAdhanPlayback();
   const ctx = getAudioContext();
   notifyAudioState(true, 'chime');
 
@@ -233,6 +247,8 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
     return;
   }
 
+  startNativeAdhanPlayback();
+
   if (soundType === 'chime') {
     return playChimeSound();
   }
@@ -251,10 +267,12 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
 
       audio.onended = () => {
         currentPlayingAudio = null;
+        stopNativeAdhanPlayback();
         notifyAudioState(false, null);
       };
 
       audio.onerror = () => {
+        stopNativeAdhanPlayback();
         playSynthesizedAdhan();
       };
 
@@ -278,10 +296,12 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
 
       audio.onended = () => {
         currentPlayingAudio = null;
+        stopNativeAdhanPlayback();
         notifyAudioState(false, null);
       };
 
       audio.onerror = () => {
+        stopNativeAdhanPlayback();
         playSynthesizedAdhan();
       };
 
