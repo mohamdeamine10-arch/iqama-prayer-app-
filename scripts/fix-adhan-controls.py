@@ -24,6 +24,7 @@ for item in (
     "import android.view.KeyEvent;",
     "import android.media.VolumeProvider;",
     "import android.media.session.MediaSession;",
+    "import android.media.session.PlaybackState;",
 ):
     main = add_import(main, item)
 
@@ -55,6 +56,8 @@ methods = dedent("""\
                 runOnUiThread(MainActivity.this::stopAdhanFromSystem);
             }
         });
+        webVolumeStopSession.setPlaybackState(new PlaybackState.Builder()
+            .setState(PlaybackState.STATE_PLAYING, 0, 1.0f).build());
         webVolumeStopSession.setActive(true);
     }
 
@@ -190,6 +193,7 @@ for item in (
     "import android.media.AudioFocusRequest;",
     "import android.media.VolumeProvider;",
     "import android.media.session.MediaSession;",
+    "import android.media.session.PlaybackState;",
 ):
     service = add_import(service, item)
 
@@ -215,6 +219,8 @@ if "public static boolean isPlaying()" not in service:
             @Override public void onAdjustVolume(int direction) { finishPlayback(); }
             @Override public void onSetVolumeTo(int volume) { finishPlayback(); }
         });
+        volumeStopSession.setPlaybackState(new PlaybackState.Builder()
+            .setState(PlaybackState.STATE_PLAYING, 0, 1.0f).build());
         volumeStopSession.setActive(true);
     }
 
