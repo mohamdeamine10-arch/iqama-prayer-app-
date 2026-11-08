@@ -247,7 +247,7 @@ export default function App() {
   // Continuously refresh real GPS while automatic mosque silence is enabled.
   // This browser watcher is foreground-only; native background tracking is a separate required feature.
   useEffect(() => {
-    if (!preferences.autoSilent.enabled || !preferences.useGps || !navigator.geolocation) {
+    if (!preferences.autoSilent.enabled || !navigator.geolocation) {
       setLiveGpsFix(null);
       setConfirmedGeofenceInside(false);
       geofenceSamplesRef.current = 0;
@@ -266,7 +266,7 @@ export default function App() {
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [preferences.autoSilent.enabled, preferences.useGps]);
+  }, [preferences.autoSilent.enabled]);
 
   // Load mosques for geofencing
   useEffect(() => {
@@ -288,7 +288,7 @@ export default function App() {
       };
     }
     const gpsIsFresh = !!liveGpsFix && Date.now() - liveGpsFix.timestamp < 30000 && liveGpsFix.accuracy <= 100;
-    if (!preferences.useGps || !gpsIsFresh) {
+    if (!gpsIsFresh) {
       return {
         isInsideMosque: false, closestMosque: null, distanceMeters: null,
         shouldSilence: false, activePrayerName: null, restoreAt: null,
@@ -323,7 +323,7 @@ export default function App() {
       setConfirmedGeofenceInside(true);
       return;
     }
-    if (!preferences.autoSilent.enabled || !preferences.useGps || !liveGpsFix || liveGpsFix.accuracy > 100) {
+    if (!preferences.autoSilent.enabled || !liveGpsFix || liveGpsFix.accuracy > 100) {
       geofenceSamplesRef.current = 0;
       if (!liveGpsFix) setConfirmedGeofenceInside(false);
       return;
@@ -335,7 +335,7 @@ export default function App() {
     geofenceSamplesRef.current = candidateInside ? Math.max(0, geofenceSamplesRef.current) + 1 : Math.min(0, geofenceSamplesRef.current) - 1;
     if (geofenceSamplesRef.current >= 3) setConfirmedGeofenceInside(true);
     if (geofenceSamplesRef.current <= -3) setConfirmedGeofenceInside(false);
-  }, [geofenceStatus.isInsideMosque, liveGpsFix, preferences.autoSilent.enabled, preferences.useGps, isSimulatedInsideMosque]);
+  }, [geofenceStatus.isInsideMosque, liveGpsFix, preferences.autoSilent.enabled, isSimulatedInsideMosque]);
 
   // Expose only the confirmed state to the automatic ringer controller.
   const stableGeofenceStatus = useMemo(() => ({
@@ -1059,6 +1059,8 @@ export default function App() {
           <MosquesAndQiblaView
             userLat={activeLat}
             userLng={activeLng}
+            liveUserLat={liveGpsFix?.lat ?? null}
+            liveUserLng={liveGpsFix?.lng ?? null}
             cityName={customCoordsName || currentCity.nameAr}
             prayers={prayerTimesData.prayers}
             autoSilentSettings={preferences.autoSilent}
