@@ -22,18 +22,28 @@ if dependency not in gradle_text:
 
 manifest = root / "AndroidManifest.xml"
 xml = manifest.read_text(encoding="utf-8")
-permissions = [
+# Fail early instead of silently generating an Android app without location permissions.
+if ('android.permission.ACCESS_FINE_LOCATION' not in xml and
+        'android.permission.ACCESS_COARSE_LOCATION' not in xml):
+    raise SystemExit("AndroidManifest.xml must declare foreground location permission")
+
+required_permissions = [
     '    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />',
+    '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
 ]
-for permission in permissions:
-    if permission not in xml:
-        xml = xml.replace('    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
-                          '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n' + permission)
+for permission in required_permissions:
+    permission_name = re.search(r'android:name="([^"]+)"', permission).group(1)
+    if permission_name not in xml:
+        application_tag = re.search(r'\\s*<application\\b', xml)
+        if not application_tag:
+            raise SystemExit("Could not find application element in AndroidManifest.xml")
+        xml = xml[:application_tag.start()] + permission + "\\n    " + xml[application_tag.start():]
+
 receiver = '''        <receiver
             android:name=".MosqueGeofenceReceiver"
             android:enabled="true"
-            android:exported="false" />
-        <receiver
+            android:exported="false" />'''
+boot_receiver_manifest = '''        <receiver
             android:name=".MosqueGeofenceBootReceiver"
             android:enabled="true"
             android:exported="true">
@@ -42,8 +52,12 @@ receiver = '''        <receiver
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>'''
+if "</application>" not in xml:
+    raise SystemExit("Could not find closing application element in AndroidManifest.xml")
 if 'android:name=".MosqueGeofenceReceiver"' not in xml:
-    xml = xml.replace("    </application>", receiver + "\n    </application>")
+    xml = xml.replace("    </application>", receiver + "\\n    </application>", 1)
+if 'android:name=".MosqueGeofenceBootReceiver"' not in xml:
+    xml = xml.replace("    </application>", boot_receiver_manifest + "\\n    </application>", 1)
 manifest.write_text(xml, encoding="utf-8")
 
 manager = r'''package com.iqama.prayertimes;
@@ -352,8 +366,11 @@ public class MosqueGeofenceBootReceiver extends BroadcastReceiver {
 main = java_dir / "MainActivity.java"
 source = main.read_text(encoding="utf-8")
 if "MosqueGeofenceManager.sync" not in source:
+    bridge_anchor = '        @JavascriptInterface\\n        public void showNotification(String title, String body) {'
+    if bridge_anchor not in source:
+        raise SystemExit("Could not find IqamaNativeBridge.showNotification() insertion point")
     source = source.replace(
-        '        @JavascriptInterface\n        public void showNotification(String title, String body) {',
+        bridge_anchor,
         '''        @JavascriptInterface
         public String syncMosqueGeofences(String configJson) {
             return MosqueGeofenceManager.sync(context, configJson);
@@ -374,8 +391,14 @@ if "MosqueGeofenceManager.sync" not in source:
         }
 
         @JavascriptInterface
-        public void showNotification(String title, String body) {'''
+        public void showNotification(String title, String body) {''',
+        1
     )
     main.write_text(source, encoding="utf-8")
 
-print("Native Android geofencing sources, dependency, manifest permissions and bridge injected.")
+if ("syncMosqueGeofences(String configJson)" not in source or
+        "hasBackgroundLocationPermission()" not in source or
+        "requestBackgroundLocationPermission()" not in source):
+    raise SystemExit("AndroidNative geofencing bridge injection validation failed")
+
+print("Native Android geofencing sources, dependency, manifest permissions and bridge injected and validated.")
