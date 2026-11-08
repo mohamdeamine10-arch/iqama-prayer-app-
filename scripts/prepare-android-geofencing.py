@@ -82,6 +82,14 @@ public final class MosqueGeofenceManager {
                 MosqueGeofenceReceiver.refreshSilentState(context);
                 return "DISABLED";
             }
+            JSONArray places = config.optJSONArray("mosques");
+            if (places == null || places.length() == 0) {
+                GeofencingClient client = LocationServices.getGeofencingClient(context);
+                client.removeGeofences(geofencePendingIntent(context));
+                prefs.edit().putString(CONFIG, config.toString()).putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+                MosqueGeofenceReceiver.refreshSilentState(context);
+                return "NO_GEOFENCES";
+            }
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
                 && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 return "NEEDS_FINE_LOCATION_PERMISSION";
@@ -91,7 +99,6 @@ public final class MosqueGeofenceManager {
                 return "NEEDS_BACKGROUND_LOCATION_PERMISSION";
             }
 
-            JSONArray places = config.optJSONArray("mosques");
             List<Geofence> fences = new ArrayList<>();
             if (places != null) {
                 for (int i = 0; i < places.length() && fences.size() < 90; i++) {
