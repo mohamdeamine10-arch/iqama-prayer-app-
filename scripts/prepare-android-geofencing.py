@@ -276,8 +276,20 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
                     scheduleWindowRefreshes(context, windows);
                 }
             }
+            // A manual dismissal remains effective until the current eligible period ends.
+            if (shouldSilence && prefs.getBoolean("manual_silent_dismissed", false)) {
+                shouldSilence = false;
+            } else if (!shouldSilence) {
+                prefs.edit().putBoolean("manual_silent_dismissed", false).apply();
+            }
         } catch (Exception ignored) {}
         setRingerSilent(context, shouldSilence);
+    }
+
+    public static void dismissMosqueSilent(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        prefs.edit().putBoolean("manual_silent_dismissed", true).apply();
+        setRingerSilent(context, false);
     }
 
     private static void scheduleWindowRefreshes(Context context, JSONArray windows) {
@@ -377,6 +389,11 @@ if "MosqueGeofenceManager.sync" not in source:
         }
 
         @JavascriptInterface
+        public void dismissMosqueSilent() {
+            MosqueGeofenceReceiver.dismissMosqueSilent(context);
+        }
+
+        @JavascriptInterface
         public boolean hasBackgroundLocationPermission() {
             return Build.VERSION.SDK_INT < 29 ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -397,6 +414,7 @@ if "MosqueGeofenceManager.sync" not in source:
     main.write_text(source, encoding="utf-8")
 
 if ("syncMosqueGeofences(String configJson)" not in source or
+        "dismissMosqueSilent()" not in source or
         "hasBackgroundLocationPermission()" not in source or
         "requestBackgroundLocationPermission()" not in source):
     raise SystemExit("AndroidNative geofencing bridge injection validation failed")
