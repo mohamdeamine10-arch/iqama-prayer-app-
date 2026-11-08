@@ -402,7 +402,7 @@ export default function App() {
 
     const prayerTimestamps = new Set([
       ...prayerTimesData.prayers.filter((prayer) => prayer.isPrayer).map((prayer) => prayer.time.getTime()),
-      ...nativeTomorrowPrayerTimes,
+      ...nativeFuturePrayerTimes,
     ]);
     const prayerWindows = Array.from(prayerTimestamps).map((time) => ({
       startMs: time - 5 * 60 * 1000,
