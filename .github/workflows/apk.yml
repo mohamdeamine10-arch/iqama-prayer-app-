@@ -875,6 +875,7 @@ jobs:
               @Override
               public void onDestroy() {
                   cancelQuranSpeechRecognitionInternal(null, false);
+                  stopPreciseGpsUpdates();
                   super.onDestroy();
               }
 
