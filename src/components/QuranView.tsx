@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check, Image as ImageIcon, Mic } from 'lucide-react';
-import { QuranOfflineDownload, QuranOfflinePageBrowser, QuranMushafPageImage, QuranVoiceLocator, normalizeQuranArabic } from './QuranEnhancements';
+import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check, Mic } from 'lucide-react';
+import { QuranOfflineDownload, QuranOfflinePageBrowser, QuranVoiceLocator, normalizeQuranArabic } from './QuranEnhancements';
 import type { QuranWordMatch } from './QuranEnhancements';
 import { SURAH_LIST, PRELOADED_SURAHS } from '../data/quranData';
 import { SurahSummary, Ayah } from '../types';
@@ -14,7 +14,6 @@ export const QuranView: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showReaderControls, setShowReaderControls] = useState(false);
   const [currentMushafPage, setCurrentMushafPage] = useState<number | null>(null);
-  const [showMushafPageImage, setShowMushafPageImage] = useState(false);
   const [voiceMatches, setVoiceMatches] = useState<QuranWordMatch[]>([]);
   const readerScrollRef = useRef<HTMLDivElement | null>(null);
   const previousMushafPageRef = useRef<number | null>(null);
@@ -140,7 +139,6 @@ export const QuranView: React.FC = () => {
     setAyahs([]);
     setCurrentMushafPage(null);
     setVoiceMatches([]);
-    setShowMushafPageImage(false);
     setSelectedSurah(surah);
     setIsLoadingAyahs(true);
     stopAudio();
@@ -413,7 +411,6 @@ export const QuranView: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1">
-              <button onClick={() => setShowMushafPageImage((value) => !value)} className="p-2 rounded-lg text-[#E5C358]" title="عرض صورة صفحة المصحف" aria-label="عرض صورة صفحة المصحف"><ImageIcon className="w-4 h-4" /></button>
               {savedStopPosition && <button onClick={resumeSavedStop} className="px-2 py-1 rounded-lg text-[10px] font-bold text-[#E5C358] border border-[#D4AF37]/60">استئناف التوقف</button>}
               <button
                 onClick={saveCurrentVisibleAyah}
@@ -478,18 +475,20 @@ export const QuranView: React.FC = () => {
             <QuranVoiceLocator
               page={currentMushafPage}
               surahNumber={selectedSurah.number}
-              ayahs={ayahs.filter((ayah) => ayah.page === currentMushafPage)}
               onMatches={setVoiceMatches}
               onSelectMatch={(match) => {
                 setVoiceMatches([match]);
-                setShowMushafPageImage(true);
+                const targetSurah = SURAH_LIST.find((item) => item.number === match.surahNumber);
+                if (targetSurah && targetSurah.number !== selectedSurah.number) {
+                  pendingResumeAyah.current = match.ayahNumber;
+                  void openSurah(targetSurah);
+                  return;
+                }
+                if (match.page) setCurrentMushafPage(match.page);
                 const node = readerScrollRef.current?.querySelector(`[data-ayah-number="${match.ayahNumber}"]`) as HTMLElement | null;
                 node?.scrollIntoView({ block: 'center', behavior: 'smooth' });
               }}
             />
-          )}
-          {showMushafPageImage && currentMushafPage !== null && (
-            <QuranMushafPageImage page={currentMushafPage} matches={voiceMatches} />
           )}
           {actionAyah && (
             <div className="fixed inset-0 z-[220] bg-black/70 flex items-end sm:items-center justify-center p-3" onClick={() => { setActionAyah(null); setTafsirText(null); }}>
