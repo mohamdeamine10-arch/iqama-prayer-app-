@@ -761,8 +761,16 @@ jobs:
               }
 
               @Override
+              public void onStop() {
+                  if (quranSpeechStartPending) {
+                      cancelQuranSpeechRecognitionInternal("speech-cancelled-background", true);
+                  }
+                  super.onStop();
+              }
+
+              @Override
               public void onPause() {
-                  if (quranSpeechSessionActive || quranSpeechStartPending) {
+                  if (quranSpeechSessionActive) {
                       cancelQuranSpeechRecognitionInternal("speech-cancelled-background", true);
                   }
                   super.onPause();
