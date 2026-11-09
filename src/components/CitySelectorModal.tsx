@@ -44,7 +44,7 @@ export const CitySelectorModal: React.FC<CitySelectorModalProps> = ({
 
   const handleSmartLocation = async () => {
     setIsLocating(true);
-    setLocationStatus('جاري فحص إحداثيات GPS والشبكة...');
+    setLocationStatus('جاري تحديد موقعك من GPS الدقيق...');
     triggerHaptic('tap');
 
     try {
@@ -52,7 +52,7 @@ export const CitySelectorModal: React.FC<CitySelectorModalProps> = ({
       setLocationStatus(
         result.source === 'gps'
           ? `تم تحديد موقعك بدقة عبر GPS (${result.cityName})`
-          : `تم تحديد موقعك التلقائي عبر الشبكة (${result.cityName})`
+          : `تم تحديد موقعك (${result.cityName})`
       );
 
       onAutoLocated(result);
