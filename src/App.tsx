@@ -126,6 +126,7 @@ export default function App() {
   // Auto-Silent geofence state & simulation
   const [isSimulatedInsideMosque, setIsSimulatedInsideMosque] = useState(false);
   const [mosquesList, setMosquesList] = useState<any[]>([]);
+  const [mosqueDataReady, setMosqueDataReady] = useState(false);
   // Live device GPS is used only for mosque geofencing; prayer-time coordinates remain unchanged.
   const [liveGpsFix, setLiveGpsFix] = useState<{ lat: number; lng: number; accuracy: number; timestamp: number } | null>(null);
   const [confirmedGeofenceInside, setConfirmedGeofenceInside] = useState(false);
@@ -282,11 +283,23 @@ export default function App() {
     return () => navigator.geolocation.clearWatch(watchId);
   }, [shouldTrackMosqueLocation]);
 
-  // Load mosques for geofencing
+  // Load mosque boundaries before treating an accurate GPS fix as a confirmed exit.
   useEffect(() => {
+    let cancelled = false;
+    setMosqueDataReady(false);
     fetchNearbyMosques(activeLat, activeLng)
-      .then((data) => setMosquesList(data))
-      .catch(() => {});
+      .then((data) => {
+        if (cancelled) return;
+        setMosquesList(data);
+        geofenceSamplesRef.current = 0;
+        setGeofenceEvaluationReady(false);
+        setMosqueDataReady(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setMosqueDataReady(true);
+      });
+    return () => { cancelled = true; };
   }, [activeLat, activeLng]);
 
   // Evaluate Mosque Geofence (Auto Silent Mode)
@@ -552,7 +565,7 @@ export default function App() {
       setManualSilentDismissed(false);
       // A verified GPS position outside every eligible mosque ends the persisted
       // manual override, including after a reboot with no initial ENTER event.
-      if (!nativeDismissalClearedOutsideRef.current &&
+      if (mosqueDataReady && !nativeDismissalClearedOutsideRef.current &&
           typeof native?.clearMosqueSilentDismissal === 'function') {
         try {
           native.clearMosqueSilentDismissal();
@@ -614,7 +627,7 @@ export default function App() {
         }
       } catch {}
     }
-  }, [stableGeofenceStatus.shouldSilence, currentTime, geofenceEvaluationReady]);
+  }, [stableGeofenceStatus.shouldSilence, currentTime, geofenceEvaluationReady, mosqueDataReady]);
 
   // Send live prayer information to the native Android home-screen widget.
   useEffect(() => {
