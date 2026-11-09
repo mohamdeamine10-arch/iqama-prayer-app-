@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check, Image as ImageIcon } from 'lucide-react';
-import { QuranOfflineDownload, QuranMushafPageImage, QuranVoiceLocator } from './QuranEnhancements';
+import { QuranOfflineDownload, QuranMushafPageImage, QuranVoiceLocator, normalizeQuranArabic } from './QuranEnhancements';
 import type { QuranWordMatch } from './QuranEnhancements';
 import { SURAH_LIST, PRELOADED_SURAHS } from '../data/quranData';
 import { SurahSummary, Ayah } from '../types';
@@ -550,9 +550,9 @@ export const QuranView: React.FC = () => {
                         onTouchMove={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
                         onContextMenu={event => { event.preventDefault(); setActionAyah(ayah); }}
                       >{renderedTextParts.map((part, partIndex) => {
-                        if (/^\s+$/.test(part)) return part;
-                        const wordIndex = renderedWordIndex++ + (cleanText !== ayah.textAr ? 4 : 0);
-                        const isVoiceMatch = voiceMatches.some((match) => match.ayahNumber === ayah.numberInSurah && wordIndex >= match.startWord && wordIndex <= match.endWord);
+                        if (/^\s+$/.test(part) || !normalizeQuranArabic(part)) return part;
+                        const wordIndex = renderedWordIndex++;
+                        const isVoiceMatch = voiceMatches.some((match) => match.surahNumber === selectedSurah.number && match.ayahNumber === ayah.numberInSurah && wordIndex >= match.startWord && wordIndex <= match.endWord);
                         return <span key={partIndex} className={isVoiceMatch ? 'rounded-sm bg-[#F5D76E] text-[#172015] ring-2 ring-[#D4AF37]/70' : undefined}>{part}</span>;
                       })} </span>
                       <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans font-bold tabular-nums align-middle">
