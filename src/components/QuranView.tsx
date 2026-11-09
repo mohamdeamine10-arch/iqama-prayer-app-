@@ -471,8 +471,7 @@ export const QuranView: React.FC = () => {
             </select>
           </div>
 
-          {currentMushafPage !== null && (
-            <QuranVoiceLocator
+          <QuranVoiceLocator
               page={currentMushafPage}
               surahNumber={selectedSurah.number}
               onMatches={setVoiceMatches}
@@ -489,7 +488,6 @@ export const QuranView: React.FC = () => {
                 node?.scrollIntoView({ block: 'center', behavior: 'smooth' });
               }}
             />
-          )}
           {actionAyah && (
             <div className="fixed inset-0 z-[220] bg-black/70 flex items-end sm:items-center justify-center p-3" onClick={() => { setActionAyah(null); setTafsirText(null); }}>
               <div className="w-full max-w-md rounded-2xl bg-[#0D221A] border border-[#D4AF37]/50 p-4 space-y-3" onClick={event => event.stopPropagation()}>
