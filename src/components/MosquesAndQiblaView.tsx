@@ -32,7 +32,7 @@ interface MosquesAndQiblaViewProps {
   onUpdateAutoSilentSettings: (settings: AutoSilentSettings) => void;
   customMosques: CustomMosque[];
   onAddCustomMosque: (mosque: CustomMosque) => void;
-  onCurrentLocationDetected: (lat: number, lng: number) => void;
+  onCurrentLocationDetected: (lat: number, lng: number, accuracy: number) => void;
   onDeleteCustomMosque: (id: string) => void;
   isSimulatedInsideMosque: boolean;
   onToggleSimulateInside: () => void;
