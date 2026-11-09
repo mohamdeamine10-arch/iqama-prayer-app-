@@ -280,6 +280,8 @@ export const QuranVoiceLocator: React.FC<{
   const ayahsRef = useRef(ayahs);
   const activeRef = useRef(false);
   const pageRef = useRef(page);
+  const searchAyahsRef = useRef(ayahs);
+  const searchPageRef = useRef(page);
   const onMatchesRef = useRef(onMatches);
   const onSelectRef = useRef(onSelectMatch);
   const nativeResultHandlerRef = useRef<((event: Event) => void) | null>(null);
@@ -301,8 +303,8 @@ export const QuranVoiceLocator: React.FC<{
       return;
     }
     const found: QuranWordMatch[] = [];
-    for (const ayah of ayahsRef.current) {
-      if (ayah.page !== pageRef.current) continue;
+    for (const ayah of searchAyahsRef.current) {
+      if (ayah.page !== searchPageRef.current) continue;
       const words = ayah.textAr.split(/\s+/).filter(Boolean);
       const normalizedWords = words.map(normalizeQuranArabic);
       for (let start = 0; start <= normalizedWords.length - queryWords.length; start += 1) {
@@ -313,7 +315,7 @@ export const QuranVoiceLocator: React.FC<{
     setMatches(found);
     onMatchesRef.current(found);
     if (!found.length) {
-      setStatus(`لم أجد «${transcript.trim()}» في الصفحة ${pageRef.current ?? 'الحالية'} فقط. لم أبحث في صفحات أخرى.`);
+      setStatus(`لم أجد «${transcript.trim()}» في الصفحة ${searchPageRef.current ?? 'الحالية'} فقط. لم أبحث في صفحات أخرى.`);
     } else if (found.length === 1) {
       setStatus(`تم العثور على الموضع في الآية ${found[0].ayahNumber} من الصفحة الحالية.`);
       onSelectRef.current(found[0]);
@@ -335,6 +337,8 @@ export const QuranVoiceLocator: React.FC<{
       setStatus('لم تكتمل بيانات الصفحة الحالية بعد. انتظر تحميل الآيات ثم أعد المحاولة.');
       return;
     }
+    searchPageRef.current = page;
+    searchAyahsRef.current = ayahs.filter((ayah) => ayah.page === page);
     const nativeBridge = (window as any).AndroidNative;
     if (nativeBridge?.startQuranSpeechRecognition && nativeBridge?.stopQuranSpeechRecognition) {
       clearTimer();
