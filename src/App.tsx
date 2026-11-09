@@ -967,6 +967,9 @@ export default function App() {
   };
 
   const handleAutoLocated = (loc: LocationResult) => {
+    if (loc.source === 'gps' && Number.isFinite(loc.accuracy) && (loc.accuracy || 0) <= 150) {
+      setLiveGpsFix({ lat: loc.lat, lng: loc.lng, accuracy: loc.accuracy || 0, timestamp: Date.now() });
+    }
     setPreferences((prev) => ({
       ...prev,
       useGps: loc.source === 'gps',
