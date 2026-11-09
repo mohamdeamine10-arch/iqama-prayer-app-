@@ -79,7 +79,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   }, [userLat, userLng]);
 
   // Load nearby mosques
-  const loadMosques = async (latitude = liveUserLat ?? userLat, longitude = liveUserLng ?? userLng) => {
+  const loadMosques = async (latitude: number, longitude: number) => {
     setIsLoadingMosques(true);
     try {
       const data = await fetchNearbyMosques(latitude, longitude);
@@ -92,10 +92,15 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   };
 
   useEffect(() => {
-    // Prefer the most recent live GPS fix; prayer-time city coordinates are only
-    // a fallback when the device has not supplied a location yet.
-    void loadMosques(liveUserLat ?? userLat, liveUserLng ?? userLng);
-  }, [userLat, userLng, liveUserLat, liveUserLng]);
+    // Never substitute prayer-time city coordinates for the device location.
+    // Nearby discovery starts only after a live GPS fix is available.
+    if (liveUserLat === null || liveUserLng === null) {
+      setMosques([]);
+      setIsLoadingMosques(false);
+      return;
+    }
+    void loadMosques(liveUserLat, liveUserLng);
+  }, [liveUserLat, liveUserLng]);
 
   // Mobile Device Orientation Listener
   useEffect(() => {
