@@ -136,6 +136,7 @@ export function normalizeQuranArabic(value: string): string {
     .replace(/[ؤئ]/g, 'ء')
     .replace(/ى/g, 'ي')
     .replace(/[،؛:,.!?؟۞۩ـ]/g, '')
+    .replace(/[\u06DD\u0660-\u0669\u06F0-\u06F9]/g, '')
     .trim();
 }
 
@@ -376,10 +377,11 @@ export const QuranMushafPageImage: React.FC<{
 
 export const QuranVoiceLocator: React.FC<{
   page: number | null;
+  surahNumber: number;
   ayahs: Ayah[];
   onMatches: (matches: QuranWordMatch[]) => void;
   onSelectMatch: (match: QuranWordMatch) => void;
-}> = ({ page, ayahs, onMatches, onSelectMatch }) => {
+}> = ({ page, surahNumber, ayahs, onMatches, onSelectMatch }) => {
   const [duration, setDuration] = useState<5 | 10>(10);
   const [isListening, setIsListening] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -393,12 +395,14 @@ export const QuranVoiceLocator: React.FC<{
   const pageRef = useRef(page);
   const searchAyahsRef = useRef(ayahs);
   const searchPageRef = useRef(page);
+  const searchSurahNumberRef = useRef(surahNumber);
   const onMatchesRef = useRef(onMatches);
   const onSelectRef = useRef(onSelectMatch);
   const nativeResultHandlerRef = useRef<((event: Event) => void) | null>(null);
 
   useEffect(() => { ayahsRef.current = ayahs; }, [ayahs]);
   useEffect(() => { pageRef.current = page; }, [page]);
+  useEffect(() => { searchSurahNumberRef.current = surahNumber; }, [surahNumber]);
   useEffect(() => { onMatchesRef.current = onMatches; }, [onMatches]);
   useEffect(() => { onSelectRef.current = onSelectMatch; }, [onSelectMatch]);
 
@@ -416,11 +420,19 @@ export const QuranVoiceLocator: React.FC<{
     const found: QuranWordMatch[] = [];
     for (const ayah of searchAyahsRef.current) {
       if (ayah.page !== searchPageRef.current) continue;
-      const words = ayah.textAr.split(/\s+/).filter(Boolean);
-      const normalizedWords = words.map(normalizeQuranArabic);
+      const normalizedWords = ayah.textAr
+        .split(/\s+/)
+        .map(normalizeQuranArabic)
+        .filter(Boolean);
       for (let start = 0; start <= normalizedWords.length - queryWords.length; start += 1) {
         const same = queryWords.every((word, offset) => normalizedWords[start + offset] === word);
-        if (same) found.push({ ayahNumber: ayah.numberInSurah, startWord: start, endWord: start + queryWords.length - 1, spokenText: transcript.trim() });
+        if (same) found.push({
+          surahNumber: searchSurahNumberRef.current,
+          ayahNumber: ayah.numberInSurah,
+          startWord: start,
+          endWord: start + queryWords.length - 1,
+          spokenText: transcript.trim(),
+        });
       }
     }
     setMatches(found);
@@ -449,6 +461,7 @@ export const QuranVoiceLocator: React.FC<{
       return;
     }
     searchPageRef.current = page;
+    searchSurahNumberRef.current = surahNumber;
     searchAyahsRef.current = ayahs.filter((ayah) => ayah.page === page);
     const nativeBridge = (window as any).AndroidNative;
     if (nativeBridge?.startQuranSpeechRecognition && nativeBridge?.stopQuranSpeechRecognition) {
