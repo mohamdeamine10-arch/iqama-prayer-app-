@@ -300,7 +300,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
               </button>
 
               <button
-                onClick={() => void loadMosques()}
+                onClick={() => { if (liveUserLat !== null && liveUserLng !== null) void loadMosques(liveUserLat, liveUserLng); }}
                 disabled={isLoadingMosques}
                 className="p-1.5 rounded-xl bg-[#0D221A] border border-[#1B4031] text-[#D9CCA7] hover:text-white"
                 title="تحديث المساجد"
