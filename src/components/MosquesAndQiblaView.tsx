@@ -79,7 +79,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   }, [userLat, userLng]);
 
   // Load nearby mosques
-  const loadMosques = async (latitude: number, longitude: number) => {
+  const loadMosques = async (latitude = liveUserLat ?? userLat, longitude = liveUserLng ?? userLng) => {
     setIsLoadingMosques(true);
     try {
       const data = await fetchNearbyMosques(latitude, longitude);
