@@ -609,6 +609,7 @@ jobs:
                       intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-SA");
                       intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
                       intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+                      intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, pendingQuranSpeechSeconds * 1000);
                       intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
                       quranSpeechRecognizer.startListening(intent);
                   } catch (Exception error) {
