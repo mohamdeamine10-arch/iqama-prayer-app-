@@ -171,7 +171,6 @@ export function playSynthesizedAdhan(): Promise<void> {
 export function playChimeSound(): Promise<void> {
   stopAnyActiveAudio();
   const generation = playbackGeneration;
-  startNativeAdhanPlayback();
   const ctx = getAudioContext();
   notifyAudioState(true, 'chime');
 
@@ -225,7 +224,6 @@ export function playChimeSound(): Promise<void> {
 export function playBeepSound(): Promise<void> {
   stopAnyActiveAudio();
   const generation = playbackGeneration;
-  startNativeAdhanPlayback();
   const ctx = getAudioContext();
   notifyAudioState(true, 'beep');
 
@@ -265,7 +263,6 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
     return;
   }
 
-  startNativeAdhanPlayback();
 
   if (soundType === 'chime') {
     return playChimeSound();
