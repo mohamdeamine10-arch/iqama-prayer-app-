@@ -5,14 +5,18 @@ import type { Ayah } from '../types';
 export interface QuranWordMatch {
   surahNumber: number;
   ayahNumber: number;
+  page?: number;
   startWord: number;
   endWord: number;
   spokenText: string;
 }
 
+export interface QuranSearchAyah extends Ayah { surahNumber: number; page?: number; }
+
 const DB_NAME = 'iqama-quran-offline-v1';
 const STORE_NAME = 'mushaf-pages';
 const COORDINATES_STORE_NAME = 'mushaf-page-coordinates';
+const QURAN_CORPUS_STORE_NAME = 'quran-corpus';
 const PAGE_IMAGE_BASE = 'https://raw.githubusercontent.com/Miftah-Fentaw/Quran-Images/cca352724b9f29e326e077ce142172ddd9006368/png';
 const COORDINATES_BASE = 'https://raw.githubusercontent.com/bodoorzahera/Quran-coordinate/ed24b7fbf60a052ac58e694d5728ab4c4d59f96d/src/qurancoor/data';
 const COORDINATE_SOURCE_WIDTH = 900;
@@ -40,11 +44,12 @@ function openQuranPageDb(): Promise<IDBDatabase> {
       reject(new Error('التخزين المحلي غير متاح في هذا المتصفح.'));
       return;
     }
-    const request = indexedDB.open(DB_NAME, 2);
+    const request = indexedDB.open(DB_NAME, 3);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: 'page' });
       if (!db.objectStoreNames.contains(COORDINATES_STORE_NAME)) db.createObjectStore(COORDINATES_STORE_NAME, { keyPath: 'page' });
+      if (!db.objectStoreNames.contains(QURAN_CORPUS_STORE_NAME)) db.createObjectStore(QURAN_CORPUS_STORE_NAME, { keyPath: 'id' });
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -58,6 +63,35 @@ function openQuranPageDb(): Promise<IDBDatabase> {
   });
   databasePromise = pending;
   return pending;
+}
+
+export async function loadFullQuranCorpus(): Promise<QuranSearchAyah[]> {
+  const db = await openQuranPageDb();
+  const cached = await new Promise<QuranSearchAyah[] | null>((resolve, reject) => {
+    const request = db.transaction(QURAN_CORPUS_STORE_NAME, 'readonly').objectStore(QURAN_CORPUS_STORE_NAME).get('uthmani-full');
+    request.onsuccess = () => resolve(Array.isArray(request.result?.ayahs) && request.result.ayahs.length === 6236 ? request.result.ayahs as QuranSearchAyah[] : null);
+    request.onerror = () => reject(request.error);
+  });
+  if (cached) return cached;
+  const response = await fetch('https://api.alquran.cloud/v1/quran/quran-uthmani', { cache: 'no-store' });
+  if (!response.ok) throw new Error('تعذر تحميل فهرس القرآن كاملاً. تحقق من الاتصال ثم أعد المحاولة.');
+  const payload = await response.json();
+  const surahs = payload?.data?.surahs;
+  if (!Array.isArray(surahs)) throw new Error('استجابة مصدر القرآن غير صالحة.');
+  const corpus: QuranSearchAyah[] = surahs.flatMap((surah: any) => (Array.isArray(surah.ayahs) ? surah.ayahs : []).map((ayah: any) => ({
+    number: Number(ayah.number), numberInSurah: Number(ayah.numberInSurah), textAr: String(ayah.text || ''),
+    juz: Number(ayah.juz) || undefined, hizbQuarter: Number(ayah.hizbQuarter) || undefined,
+    page: Number(ayah.page) || undefined, surahNumber: Number(surah.number),
+  })));
+  if (corpus.length !== 6236 || corpus.some((ayah) => !ayah.surahNumber || !ayah.numberInSurah || !ayah.textAr)) throw new Error('لم يكتمل تحميل آيات القرآن الـ 6236؛ لم يتم اعتماد فهرس ناقص.');
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(QURAN_CORPUS_STORE_NAME, 'readwrite');
+    tx.objectStore(QURAN_CORPUS_STORE_NAME).put({ id: 'uthmani-full', ayahs: corpus, savedAt: Date.now() });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('تعذر حفظ فهرس القرآن.'));
+    tx.onabort = () => reject(tx.error || new Error('تم إلغاء حفظ فهرس القرآن.'));
+  });
+  return corpus;
 }
 
 export async function getCachedMushafPage(page: number): Promise<Blob | null> {
@@ -468,11 +502,12 @@ export const QuranOfflinePageBrowser: React.FC = () => {
 export const QuranVoiceLocator: React.FC<{
   page: number | null;
   surahNumber: number;
-  ayahs: Ayah[];
+  allAyahs: QuranSearchAyah[];
   onMatches: (matches: QuranWordMatch[]) => void;
   onSelectMatch: (match: QuranWordMatch) => void;
-}> = ({ page, surahNumber, ayahs, onMatches, onSelectMatch }) => {
-  const [duration, setDuration] = useState<5 | 10>(10);
+}> = ({ page, surahNumber, allAyahs, onMatches, onSelectMatch }) => {
+  const [duration, setDuration] = useState<20 | 30>(30);
+  const [isCorpusReady, setIsCorpusReady] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -481,20 +516,30 @@ export const QuranVoiceLocator: React.FC<{
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef('');
   const timerRef = useRef<number | null>(null);
-  const ayahsRef = useRef(ayahs);
   const activeRef = useRef(false);
   const pageRef = useRef(page);
-  const searchAyahsRef = useRef(ayahs);
-  const searchPageRef = useRef(page);
-  const searchSurahNumberRef = useRef(surahNumber);
+  const searchAyahsRef = useRef<QuranSearchAyah[]>(allAyahs);
   const onMatchesRef = useRef(onMatches);
   const onSelectRef = useRef(onSelectMatch);
   const nativeResultHandlerRef = useRef<((event: Event) => void) | null>(null);
   const ignoreNextRecognitionResultRef = useRef(false);
 
-  useEffect(() => { ayahsRef.current = ayahs; }, [ayahs]);
+  useEffect(() => { searchAyahsRef.current = allAyahs; }, [allAyahs]);
   useEffect(() => { pageRef.current = page; }, [page]);
-  useEffect(() => { searchSurahNumberRef.current = surahNumber; }, [surahNumber]);
+  useEffect(() => {
+    let active = true;
+    setStatus('جارٍ تجهيز فهرس البحث في كامل القرآن…');
+    void loadFullQuranCorpus().then((corpus) => {
+      if (!active) return;
+      searchAyahsRef.current = corpus;
+      setIsCorpusReady(true);
+      setStatus('فهرس القرآن كاملاً جاهز للبحث الصوتي.');
+    }).catch((error: Error) => {
+      if (!active) return;
+      setStatus(error.message || 'تعذر تجهيز فهرس القرآن كاملاً.');
+    });
+    return () => { active = false; };
+  }, []);
   useEffect(() => { onMatchesRef.current = onMatches; }, [onMatches]);
   useEffect(() => { onSelectRef.current = onSelectMatch; }, [onSelectMatch]);
 
@@ -504,47 +549,58 @@ export const QuranVoiceLocator: React.FC<{
   };
 
   const locateTranscript = (transcript: string) => {
-    const queryWords = normalizeQuranArabic(transcript).split(/\s+/).filter(Boolean).slice(0, 2);
-    if (!queryWords.length) {
-      setStatus('لم ألتقط كلمات واضحة. حاول مرة أخرى.');
+    const queryWords = normalizeQuranArabic(transcript).split(/\\s+/).filter(Boolean).slice(0, 10);
+    if (queryWords.length < 3) {
+      setStatus('اقرأ ثلاث كلمات متتالية على الأقل حتى أستطيع تحديد الموضع بدقة.');
       return;
     }
-    const found: QuranWordMatch[] = [];
-    for (const ayah of searchAyahsRef.current) {
-      if (ayah.page !== searchPageRef.current) continue;
-      let ayahText = ayah.textAr;
-      if (
-        searchSurahNumberRef.current !== 1 &&
-        ayah.numberInSurah === 1 &&
-        ayahText.startsWith('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ')
-      ) {
-        ayahText = ayahText.replace('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', '').trim();
-      }
-      const normalizedWords = ayahText
-        .split(/\s+/)
-        .map(normalizeQuranArabic)
-        .filter(Boolean);
-      for (let start = 0; start <= normalizedWords.length - queryWords.length; start += 1) {
-        const same = queryWords.every((word, offset) => normalizedWords[start + offset] === word);
-        if (same) found.push({
-          surahNumber: searchSurahNumberRef.current,
-          ayahNumber: ayah.numberInSurah,
-          startWord: start,
-          endWord: start + queryWords.length - 1,
-          spokenText: transcript.trim(),
-        });
-      }
+    if (searchAyahsRef.current.length !== 6236) {
+      setStatus('فهرس القرآن كاملاً غير جاهز. تحقق من الاتصال ثم أعد المحاولة.');
+      return;
     }
+    const editDistance = (left: string, right: string): number => {
+      const row = Array.from({ length: right.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= left.length; i += 1) {
+        let diagonal = row[0]; row[0] = i;
+        for (let j = 1; j <= right.length; j += 1) {
+          const above = row[j];
+          row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (left[i - 1] === right[j - 1] ? 0 : 1));
+          diagonal = above;
+        }
+      }
+      return row[right.length];
+    };
+    const similarity = (left: string, right: string) => left === right ? 1 : 1 - editDistance(left, right) / Math.max(left.length, right.length, 1);
+    const ranked: Array<{ match: QuranWordMatch; score: number }> = [];
+    for (const ayah of searchAyahsRef.current) {
+      const words = normalizeQuranArabic(ayah.textAr).split(/\\s+/).filter(Boolean);
+      let best = 0, bestStart = 0, bestEnd = 0;
+      for (let start = 0; start < words.length; start += 1) {
+        for (const length of [queryWords.length - 1, queryWords.length, queryWords.length + 1]) {
+          if (length < 3 || start + length > words.length) continue;
+          let score = 0;
+          const count = Math.min(queryWords.length, length);
+          for (let offset = 0; offset < count; offset += 1) score += similarity(queryWords[offset], words[start + offset]);
+          score /= Math.max(queryWords.length, length);
+          if (score > best) { best = score; bestStart = start; bestEnd = start + length - 1; }
+        }
+      }
+      if (best >= 0.76) ranked.push({ score: best, match: {
+        surahNumber: ayah.surahNumber, ayahNumber: ayah.numberInSurah, page: ayah.page,
+        startWord: bestStart, endWord: bestEnd, spokenText: transcript.trim(),
+      }});
+    }
+    ranked.sort((left, right) => right.score - left.score);
+    const found = ranked.filter((item, index, list) => list.findIndex((candidate) =>
+      candidate.match.surahNumber === item.match.surahNumber && candidate.match.ayahNumber === item.match.ayahNumber
+    ) === index).slice(0, 6).map((item) => item.match);
     setMatches(found);
     onMatchesRef.current(found);
-    if (!found.length) {
-      setStatus(`لم أجد «${transcript.trim()}» في الصفحة ${searchPageRef.current ?? 'الحالية'} فقط. لم أبحث في صفحات أخرى.`);
-    } else if (found.length === 1) {
-      setStatus(`تم العثور على الموضع في الآية ${found[0].ayahNumber} من الصفحة الحالية.`);
+    if (!found.length) setStatus('لم أجد تطابقاً موثوقاً في كامل القرآن. جرّب قراءة كلمات أوضح.');
+    else if (found.length === 1 || (ranked[0].score >= 0.96 && (!ranked[1] || ranked[0].score - ranked[1].score >= 0.12))) {
+      setStatus(`تم تحديد الموضع: السورة ${found[0].surahNumber}، الآية ${found[0].ayahNumber}، الصفحة ${found[0].page ?? 'غير محددة'}.`);
       onSelectRef.current(found[0]);
-    } else {
-      setStatus(`وجدت ${found.length} مواضع متشابهة في الصفحة نفسها. اختر الموضع الصحيح.`);
-    }
+    } else setStatus(`وجدت ${found.length} مواضع محتملة في كامل القرآن. اختر الموضع الصحيح.`);
   };
 
   const stopListening = () => {
@@ -586,20 +642,14 @@ export const QuranVoiceLocator: React.FC<{
       ignoreNextRecognitionResultRef.current = true;
       cancelListening();
     }
-    setMatches([]);
-    onMatchesRef.current([]);
-    setStatus('');
   }, [page, surahNumber]);
 
   const startListening = () => {
-    if (page == null || ayahs.length === 0) {
-      setStatus('لم تكتمل بيانات الصفحة الحالية بعد. انتظر تحميل الآيات ثم أعد المحاولة.');
+    if (!isCorpusReady || searchAyahsRef.current.length !== 6236) {
+      setStatus('فهرس القرآن كاملاً غير جاهز بعد. انتظر اكتمال التجهيز ثم أعد المحاولة.');
       return;
     }
     ignoreNextRecognitionResultRef.current = false;
-    searchPageRef.current = page;
-    searchSurahNumberRef.current = surahNumber;
-    searchAyahsRef.current = ayahs.filter((ayah) => ayah.page === page);
     const nativeBridge = (window as any).AndroidNative;
     if (nativeBridge?.startQuranSpeechRecognition && nativeBridge?.stopQuranSpeechRecognition) {
       clearTimer();
@@ -609,7 +659,7 @@ export const QuranVoiceLocator: React.FC<{
       const nativeHandler = (event: Event) => {
         const detail = (event as CustomEvent).detail || {};
         if (detail.status === 'ready') {
-          setStatus(`استمع الآن… البحث سيكون في الصفحة ${pageRef.current} فقط.`);
+          setStatus('استمع الآن… البحث في كامل القرآن من أي موضع في الآية.');
           setIsStarting(false);
           setIsListening(true);
           setSecondsLeft(duration);
@@ -733,7 +783,7 @@ export const QuranVoiceLocator: React.FC<{
       activeRef.current = true;
       setIsListening(true);
       setSecondsLeft(duration);
-      setStatus(`استمع الآن… البحث سيكون في الصفحة ${page} فقط.`);
+      setStatus('استمع الآن… البحث في كامل القرآن من أي موضع في الآية.');
       const startedAt = Date.now();
       timerRef.current = window.setInterval(() => {
         const remaining = Math.max(0, duration - Math.floor((Date.now() - startedAt) / 1000));
@@ -761,15 +811,15 @@ export const QuranVoiceLocator: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <div>
           <h4 className="text-sm font-bold text-[#E5C358]">أين توقفت؟</h4>
-          <p className="mt-1 text-[10px] text-[#D9CCA7]/70">استماع يدوي عند الضغط فقط · البحث في الصفحة {page ?? '—'} حصراً · قد تتطلب خدمة التعرف الصوتي اتصالاً بالإنترنت حسب الهاتف</p>
+          <p className="mt-1 text-[10px] text-[#D9CCA7]/70">استماع يدوي · بحث سياقي في كامل القرآن · قد تتطلب خدمة التعرف الصوتي اتصالاً بالإنترنت</p>
         </div>
         <div className="flex items-center gap-1 rounded-lg bg-[#081812] p-1">
-          <button type="button" disabled={isListening} onClick={() => setDuration(5)} className={`rounded-md px-2 py-1 text-xs ${duration === 5 ? 'bg-[#D4AF37] font-bold text-[#07130F]' : 'text-[#D9CCA7]'}`}>5 ث</button>
-          <button type="button" disabled={isListening} onClick={() => setDuration(10)} className={`rounded-md px-2 py-1 text-xs ${duration === 10 ? 'bg-[#D4AF37] font-bold text-[#07130F]' : 'text-[#D9CCA7]'}`}>10 ث</button>
+          <button type="button" disabled={isListening || isStarting} onClick={() => setDuration(20)} className={`rounded-md px-2 py-1 text-xs ${duration === 20 ? 'bg-[#D4AF37] font-bold text-[#07130F]' : 'text-[#D9CCA7]'}`}>20 ث</button>
+          <button type="button" disabled={isListening || isStarting} onClick={() => setDuration(30)} className={`rounded-md px-2 py-1 text-xs ${duration === 30 ? 'bg-[#D4AF37] font-bold text-[#07130F]' : 'text-[#D9CCA7]'}`}>30 ث</button>
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" data-quran-voice-trigger="true" disabled={isStarting} onClick={isListening ? stopListening : startListening} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold ${isListening ? 'bg-red-500/15 text-red-200 ring-1 ring-red-400/50' : 'bg-[#D4AF37] text-[#07130F]'} ${isStarting ? 'opacity-70' : ''}`}>
+        <button type="button" data-quran-voice-trigger="true" disabled={isStarting || !isCorpusReady} onClick={isListening ? stopListening : startListening} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold ${isListening ? 'bg-red-500/15 text-red-200 ring-1 ring-red-400/50' : 'bg-[#D4AF37] text-[#07130F]'} ${isStarting ? 'opacity-70' : ''}`}>
           {isStarting ? 'جارٍ تشغيل الاستماع…' : isListening ? <><Square className="h-4 w-4" /> إيقاف الاستماع ({secondsLeft})</> : <><Mic className="h-5 w-5" /> اضغط لبدء الاستماع</>}
         </button>
         {isListening && <span className="animate-pulse text-red-300"><MicOff className="h-5 w-5" /></span>}
@@ -779,7 +829,7 @@ export const QuranVoiceLocator: React.FC<{
         <div className="flex flex-wrap gap-2">
           {matches.map((match, index) => (
             <button key={`${match.ayahNumber}-${match.startWord}-${index}`} type="button" onClick={() => onSelectMatch(match)} className="rounded-lg border border-[#D4AF37]/50 px-3 py-2 text-xs text-[#E5C358]">
-              الآية {match.ayahNumber} · الموضع {index + 1}
+              السورة {match.surahNumber} · الآية {match.ayahNumber} · ص {match.page ?? '—'}
             </button>
           ))}
         </div>
