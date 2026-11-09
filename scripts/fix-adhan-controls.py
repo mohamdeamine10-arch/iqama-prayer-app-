@@ -297,12 +297,12 @@ if "private void stopPlayback() {\n        active = false;" not in service:
     player_guard = service.find("if (player != null) {", stop_method)
     if player_guard < 0:
         raise SystemExit("Could not locate Adhan service player guard.")
-    line_start = service.rfind("\\n", 0, player_guard) + 1
+    line_start = service.rfind("\n", 0, player_guard) + 1
     indent = service[line_start:player_guard]
     injected = (
-        indent + "active = false;\\n"
-        + indent + "abandonPlaybackAudioFocus();\\n"
-        + indent + "MainActivity.dispatchAdhanPlaybackState(false);\\n"
+        indent + "active = false;\n"
+        + indent + "abandonPlaybackAudioFocus();\n"
+        + indent + "MainActivity.dispatchAdhanPlaybackState(false);\n"
     )
     service = service[:player_guard] + injected + service[player_guard:]
 
