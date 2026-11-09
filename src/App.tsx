@@ -480,12 +480,15 @@ export default function App() {
     try {
       const result = native.syncMosqueGeofences(JSON.stringify(config));
       if (result === 'NEEDS_BACKGROUND_LOCATION_PERMISSION') {
-        setShowBackgroundLocationPrompt(true);
+        let dismissed = false;
+        try { dismissed = localStorage.getItem('iqama_background_location_prompt_dismissed') === '1'; } catch {}
+        if (!dismissed) setShowBackgroundLocationPrompt(true);
       } else if (result === 'NEEDS_FINE_LOCATION_PERMISSION') {
         setToastMessage('يلزم السماح باستخدام الموقع الدقيق أثناء استعمال التطبيق لتفعيل اكتشاف المساجد تلقائياً. اختر الموقع الدقيق وليس التقريبي.');
         setTimeout(() => setToastMessage(null), 4000);
       } else if (typeof result === 'string' && result.startsWith('REGISTERING:')) {
         setShowBackgroundLocationPrompt(false);
+        try { localStorage.removeItem('iqama_background_location_prompt_dismissed'); } catch {}
       } else if (typeof result === 'string' && result.startsWith('ERROR:')) {
         console.warn('Native mosque geofence registration failed:', result);
       }
@@ -1068,18 +1071,11 @@ export default function App() {
     }));
   };
 
-  const handleCurrentLocationForMosque = (lat: number, lng: number) => {
-    setPreferences((prev) => ({
-      ...prev,
-      useGps: true,
-      customCoords: {
-        lat,
-        lng,
-        cityName: currentCity.nameAr,
-        countryName: currentCountryName,
-        countryCode: currentCountryCode,
-      },
-    }));
+  const handleCurrentLocationForMosque = (lat: number, lng: number, accuracy: number) => {
+    // Keep the mosque's GPS fix separate from prayer-time coordinates.
+    // This also makes the just-captured fix the distance origin immediately,
+    // instead of comparing the new mosque against a stale/network-derived fix.
+    setLiveGpsFix({ lat, lng, accuracy, timestamp: Date.now() });
   };
 
   const handleAddCustomMosque = (mosque: CustomMosque) => {
@@ -1182,7 +1178,7 @@ export default function App() {
             <h3 className="text-lg font-extrabold text-[#FAF8F5] text-center">السماح بالموقع في الخلفية</h3>
             <p className="mt-2 text-sm leading-7 text-[#D9CCA7] text-center">حتى يكتشف إقامة دخولك إلى المسجد عندما تكون الشاشة مغلقة أو التطبيق في الخلفية، اختر إذن الموقع «السماح طوال الوقت» من معلومات التطبيق. لن يعمل الاكتشاف في الخلفية دون هذا الإذن.</p>
             <button onClick={() => { try { (window as any).AndroidNative?.requestBackgroundLocationPermission?.(); } catch {} }} className="mt-4 w-full rounded-xl bg-[#D4AF37] py-3 font-bold text-[#07130F]">فتح إعدادات إذن الموقع</button>
-            <button onClick={() => setShowBackgroundLocationPrompt(false)} className="mt-2 w-full rounded-xl border border-[#315744] py-2.5 text-[#D9CCA7]">لاحقاً</button>
+            <button onClick={() => { try { localStorage.setItem('iqama_background_location_prompt_dismissed', '1'); } catch {} setShowBackgroundLocationPrompt(false); }} className="mt-2 w-full rounded-xl border border-[#315744] py-2.5 text-[#D9CCA7]">لاحقاً</button>
           </div>
         </div>
       )}
