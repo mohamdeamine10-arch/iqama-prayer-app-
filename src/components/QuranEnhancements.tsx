@@ -297,7 +297,7 @@ export const QuranVoiceLocator: React.FC<{
   };
 
   const locateTranscript = (transcript: string) => {
-    const queryWords = normalizeQuranArabic(transcript).split(/\s+/).filter(Boolean);
+    const queryWords = normalizeQuranArabic(transcript).split(/\s+/).filter(Boolean).slice(0, 2);
     if (!queryWords.length) {
       setStatus('لم ألتقط كلمات واضحة. حاول مرة أخرى.');
       return;
