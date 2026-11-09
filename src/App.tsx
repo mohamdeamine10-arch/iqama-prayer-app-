@@ -116,6 +116,8 @@ export default function App() {
   const [showDndPermissionPrompt, setShowDndPermissionPrompt] = useState(false);
   const [showBackgroundLocationPrompt, setShowBackgroundLocationPrompt] = useState(false);
   const [geofenceSyncNonce, setGeofenceSyncNonce] = useState(0);
+  const [gpsWatchNonce, setGpsWatchNonce] = useState(0);
+  const lastResumeRefreshRef = useRef(0);
 
   // Live Time
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -281,7 +283,7 @@ export default function App() {
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
-  }, [shouldTrackMosqueLocation]);
+  }, [shouldTrackMosqueLocation, gpsWatchNonce]);
 
   // Load mosque boundaries before treating an accurate GPS fix as a confirmed exit.
   useEffect(() => {
@@ -359,9 +361,11 @@ export default function App() {
       setGeofenceEvaluationReady(true);
       return;
     }
-    if (!liveGpsFix || liveGpsFix.accuracy > 100) {
+    const gpsAgeMs = liveGpsFix ? Date.now() - liveGpsFix.timestamp : Number.POSITIVE_INFINITY;
+    if (!mosqueDataReady || !liveGpsFix || gpsAgeMs < 0 || gpsAgeMs >= 30000 || liveGpsFix.accuracy > 100) {
       geofenceSamplesRef.current = 0;
-      // Keep the last confirmed state, but mark it unknown until accurate GPS returns.
+      // Missing, stale, inaccurate GPS or not-yet-loaded mosque boundaries are unknown,
+      // never evidence that the user has left a mosque.
       setGeofenceEvaluationReady(false);
       return;
     }
@@ -378,7 +382,7 @@ export default function App() {
       setConfirmedGeofenceInside(false);
       setGeofenceEvaluationReady(true);
     }
-  }, [geofenceStatus.isInsideMosque, liveGpsFix, preferences.autoSilent.enabled, isSimulatedInsideMosque]);
+  }, [geofenceStatus.isInsideMosque, liveGpsFix, preferences.autoSilent.enabled, isSimulatedInsideMosque, mosqueDataReady]);
 
   // Expose only the confirmed state to the automatic ringer controller.
   const stableGeofenceStatus = useMemo(() => {
@@ -498,7 +502,16 @@ export default function App() {
   // Re-register native geofences after the user returns from Android's background-location settings.
   useEffect(() => {
     const retryRegistration = () => {
-      if (document.visibilityState === 'visible') setGeofenceSyncNonce((value) => value + 1);
+      if (document.visibilityState !== 'visible') return;
+      // Android may suspend WebView GPS callbacks in the background. On resume,
+      // discard the old fix and restart the watcher so an old location cannot
+      // be counted as a fresh mosque entry/exit sample.
+      const now = Date.now();
+      if (now - lastResumeRefreshRef.current < 1500) return;
+      lastResumeRefreshRef.current = now;
+      setLiveGpsFix(null);
+      setGpsWatchNonce((value) => value + 1);
+      setGeofenceSyncNonce((value) => value + 1);
     };
     document.addEventListener('visibilitychange', retryRegistration);
     window.addEventListener('focus', retryRegistration);
