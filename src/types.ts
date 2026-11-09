@@ -190,4 +190,6 @@ export interface Ayah {
   audioUrl?: string;
   juz?: number;
   hizbQuarter?: number;
+  /** Standard Madinah Mushaf page number (1–604), supplied by the Quran data source. */
+  page?: number;
 }
