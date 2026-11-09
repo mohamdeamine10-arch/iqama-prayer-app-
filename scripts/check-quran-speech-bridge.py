@@ -14,6 +14,7 @@ required_workflow = {
     "result watchdog": "speech-result-timeout",
     "native cancellation bridge": "public void cancelQuranSpeechRecognition()",
     "background cancellation": 'cancelQuranSpeechRecognitionInternal("speech-cancelled-background", true)',
+    "stop lifecycle guard": "public void onStop()",
     "permission denial event": "microphone-permission-denied",
 }
 required_component = {
