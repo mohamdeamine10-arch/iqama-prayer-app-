@@ -61,9 +61,9 @@ export const CitySelectorModal: React.FC<CitySelectorModalProps> = ({
         setLocationStatus(null);
         onClose();
       }, 700);
-    } catch {
+    } catch (error: any) {
       setIsLocating(false);
-      setLocationStatus('تعذر التحديد التلقائي، يمكنك اختيار مدينتك من القائمة أدناه.');
+      setLocationStatus(error?.message || 'تعذر تحديد GPS. يمكنك اختيار مدينة يدوياً من القائمة أدناه.');
     }
   };
 
