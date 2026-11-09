@@ -3,6 +3,7 @@ import { Download, Mic, MicOff, Square, X, CheckCircle2, AlertCircle, Image as I
 import type { Ayah } from '../types';
 
 export interface QuranWordMatch {
+  surahNumber: number;
   ayahNumber: number;
   startWord: number;
   endWord: number;
@@ -11,7 +12,13 @@ export interface QuranWordMatch {
 
 const DB_NAME = 'iqama-quran-offline-v1';
 const STORE_NAME = 'mushaf-pages';
-const PAGE_IMAGE_BASE = 'https://raw.githubusercontent.com/Miftah-Fentaw/Quran-Images/main/png';
+const COORDINATES_STORE_NAME = 'mushaf-page-coordinates';
+const PAGE_IMAGE_BASE = 'https://raw.githubusercontent.com/Miftah-Fentaw/Quran-Images/cca352724b9f29e326e077ce142172ddd9006368/png';
+const COORDINATES_BASE = 'https://raw.githubusercontent.com/bodoorzahera/Quran-coordinate/ed24b7fbf60a052ac58e694d5728ab4c4d59f96d/src/qurancoor/data';
+const COORDINATE_SOURCE_WIDTH = 900;
+const COORDINATE_SOURCE_HEIGHT = 1437;
+interface QuranWordBox { x: number; y: number; w: number; h: number; }
+type QuranPageCoordinates = Record<string, { h?: QuranWordBox }>;
 let databasePromise: Promise<IDBDatabase> | null = null;
 
 function openQuranPageDb(): Promise<IDBDatabase> {
@@ -21,10 +28,11 @@ function openQuranPageDb(): Promise<IDBDatabase> {
       reject(new Error('التخزين المحلي غير متاح في هذا المتصفح.'));
       return;
     }
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, 2);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: 'page' });
+      if (!db.objectStoreNames.contains(COORDINATES_STORE_NAME)) db.createObjectStore(COORDINATES_STORE_NAME, { keyPath: 'page' });
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -47,6 +55,46 @@ export async function getCachedMushafPage(page: number): Promise<Blob | null> {
     request.onsuccess = () => resolve(request.result?.blob instanceof Blob ? request.result.blob : null);
     request.onerror = () => reject(request.error);
   });
+}
+
+async function getCachedMushafPageCoordinates(page: number): Promise<QuranPageCoordinates | null> {
+  const db = await openQuranPageDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(COORDINATES_STORE_NAME, 'readonly').objectStore(COORDINATES_STORE_NAME).get(page);
+    request.onsuccess = () => {
+      const coords = request.result?.coords;
+      resolve(coords && typeof coords === 'object' ? coords as QuranPageCoordinates : null);
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function saveMushafPageCoordinates(page: number, coords: QuranPageCoordinates): Promise<void> {
+  const db = await openQuranPageDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(COORDINATES_STORE_NAME, 'readwrite');
+    tx.objectStore(COORDINATES_STORE_NAME).put({ page, coords, savedAt: Date.now(), source: 'bodoorzahera/Quran-coordinate' });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('تعذر حفظ إحداثيات الصفحة.'));
+    tx.onabort = () => reject(tx.error || new Error('تم إلغاء حفظ إحداثيات الصفحة.'));
+  });
+}
+
+async function loadMushafPageCoordinates(page: number, signal?: AbortSignal): Promise<QuranPageCoordinates> {
+  const cached = await getCachedMushafPageCoordinates(page);
+  if (cached && Object.keys(cached).length) return cached;
+  const response = await fetch(`${COORDINATES_BASE}/page-${String(page).padStart(3, '0')}.json`, {
+    signal,
+    cache: 'force-cache',
+  });
+  if (!response.ok) throw new Error(`تعذر تحميل إحداثيات الصفحة ${page} (HTTP ${response.status}).`);
+  const payload = await response.json();
+  if (payload?.page !== page || !payload?.coords || typeof payload.coords !== 'object' || !Object.keys(payload.coords).length) {
+    throw new Error(`بيانات إحداثيات الصفحة ${page} غير مكتملة.`);
+  }
+  const coords = payload.coords as QuranPageCoordinates;
+  await saveMushafPageCoordinates(page, coords);
+  return coords;
 }
 
 async function saveMushafPage(page: number, blob: Blob): Promise<void> {
@@ -134,11 +182,21 @@ export const QuranOfflineDownload: React.FC = () => {
         const page = nextPage++;
         if (page > last) return;
         try {
-          const response = await fetch(`${PAGE_IMAGE_BASE}/${page}.png`, { signal: controller.signal, cache: 'no-store' });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const blob = await response.blob();
+          const [imageResponse, coordinatesResponse] = await Promise.all([
+            fetch(`${PAGE_IMAGE_BASE}/${page}.png`, { signal: controller.signal, cache: 'no-store' }),
+            fetch(`${COORDINATES_BASE}/page-${String(page).padStart(3, '0')}.json`, { signal: controller.signal, cache: 'force-cache' }),
+          ]);
+          if (!imageResponse.ok) throw new Error(`صورة الصفحة: HTTP ${imageResponse.status}`);
+          if (!coordinatesResponse.ok) throw new Error(`إحداثيات الصفحة: HTTP ${coordinatesResponse.status}`);
+          const [blob, coordinatePayload] = await Promise.all([imageResponse.blob(), coordinatesResponse.json()]);
           if (!blob.type.includes('image') || blob.size < 1000) throw new Error('ملف صورة غير صالح');
-          await saveMushafPage(page, blob);
+          if (coordinatePayload?.page !== page || !coordinatePayload?.coords || typeof coordinatePayload.coords !== 'object' || !Object.keys(coordinatePayload.coords).length) {
+            throw new Error('بيانات إحداثيات الصفحة غير مكتملة');
+          }
+          await Promise.all([
+            saveMushafPage(page, blob),
+            saveMushafPageCoordinates(page, coordinatePayload.coords as QuranPageCoordinates),
+          ]);
         } catch (reason) {
           if (controller.signal.aborted) return;
           failed.push(page);
@@ -171,7 +229,7 @@ export const QuranOfflineDownload: React.FC = () => {
   const firstSelectedPage = Number(startPage);
   const lastSelectedPage = Number(endPage);
   const validSelectedRange = Number.isInteger(firstSelectedPage) && Number.isInteger(lastSelectedPage) && firstSelectedPage >= 1 && lastSelectedPage <= 604 && firstSelectedPage <= lastSelectedPage;
-  const estimatedRangeMb = validSelectedRange ? (((lastSelectedPage - firstSelectedPage + 1) * 32) / 604).toFixed(1) : '—';
+  const estimatedRangeMb = validSelectedRange ? (((lastSelectedPage - firstSelectedPage + 1) * 54.8) / 604).toFixed(1) : '—';
 
   return (
     <>
@@ -193,7 +251,7 @@ export const QuranOfflineDownload: React.FC = () => {
               <h3 className="text-base font-bold text-[#E5C358]">تحميل صفحات المصحف</h3>
               <button type="button" onClick={() => !isDownloading && setIsOpen(false)} disabled={isDownloading} className="rounded-lg p-2 text-[#D9CCA7]" aria-label="إغلاق"><X className="h-5 w-5" /></button>
             </header>
-            <p className="text-xs leading-6 text-[#D9CCA7]">حمّل المصحف كاملاً أو صفحات محددة. الصفحات المحمّلة تبقى على جهازك وتُفتح دون إنترنت. الحجم التقريبي للنطاق المحدد: <strong>{estimatedRangeMb} MB</strong> (المصحف كاملاً نحو 32 MB).</p>
+            <p className="text-xs leading-6 text-[#D9CCA7]">حمّل المصحف كاملاً أو صفحات محددة. الصفحات المحمّلة تبقى على جهازك وتُفتح دون إنترنت. الحجم التقريبي للنطاق المحدد مع بيانات تحديد الكلمات: <strong>{estimatedRangeMb} MB</strong> (المصحف كاملاً نحو 55 MB).</p>
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1 text-xs text-[#D9CCA7]">من صفحة
                 <input type="number" min="1" max="604" value={startPage} disabled={isDownloading} onChange={(event) => setStartPage(event.target.value)} className="w-full rounded-lg border border-[#315342] bg-[#081812] p-2 text-sm text-white" />
@@ -227,13 +285,22 @@ export const QuranOfflineDownload: React.FC = () => {
   );
 };
 
-export const QuranMushafPageImage: React.FC<{ page: number }> = ({ page }) => {
+export const QuranMushafPageImage: React.FC<{
+  page: number;
+  matches?: QuranWordMatch[];
+}> = ({ page, matches = [] }) => {
   const [src, setSrc] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [coordinates, setCoordinates] = useState<QuranPageCoordinates | null>(null);
+  const [coordinateError, setCoordinateError] = useState(false);
+
   useEffect(() => {
     let active = true;
     let objectUrl = '';
+    const controller = new AbortController();
     setLoadError(false);
+    setCoordinateError(false);
+    setCoordinates(null);
     setSrc('');
     void getCachedMushafPage(page).then((blob) => {
       if (!active) return;
@@ -246,21 +313,61 @@ export const QuranMushafPageImage: React.FC<{ page: number }> = ({ page }) => {
     }).catch(() => {
       if (active) setSrc(`${PAGE_IMAGE_BASE}/${page}.png`);
     });
+    void loadMushafPageCoordinates(page, controller.signal).then((coords) => {
+      if (active) setCoordinates(coords);
+    }).catch((error) => {
+      if (active && error?.name !== 'AbortError') setCoordinateError(true);
+    });
     return () => {
       active = false;
+      controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [page]);
 
+  const highlightBoxes = matches.flatMap((match) => {
+    const boxes: Array<{ key: string; box: QuranWordBox }> = [];
+    for (let word = match.startWord; word <= match.endWord; word += 1) {
+      const location = `${match.surahNumber}:${match.ayahNumber}:${word + 1}`;
+      const box = coordinates?.[location]?.h;
+      if (box && box.w > 0 && box.h > 0) boxes.push({ key: location, box });
+    }
+    return boxes;
+  });
+
   return (
     <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#F7F0DF] p-2">
       {src && !loadError ? (
-        <img src={src} alt={`صفحة ${page} من مصحف المدينة`} onError={() => setLoadError(true)} className="mx-auto h-auto max-h-[75vh] w-full object-contain" />
+        <div className="relative mx-auto w-full max-w-[900px]">
+          <img src={src} alt={`صفحة ${page} من مصحف المدينة`} onError={() => setLoadError(true)} className="block h-auto w-full" />
+          <div className="pointer-events-none absolute inset-0" aria-label="موضع الكلمات المطابقة">
+            {highlightBoxes.map(({ key, box }) => (
+              <span
+                key={key}
+                className="absolute rounded-sm border-2 border-[#B88900] bg-[#F5D76E]/55 shadow-[0_0_8px_rgba(184,137,0,0.65)]"
+                style={{
+                  left: `${(box.x / COORDINATE_SOURCE_WIDTH) * 100}%`,
+                  top: `${(box.y / COORDINATE_SOURCE_HEIGHT) * 100}%`,
+                  width: `${(box.w / COORDINATE_SOURCE_WIDTH) * 100}%`,
+                  height: `${(box.h / COORDINATE_SOURCE_HEIGHT) * 100}%`,
+                }}
+              />
+            ))}
+          </div>
+        </div>
       ) : (
         <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center text-sm text-[#665A43]">
           <ImageIcon className="h-8 w-8" />
           <span>{loadError ? 'تعذر عرض صورة الصفحة. تحقق من الاتصال أو حمّل الصفحة أولاً.' : 'جاري تجهيز الصفحة…'}</span>
         </div>
+      )}
+      {matches.length > 0 && highlightBoxes.length === 0 && (
+        <p className="pt-2 text-center text-xs text-[#8A4B08]">
+          {coordinateError ? 'تعذر تحميل بيانات تحديد الكلمة. اتصل بالإنترنت مرة واحدة ثم أعد المحاولة.' : 'جاري تحديد موضع الكلمة على الصفحة…'}
+        </p>
+      )}
+      {highlightBoxes.length > 0 && (
+        <p className="pt-2 text-center text-xs font-bold text-[#665A43]">تم تلوين موضع الكلمة أو الكلمتين على الصفحة</p>
       )}
       <p className="pt-2 text-center text-xs text-[#665A43]">صفحة {page} · مصحف المدينة النبوية</p>
     </div>
