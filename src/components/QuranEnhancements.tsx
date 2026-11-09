@@ -551,6 +551,7 @@ export const QuranVoiceLocator: React.FC<{
     clearTimer();
     activeRef.current = false;
     setIsListening(false);
+    setIsStarting(false);
     setSecondsLeft(0);
     try { recognitionRef.current?.stop(); } catch {}
   };
@@ -560,6 +561,7 @@ export const QuranVoiceLocator: React.FC<{
     activeRef.current = false;
     if (updateUi) {
       setIsListening(false);
+      setIsStarting(false);
       setSecondsLeft(0);
     }
     if (nativeResultHandlerRef.current) {
