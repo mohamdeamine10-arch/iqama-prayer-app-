@@ -359,7 +359,7 @@ export const QuranView: React.FC = () => {
             <div className="sticky top-0 z-20 flex items-center justify-between gap-2 p-2 rounded-xl bg-[#102A20]/95 border border-[#D4AF37]/40">
               <button onClick={leaveFullscreen} className="px-3 py-2 rounded-lg bg-[#D4AF37] text-[#07130F] text-xs font-bold">إنهاء ملء الشاشة</button>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => document.querySelector('[data-quran-voice-trigger]')?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF37]/50 bg-[#143327] px-3 py-2 text-xs font-bold text-[#E5C358]" aria-label="بدء الاستماع لتحديد موضع التوقف" title="أين توقفت؟">
+                <button type="button" onClick={() => (document.querySelector('[data-quran-voice-trigger]') as HTMLButtonElement | null)?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF37]/50 bg-[#143327] px-3 py-2 text-xs font-bold text-[#E5C358]" aria-label="بدء الاستماع لتحديد موضع التوقف" title="أين توقفت؟">
                   <Mic className="h-4 w-4" />
                   <span>استماع</span>
                 </button>
