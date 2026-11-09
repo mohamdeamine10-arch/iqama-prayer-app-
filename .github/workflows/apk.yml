@@ -552,6 +552,7 @@ jobs:
 
           public class MainActivity extends BridgeActivity {
               public static boolean isAppInForeground = true;
+              private static MainActivity activeInstance;
               private PowerManager.WakeLock wakeLock;
               private SpeechRecognizer quranSpeechRecognizer;
               private int pendingQuranSpeechSeconds = 10;
@@ -566,9 +567,19 @@ jobs:
               private LocationListener preciseGpsListener;
               private Runnable preciseGpsTimeoutRunnable;
 
+              public static void dispatchAdhanPlaybackState(boolean playing) {
+                  MainActivity activity = activeInstance;
+                  if (activity == null) return;
+                  activity.runOnUiThread(() -> {
+                      if (activity.getBridge() == null || activity.getBridge().getWebView() == null) return;
+                      activity.getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new CustomEvent('iqama:adhan-native-state',{detail:{playing:" + playing + "}}));", null);
+                  });
+              }
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+                  activeInstance = this;
 
                   requestStartupPermissions();
 
@@ -650,7 +661,7 @@ jobs:
               }
 
               private void startQuranSpeechRecognition(int durationSeconds) {
-                  final int requestedSeconds = Math.max(5, Math.min(10, durationSeconds));
+                  final int requestedSeconds = Math.max(10, Math.min(30, durationSeconds));
                   runOnUiThread(() -> {
                       if (quranSpeechSessionActive || quranSpeechStartPending) {
                           cancelQuranSpeechRecognitionInternal(null, false);
@@ -877,6 +888,7 @@ jobs:
               public void onDestroy() {
                   cancelQuranSpeechRecognitionInternal(null, false);
                   stopPreciseGpsUpdates();
+                  if (activeInstance == this) activeInstance = null;
                   super.onDestroy();
               }
 
@@ -902,6 +914,30 @@ jobs:
                   @JavascriptInterface
                   public void showNotification(String title, String body) {
                       PrayerAlarmReceiver.showSystemNotification(context, title, body);
+                  }
+
+                  @JavascriptInterface
+                  public void playAdhanAudio(String audioFile) {
+                      if (audioFile == null || audioFile.trim().isEmpty()) return;
+                      Intent service = new Intent(context, AdhanPlaybackService.class);
+                      service.setAction(AdhanPlaybackService.ACTION_PLAY);
+                      service.putExtra("audioFile", audioFile);
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service);
+                          else context.startService(service);
+                      } catch (Exception error) {
+                          dispatchAdhanPlaybackState(false);
+                      }
+                  }
+
+                  @JavascriptInterface
+                  public void stopAdhan() {
+                      Intent service = new Intent(context, AdhanPlaybackService.class);
+                      service.setAction(AdhanPlaybackService.ACTION_STOP);
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service);
+                          else context.startService(service);
+                      } catch (Exception ignored) {}
                   }
 
                   @JavascriptInterface
@@ -1097,10 +1133,16 @@ jobs:
                       player.setOnCompletionListener(mp -> finishPlayback());
                       player.setOnErrorListener((mp, what, extra) -> { finishPlayback(); return true; });
                       player.prepare(); player.start();
+                      MainActivity.dispatchAdhanPlaybackState(true);
                   } catch (Exception e) { finishPlayback(); }
               }
 
-              private void finishPlayback() { stopPlayback(); stopForeground(true); stopSelf(); }
+              private void finishPlayback() {
+                  stopPlayback();
+                  MainActivity.dispatchAdhanPlaybackState(false);
+                  stopForeground(true);
+                  stopSelf();
+              }
               private void stopPlayback() {
                   if (player != null) {
                       try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) {}
