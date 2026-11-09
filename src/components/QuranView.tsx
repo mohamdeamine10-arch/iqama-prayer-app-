@@ -460,17 +460,19 @@ export const QuranView: React.FC = () => {
           {currentMushafPage !== null && (
             <QuranVoiceLocator
               page={currentMushafPage}
+              surahNumber={selectedSurah.number}
               ayahs={ayahs.filter((ayah) => ayah.page === currentMushafPage)}
               onMatches={setVoiceMatches}
               onSelectMatch={(match) => {
                 setVoiceMatches([match]);
+                setShowMushafPageImage(true);
                 const node = readerScrollRef.current?.querySelector(`[data-ayah-number="${match.ayahNumber}"]`) as HTMLElement | null;
                 node?.scrollIntoView({ block: 'center', behavior: 'smooth' });
               }}
             />
           )}
           {showMushafPageImage && currentMushafPage !== null && (
-            <QuranMushafPageImage page={currentMushafPage} />
+            <QuranMushafPageImage page={currentMushafPage} matches={voiceMatches} />
           )}
           {actionAyah && (
             <div className="fixed inset-0 z-[220] bg-black/70 flex items-end sm:items-center justify-center p-3" onClick={() => { setActionAyah(null); setTafsirText(null); }}>
