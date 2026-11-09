@@ -272,6 +272,8 @@ export default function App() {
     }
     const watchId = navigator.geolocation.watchPosition(
       (position) => {
+        // Ignore coarse network fixes: they can place a remote user in a nearby city.
+        if (!Number.isFinite(position.coords.accuracy) || position.coords.accuracy > 150) return;
         setLiveGpsFix({
           lat: position.coords.latitude,
           lng: position.coords.longitude,
@@ -279,8 +281,11 @@ export default function App() {
           timestamp: Date.now(),
         });
       },
-      () => setLiveGpsFix(null),
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+      () => {
+        // Keep the last verified fix until it expires; a transient provider error
+        // must not replace it with the prayer-time city coordinates.
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
   }, [shouldTrackMosqueLocation, gpsWatchNonce]);
