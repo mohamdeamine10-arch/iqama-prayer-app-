@@ -1,5 +1,4 @@
-import { POPULAR_CITIES, findCityById, getRecommendedMethodForCountry } from '../data/cities';
-import { City } from '../types';
+import { getRecommendedMethodForCountry } from '../data/cities';
 
 export interface LocationResult {
   lat: number;
@@ -9,32 +8,6 @@ export interface LocationResult {
   countryCode: string;
   source: 'gps' | 'network' | 'ip' | 'fallback';
   recommendedMethodId: string;
-}
-
-function haversineDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-export function findClosestCity(lat: number, lng: number): City {
-  let closest = POPULAR_CITIES[0];
-  let minDistance = Infinity;
-
-  for (const city of POPULAR_CITIES) {
-    const dist = haversineDistanceKm(lat, lng, city.lat, city.lng);
-    if (dist < minDistance) {
-      minDistance = dist;
-      closest = city;
-    }
-  }
-
-  return closest;
 }
 
 /**
@@ -81,64 +54,6 @@ export async function reverseGeocode(lat: number, lng: number): Promise<{ cityNa
 }
 
 /**
- * IP-based geolocation fallback when browser permissions are denied or in iframe sandboxes
- */
-async function fetchIpLocation(): Promise<LocationResult | null> {
-  const providers = [
-    {
-      url: 'https://ipwho.is/?lang=ar',
-      parser: (d: any) => ({
-        lat: d.latitude,
-        lng: d.longitude,
-        cityName: d.city || 'موقعي التلقائي',
-        countryName: d.country || '',
-        countryCode: (d.country_code || '').toUpperCase(),
-      }),
-    },
-    {
-      url: 'https://freeipapi.com/api/json',
-      parser: (d: any) => ({
-        lat: d.latitude,
-        lng: d.longitude,
-        cityName: d.cityName || 'موقعي التلقائي',
-        countryName: d.countryName || '',
-        countryCode: (d.countryCode || '').toUpperCase(),
-      }),
-    },
-  ];
-
-  for (const provider of providers) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
-      const res = await fetch(provider.url, { signal: controller.signal });
-      clearTimeout(timeout);
-
-      if (res.ok) {
-        const data = await res.json();
-        const parsed = provider.parser(data);
-        if (typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
-          const recommendedMethodId = getRecommendedMethodForCountry(parsed.countryCode, parsed.countryName);
-          return {
-            lat: parsed.lat,
-            lng: parsed.lng,
-            cityName: parsed.cityName,
-            countryName: parsed.countryName,
-            countryCode: parsed.countryCode,
-            source: 'ip',
-            recommendedMethodId,
-          };
-        }
-      }
-    } catch {
-      // try next
-    }
-  }
-
-  return null;
-}
-
-/**
  * Smart automatic location resolution:
  * 1. Checks and requests browser/device Geolocation
  * 2. If denied or in restricted iframe, smoothly falls back to IP geolocation
@@ -154,7 +69,7 @@ export async function getSmartUserLocation(): Promise<LocationResult> {
           reject,
           {
             enableHighAccuracy: true,
-            timeout: 15000,
+            timeout: 30000,
             maximumAge: 0,
           }
         );
