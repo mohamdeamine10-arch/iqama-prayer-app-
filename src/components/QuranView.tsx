@@ -16,7 +16,6 @@ export const QuranView: React.FC = () => {
   const [currentMushafPage, setCurrentMushafPage] = useState<number | null>(null);
   const [voiceMatches, setVoiceMatches] = useState<QuranWordMatch[]>([]);
   const readerScrollRef = useRef<HTMLDivElement | null>(null);
-  const previousMushafPageRef = useRef<number | null>(null);
   const pendingResumeAyah = useRef<number | null>(null);
   const [lastReadPosition, setLastReadPosition] = useState<{ surahNumber: number; ayahNumber: number } | null>(() => {
     try { const raw = localStorage.getItem('iqama_quran_last_position'); return raw ? JSON.parse(raw) : null; } catch { return null; }
@@ -24,13 +23,6 @@ export const QuranView: React.FC = () => {
   const [savedStopPosition, setSavedStopPosition] = useState<{ surahNumber: number; ayahNumber: number } | null>(() => {
     try { const raw = localStorage.getItem('iqama_quran_saved_stop'); return raw ? JSON.parse(raw) : null; } catch { return null; }
   });
-  useEffect(() => {
-    if (previousMushafPageRef.current !== null && previousMushafPageRef.current !== currentMushafPage) {
-      setVoiceMatches([]);
-    }
-    previousMushafPageRef.current = currentMushafPage;
-  }, [currentMushafPage]);
-
   const saveReadingPosition = (surahNumber: number, ayahNumber: number) => {
     const position = { surahNumber, ayahNumber };
     setLastReadPosition(position);
