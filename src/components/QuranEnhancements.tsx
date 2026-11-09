@@ -168,6 +168,10 @@ export const QuranOfflineDownload: React.FC = () => {
   };
 
   const cancelDownload = () => abortRef.current?.abort();
+  const firstSelectedPage = Number(startPage);
+  const lastSelectedPage = Number(endPage);
+  const validSelectedRange = Number.isInteger(firstSelectedPage) && Number.isInteger(lastSelectedPage) && firstSelectedPage >= 1 && lastSelectedPage <= 604 && firstSelectedPage <= lastSelectedPage;
+  const estimatedRangeMb = validSelectedRange ? (((lastSelectedPage - firstSelectedPage + 1) * 32) / 604).toFixed(1) : '—';
 
   return (
     <>
@@ -189,7 +193,7 @@ export const QuranOfflineDownload: React.FC = () => {
               <h3 className="text-base font-bold text-[#E5C358]">تحميل صفحات المصحف</h3>
               <button type="button" onClick={() => !isDownloading && setIsOpen(false)} disabled={isDownloading} className="rounded-lg p-2 text-[#D9CCA7]" aria-label="إغلاق"><X className="h-5 w-5" /></button>
             </header>
-            <p className="text-xs leading-6 text-[#D9CCA7]">حمّل المصحف كاملاً أو صفحات محددة. الصفحات المحمّلة تبقى على جهازك وتُفتح دون إنترنت. حجم النسخة الكاملة التقريبي 32 ميغابايت.</p>
+            <p className="text-xs leading-6 text-[#D9CCA7]">حمّل المصحف كاملاً أو صفحات محددة. الصفحات المحمّلة تبقى على جهازك وتُفتح دون إنترنت. الحجم التقريبي للنطاق المحدد: <strong>{estimatedRangeMb} MB</strong> (المصحف كاملاً نحو 32 MB).</p>
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1 text-xs text-[#D9CCA7]">من صفحة
                 <input type="number" min="1" max="604" value={startPage} disabled={isDownloading} onChange={(event) => setStartPage(event.target.value)} className="w-full rounded-lg border border-[#315342] bg-[#081812] p-2 text-sm text-white" />
@@ -215,7 +219,7 @@ export const QuranOfflineDownload: React.FC = () => {
               <button type="button" disabled={isDownloading} onClick={() => void downloadRange()} className="rounded-xl bg-[#D4AF37] px-3 py-3 text-xs font-bold text-[#07130F] disabled:opacity-50">بدء التحميل</button>
               <button type="button" disabled={isDownloading || savedPages.length === 0} onClick={async () => { if (window.confirm('هل تريد حذف جميع صفحات المصحف المحمّلة؟')) { await deleteCachedMushafPages(); await refreshSaved(); setMessage('تم حذف الصفحات المحمّلة من الجهاز.'); } }} className="rounded-xl border border-red-400/40 px-3 py-3 text-xs text-red-200 disabled:opacity-50">حذف المحمّل</button>
             </div>
-            <p className="text-[10px] leading-5 text-[#D9CCA7]/60">الصور: مشروع Quran-Images بترخيص MIT، مع الإبقاء على نسبة المصدر. يتطلب التحميل اتصالاً بالإنترنت.</p>
+            <p className="text-[10px] leading-5 text-[#D9CCA7]/60">الصور: مشروع Quran-Images بترخيص MIT، مع الإبقاء على نسبة المصدر. يتطلب التحميل اتصالاً بالإنترنت. <a href="/licenses/quran-images-MIT.txt" target="_blank" rel="noreferrer" className="text-[#E5C358] underline">عرض الترخيص</a></p>
           </section>
         </div>
       )}
