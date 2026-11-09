@@ -292,7 +292,7 @@ if "active = true;" not in service:
 
 if "private void stopPlayback() {\n        active = false;" not in service:
     anchor = "    private void stopPlayback() {\n        if (player != null) {"
-    replacement = "    private void stopPlayback() {\n        active = false;\n        abandonPlaybackAudioFocus();\n        if (player != null) {"
+    replacement = "    private void stopPlayback() {\n        active = false;\n        abandonPlaybackAudioFocus();\n        MainActivity.dispatchAdhanPlaybackState(false);\n        if (player != null) {"
     if anchor not in service:
         raise SystemExit("Could not locate Adhan service stop method.")
     service = service.replace(anchor, replacement, 1)
