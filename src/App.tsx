@@ -299,6 +299,8 @@ export default function App() {
       })
       .catch(() => {
         if (cancelled) return;
+        // Never keep mosque boundaries from the previous coordinates after a failed refresh.
+        setMosquesList([]);
         setMosqueDataReady(true);
       });
     return () => { cancelled = true; };
@@ -435,6 +437,9 @@ export default function App() {
   useEffect(() => {
     const native = (window as any).AndroidNative;
     if (!native?.syncMosqueGeofences) return;
+    // Do not send an empty, not-yet-loaded mosque list to Android: that would
+    // remove valid registrations and clear persisted manual-dismissal state.
+    if (preferences.autoSilent.enabled && !mosqueDataReady) return;
 
     const prayerTimestamps = new Set([
       ...prayerTimesData.prayers.filter((prayer) => prayer.isPrayer).map((prayer) => prayer.time.getTime()),
@@ -494,6 +499,7 @@ export default function App() {
     preferences.autoSilent.radiusMeters,
     preferences.customMosques,
     mosquesList,
+    mosqueDataReady,
     nativePrayerWindowsKey,
     nativeFuturePrayerTimes,
     geofenceSyncNonce,
