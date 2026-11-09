@@ -12,9 +12,11 @@ export interface QuranWordMatch {
 const DB_NAME = 'iqama-quran-offline-v1';
 const STORE_NAME = 'mushaf-pages';
 const PAGE_IMAGE_BASE = 'https://raw.githubusercontent.com/Miftah-Fentaw/Quran-Images/main/png';
+let databasePromise: Promise<IDBDatabase> | null = null;
 
 function openQuranPageDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  if (databasePromise) return databasePromise;
+  databasePromise = new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('التخزين المحلي غير متاح في هذا المتصفح.'));
       return;
@@ -26,9 +28,14 @@ function openQuranPageDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_NAME, { keyPath: 'page' });
       }
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error('تعذر فتح التخزين المحلي.'));
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => { db.close(); databasePromise = null; };
+      resolve(db);
+    };
+    request.onerror = () => { databasePromise = null; reject(request.error || new Error('تعذر فتح التخزين المحلي.')); };
   });
+  return databasePromise;
 }
 
 export async function getCachedMushafPage(page: number): Promise<Blob | null> {
@@ -39,8 +46,6 @@ export async function getCachedMushafPage(page: number): Promise<Blob | null> {
       request.onsuccess = () => resolve(request.result?.blob instanceof Blob ? request.result.blob : null);
       request.onerror = () => reject(request.error);
     });
-  } finally {
-    db.close();
   }
 }
 
@@ -54,8 +59,6 @@ async function saveMushafPage(page: number, blob: Blob): Promise<void> {
       tx.onerror = () => reject(tx.error || new Error('تعذر حفظ الصفحة.'));
       tx.onabort = () => reject(tx.error || new Error('تم إلغاء حفظ الصفحة.'));
     });
-  } finally {
-    db.close();
   }
 }
 
@@ -67,8 +70,6 @@ async function listCachedMushafPages(): Promise<number[]> {
       request.onsuccess = () => resolve((request.result as number[]).filter((page) => Number.isInteger(page)).sort((a, b) => a - b));
       request.onerror = () => reject(request.error);
     });
-  } finally {
-    db.close();
   }
 }
 
@@ -81,8 +82,6 @@ async function deleteCachedMushafPages(): Promise<void> {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error || new Error('تعذر حذف الصفحات.'));
     });
-  } finally {
-    db.close();
   }
 }
 
@@ -357,11 +356,10 @@ export const QuranVoiceLocator: React.FC<{
       recognition.interimResults = true;
       recognition.maxAlternatives = 3;
       recognition.onresult = (event: any) => {
-        let text = '';
-        for (let index = event.resultIndex; index < event.results.length; index += 1) {
-          const result = event.results[index];
-          if (result?.[0]?.transcript) text += ` ${result[0].transcript}`;
-        }
+        const text = Array.from(event.results as ArrayLike<any>)
+          .map((result: any) => result?.[0]?.transcript || '')
+          .filter(Boolean)
+          .join(' ');
         if (text.trim()) transcriptRef.current = text.trim();
       };
       recognition.onerror = (event: any) => {
