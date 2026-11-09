@@ -129,12 +129,27 @@ public final class MosqueGeofenceManager {
                 MosqueGeofenceReceiver.refreshSilentState(context);
                 return "NO_GEOFENCES";
             }
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                return "NEEDS_FINE_LOCATION_PERMISSION";
-            }
-            if (Build.VERSION.SDK_INT >= 29 &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                return "NEEDS_BACKGROUND_LOCATION_PERMISSION";
+            boolean hasFineLocation = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED;
+            boolean hasBackgroundLocation = Build.VERSION.SDK_INT < 29 ||
+                ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_BACKGROUND_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+
+            if (!hasFineLocation || !hasBackgroundLocation) {
+                // Permissions may be revoked while the app is in the background.
+                // Persist the latest user configuration, remove stale registrations,
+                // clear stale INSIDE state, and restore any ringer state owned by this feature.
+                prefs.edit().putString(CONFIG, config.toString()).apply();
+                GeofencingClient client = LocationServices.getGeofencingClient(context);
+                client.removeGeofences(geofencePendingIntent(context)).addOnCompleteListener(task -> {
+                    prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+                    MosqueGeofenceReceiver.refreshSilentState(context);
+                });
+                return !hasFineLocation
+                    ? "NEEDS_FINE_LOCATION_PERMISSION"
+                    : "NEEDS_BACKGROUND_LOCATION_PERMISSION";
             }
 
             List<Geofence> fences = new ArrayList<>();
@@ -173,7 +188,16 @@ public final class MosqueGeofenceManager {
                     .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER | GeofencingRequest.INITIAL_TRIGGER_DWELL)
                     .addGeofences(fences)
                     .build();
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                boolean fineStillGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED;
+                boolean backgroundStillGranted = Build.VERSION.SDK_INT < 29 ||
+                    ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.ACCESS_BACKGROUND_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED;
+                if (!fineStillGranted || !backgroundStillGranted) {
+                    prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+                    MosqueGeofenceReceiver.refreshSilentState(context);
                     if (pending != null) pending.finish();
                     return;
                 }
