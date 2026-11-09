@@ -19,6 +19,18 @@ const COORDINATE_SOURCE_WIDTH = 900;
 const COORDINATE_SOURCE_HEIGHT = 1437;
 interface QuranWordBox { x: number; y: number; w: number; h: number; }
 type QuranPageCoordinates = Record<string, { h?: QuranWordBox }>;
+
+function hasUsablePageCoordinates(value: unknown): value is QuranPageCoordinates {
+  if (!value || typeof value !== 'object') return false;
+  return Object.values(value as Record<string, { h?: QuranWordBox }>).some((entry) => {
+    const box = entry?.h;
+    return !!box &&
+      [box.x, box.y, box.w, box.h].every(Number.isFinite) &&
+      box.x >= 0 && box.y >= 0 && box.w > 0 && box.h > 0 &&
+      box.x + box.w <= COORDINATE_SOURCE_WIDTH + 2 &&
+      box.y + box.h <= COORDINATE_SOURCE_HEIGHT + 2;
+  });
+}
 let databasePromise: Promise<IDBDatabase> | null = null;
 
 function openQuranPageDb(): Promise<IDBDatabase> {
@@ -89,7 +101,7 @@ async function loadMushafPageCoordinates(page: number, signal?: AbortSignal): Pr
   });
   if (!response.ok) throw new Error(`تعذر تحميل إحداثيات الصفحة ${page} (HTTP ${response.status}).`);
   const payload = await response.json();
-  if (payload?.page !== page || !payload?.coords || typeof payload.coords !== 'object' || !Object.keys(payload.coords).length) {
+  if (payload?.page !== page || !hasUsablePageCoordinates(payload?.coords)) {
     throw new Error(`بيانات إحداثيات الصفحة ${page} غير مكتملة.`);
   }
   const coords = payload.coords as QuranPageCoordinates;
@@ -193,7 +205,7 @@ export const QuranOfflineDownload: React.FC = () => {
           if (!coordinatesResponse.ok) throw new Error(`إحداثيات الصفحة: HTTP ${coordinatesResponse.status}`);
           const [blob, coordinatePayload] = await Promise.all([imageResponse.blob(), coordinatesResponse.json()]);
           if (!blob.type.includes('image') || blob.size < 1000) throw new Error('ملف صورة غير صالح');
-          if (coordinatePayload?.page !== page || !coordinatePayload?.coords || typeof coordinatePayload.coords !== 'object' || !Object.keys(coordinatePayload.coords).length) {
+          if (coordinatePayload?.page !== page || !hasUsablePageCoordinates(coordinatePayload?.coords)) {
             throw new Error('بيانات إحداثيات الصفحة غير مكتملة');
           }
           await Promise.all([
@@ -464,6 +476,13 @@ export const QuranVoiceLocator: React.FC<{
     setSecondsLeft(0);
     try { recognitionRef.current?.stop(); } catch {}
   };
+
+  useEffect(() => {
+    if (activeRef.current) stopListening();
+    setMatches([]);
+    onMatchesRef.current([]);
+    setStatus('');
+  }, [page, surahNumber]);
 
   const startListening = () => {
     if (page == null || ayahs.length === 0) {
