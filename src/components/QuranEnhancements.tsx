@@ -1,0 +1,442 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Download, Mic, MicOff, Square, X, CheckCircle2, AlertCircle, Image as ImageIcon } from 'lucide-react';
+import type { Ayah } from '../types';
+
+export interface QuranWordMatch {
+  ayahNumber: number;
+  startWord: number;
+  endWord: number;
+  spokenText: string;
+}
+
+const DB_NAME = 'iqama-quran-offline-v1';
+const STORE_NAME = 'mushaf-pages';
+const PAGE_IMAGE_BASE = 'https://raw.githubusercontent.com/Miftah-Fentaw/Quran-Images/main/png';
+
+function openQuranPageDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('التخزين المحلي غير متاح في هذا المتصفح.'));
+      return;
+    }
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: 'page' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('تعذر فتح التخزين المحلي.'));
+  });
+}
+
+export async function getCachedMushafPage(page: number): Promise<Blob | null> {
+  const db = await openQuranPageDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(page);
+      request.onsuccess = () => resolve(request.result?.blob instanceof Blob ? request.result.blob : null);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function saveMushafPage(page: number, blob: Blob): Promise<void> {
+  const db = await openQuranPageDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put({ page, blob, savedAt: Date.now(), source: 'Miftah-Fentaw/Quran-Images' });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('تعذر حفظ الصفحة.'));
+      tx.onabort = () => reject(tx.error || new Error('تم إلغاء حفظ الصفحة.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function listCachedMushafPages(): Promise<number[]> {
+  const db = await openQuranPageDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAllKeys();
+      request.onsuccess = () => resolve((request.result as number[]).filter((page) => Number.isInteger(page)).sort((a, b) => a - b));
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function deleteCachedMushafPages(): Promise<void> {
+  const db = await openQuranPageDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('تعذر حذف الصفحات.'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export function normalizeQuranArabic(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/\u0640/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/[ؤئ]/g, 'ء')
+    .replace(/ى/g, 'ي')
+    .replace(/[،؛:,.!?؟۞۩ـ]/g, '')
+    .trim();
+}
+
+export const QuranOfflineDownload: React.FC = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [startPage, setStartPage] = useState('1');
+  const [endPage, setEndPage] = useState('604');
+  const [savedPages, setSavedPages] = useState<number[]>([]);
+  const [completed, setCompleted] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const abortRef = useRef<AbortController | null>(null);
+
+  const refreshSaved = async () => {
+    try { setSavedPages(await listCachedMushafPages()); } catch { setSavedPages([]); }
+  };
+
+  useEffect(() => { void refreshSaved(); }, []);
+
+  useEffect(() => () => { abortRef.current?.abort(); }, []);
+
+  const downloadRange = async () => {
+    const first = Number(startPage);
+    const last = Number(endPage);
+    if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last > 604 || first > last) {
+      setError('أدخل نطاقاً صحيحاً من 1 إلى 604.');
+      return;
+    }
+    setError('');
+    setMessage('');
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setIsDownloading(true);
+    setCompleted(0);
+    setTotal(last - first + 1);
+    let finished = 0;
+    let nextPage = first;
+    let failed: number[] = [];
+
+    const worker = async () => {
+      while (!controller.signal.aborted) {
+        const page = nextPage++;
+        if (page > last) return;
+        try {
+          const response = await fetch(`${PAGE_IMAGE_BASE}/${page}.png`, { signal: controller.signal, cache: 'no-store' });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const blob = await response.blob();
+          if (!blob.type.includes('image') || blob.size < 1000) throw new Error('ملف صورة غير صالح');
+          await saveMushafPage(page, blob);
+        } catch (reason) {
+          if (controller.signal.aborted) return;
+          failed.push(page);
+        } finally {
+          finished += 1;
+          setCompleted(finished);
+        }
+      }
+    };
+
+    try {
+      await Promise.all([worker(), worker(), worker()]);
+      await refreshSaved();
+      if (controller.signal.aborted) {
+        setMessage(`تم إيقاف التحميل. اكتمل حفظ ${finished - failed.length} صفحة من هذا الطلب.`);
+      } else if (failed.length) {
+        setError(`تعذر تحميل الصفحات التالية: ${failed.slice(0, 20).join('، ')}${failed.length > 20 ? '…' : ''}. يمكنك إعادة المحاولة.`);
+      } else {
+        setMessage(`اكتمل تحميل ${finished} صفحة وحُفظت للاستخدام دون إنترنت.`);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'حدث خطأ أثناء التحميل.');
+    } finally {
+      setIsDownloading(false);
+      abortRef.current = null;
+    }
+  };
+
+  const cancelDownload = () => abortRef.current?.abort();
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => { setIsOpen(true); setError(''); setMessage(''); void refreshSaved(); }}
+        className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF37]/50 bg-[#143327] px-3 py-2 text-xs font-bold text-[#E5C358]"
+        aria-label="تحميل صفحات المصحف"
+        title="تحميل صفحات المصحف للاستخدام دون إنترنت"
+      >
+        <Download className="h-4 w-4" />
+        <span>تحميل المصحف</span>
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-[260] flex items-end justify-center bg-black/75 p-3 sm:items-center" onClick={() => !isDownloading && setIsOpen(false)}>
+          <section className="w-full max-w-md space-y-4 rounded-2xl border border-[#D4AF37]/50 bg-[#0D221A] p-4 text-[#FAF8F5]" dir="rtl" onClick={(event) => event.stopPropagation()}>
+            <header className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#E5C358]">تحميل صفحات المصحف</h3>
+              <button type="button" onClick={() => !isDownloading && setIsOpen(false)} disabled={isDownloading} className="rounded-lg p-2 text-[#D9CCA7]" aria-label="إغلاق"><X className="h-5 w-5" /></button>
+            </header>
+            <p className="text-xs leading-6 text-[#D9CCA7]">حمّل المصحف كاملاً أو صفحات محددة. الصفحات المحمّلة تبقى على جهازك وتُفتح دون إنترنت. حجم النسخة الكاملة التقريبي 32 ميغابايت.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1 text-xs text-[#D9CCA7]">من صفحة
+                <input type="number" min="1" max="604" value={startPage} disabled={isDownloading} onChange={(event) => setStartPage(event.target.value)} className="w-full rounded-lg border border-[#315342] bg-[#081812] p-2 text-sm text-white" />
+              </label>
+              <label className="space-y-1 text-xs text-[#D9CCA7]">إلى صفحة
+                <input type="number" min="1" max="604" value={endPage} disabled={isDownloading} onChange={(event) => setEndPage(event.target.value)} className="w-full rounded-lg border border-[#315342] bg-[#081812] p-2 text-sm text-white" />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#D9CCA7]">
+              <span>المحفوظ: {savedPages.length} / 604 صفحة</span>
+              <button type="button" disabled={isDownloading} onClick={() => { setStartPage('1'); setEndPage('604'); }} className="text-[#E5C358] underline">تحديد المصحف كاملاً</button>
+            </div>
+            {isDownloading && (
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs"><span>جاري التحميل…</span><span dir="ltr">{completed}/{total}</span></div>
+                <div className="h-2 overflow-hidden rounded-full bg-[#07130F]"><div className="h-full rounded-full bg-[#D4AF37] transition-all" style={{ width: `${total ? (completed / total) * 100 : 0}%` }} /></div>
+                <button type="button" onClick={cancelDownload} className="w-full rounded-xl border border-red-400/40 py-2 text-xs text-red-300">إيقاف التحميل</button>
+              </div>
+            )}
+            {message && <p className="flex items-center gap-2 rounded-lg bg-[#143327] p-2 text-xs text-emerald-300"><CheckCircle2 className="h-4 w-4 shrink-0" />{message}</p>}
+            {error && <p className="flex items-start gap-2 rounded-lg bg-red-950/40 p-2 text-xs leading-5 text-red-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" disabled={isDownloading} onClick={() => void downloadRange()} className="rounded-xl bg-[#D4AF37] px-3 py-3 text-xs font-bold text-[#07130F] disabled:opacity-50">بدء التحميل</button>
+              <button type="button" disabled={isDownloading || savedPages.length === 0} onClick={async () => { if (window.confirm('هل تريد حذف جميع صفحات المصحف المحمّلة؟')) { await deleteCachedMushafPages(); await refreshSaved(); setMessage('تم حذف الصفحات المحمّلة من الجهاز.'); } }} className="rounded-xl border border-red-400/40 px-3 py-3 text-xs text-red-200 disabled:opacity-50">حذف المحمّل</button>
+            </div>
+            <p className="text-[10px] leading-5 text-[#D9CCA7]/60">الصور: مشروع Quran-Images بترخيص MIT، مع الإبقاء على نسبة المصدر. يتطلب التحميل اتصالاً بالإنترنت.</p>
+          </section>
+        </div>
+      )}
+    </>
+  );
+};
+
+export const QuranMushafPageImage: React.FC<{ page: number }> = ({ page }) => {
+  const [src, setSrc] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    setLoadError(false);
+    setSrc('');
+    void getCachedMushafPage(page).then((blob) => {
+      if (!active) return;
+      if (blob) {
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      } else {
+        setSrc(`${PAGE_IMAGE_BASE}/${page}.png`);
+      }
+    }).catch(() => {
+      if (active) setSrc(`${PAGE_IMAGE_BASE}/${page}.png`);
+    });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [page]);
+
+  return (
+    <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#F7F0DF] p-2">
+      {src && !loadError ? (
+        <img src={src} alt={`صفحة ${page} من مصحف المدينة`} onError={() => setLoadError(true)} className="mx-auto h-auto max-h-[75vh] w-full object-contain" />
+      ) : (
+        <div className="flex min-h-48 flex-col items-center justify-center gap-2 text-center text-sm text-[#665A43]">
+          <ImageIcon className="h-8 w-8" />
+          <span>{loadError ? 'تعذر عرض صورة الصفحة. تحقق من الاتصال أو حمّل الصفحة أولاً.' : 'جاري تجهيز الصفحة…'}</span>
+        </div>
+      )}
+      <p className="pt-2 text-center text-xs text-[#665A43]">صفحة {page} · مصحف المدينة النبوية</p>
+    </div>
+  );
+};
+
+export const QuranVoiceLocator: React.FC<{
+  page: number | null;
+  ayahs: Ayah[];
+  onMatches: (matches: QuranWordMatch[]) => void;
+  onSelectMatch: (match: QuranWordMatch) => void;
+}> = ({ page, ayahs, onMatches, onSelectMatch }) => {
+  const [duration, setDuration] = useState<5 | 10>(10);
+  const [isListening, setIsListening] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [status, setStatus] = useState('');
+  const [matches, setMatches] = useState<QuranWordMatch[]>([]);
+  const recognitionRef = useRef<any>(null);
+  const transcriptRef = useRef('');
+  const timerRef = useRef<number | null>(null);
+  const ayahsRef = useRef(ayahs);
+  const activeRef = useRef(false);
+  const pageRef = useRef(page);
+  const onMatchesRef = useRef(onMatches);
+  const onSelectRef = useRef(onSelectMatch);
+
+  useEffect(() => { ayahsRef.current = ayahs; }, [ayahs]);
+  useEffect(() => { pageRef.current = page; }, [page]);
+  useEffect(() => { onMatchesRef.current = onMatches; }, [onMatches]);
+  useEffect(() => { onSelectRef.current = onSelectMatch; }, [onSelectMatch]);
+
+  const clearTimer = () => {
+    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    timerRef.current = null;
+  };
+
+  const locateTranscript = (transcript: string) => {
+    const queryWords = normalizeQuranArabic(transcript).split(/\s+/).filter(Boolean);
+    if (!queryWords.length) {
+      setStatus('لم ألتقط كلمات واضحة. حاول مرة أخرى.');
+      return;
+    }
+    const found: QuranWordMatch[] = [];
+    for (const ayah of ayahsRef.current) {
+      if (ayah.page !== pageRef.current) continue;
+      const words = ayah.textAr.split(/\s+/).filter(Boolean);
+      const normalizedWords = words.map(normalizeQuranArabic);
+      for (let start = 0; start <= normalizedWords.length - queryWords.length; start += 1) {
+        const same = queryWords.every((word, offset) => normalizedWords[start + offset] === word);
+        if (same) found.push({ ayahNumber: ayah.numberInSurah, startWord: start, endWord: start + queryWords.length - 1, spokenText: transcript.trim() });
+      }
+    }
+    setMatches(found);
+    onMatchesRef.current(found);
+    if (!found.length) {
+      setStatus(`لم أجد «${transcript.trim()}» في الصفحة ${pageRef.current ?? 'الحالية'} فقط. لم أبحث في صفحات أخرى.`);
+    } else if (found.length === 1) {
+      setStatus(`تم العثور على الموضع في الآية ${found[0].ayahNumber} من الصفحة الحالية.`);
+      onSelectRef.current(found[0]);
+    } else {
+      setStatus(`وجدت ${found.length} مواضع متشابهة في الصفحة نفسها. اختر الموضع الصحيح.`);
+    }
+  };
+
+  const stopListening = () => {
+    clearTimer();
+    activeRef.current = false;
+    setIsListening(false);
+    setSecondsLeft(0);
+    try { recognitionRef.current?.stop(); } catch {}
+  };
+
+  const startListening = () => {
+    const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) {
+      setStatus('التعرف الصوتي غير مدعوم في هذا الجهاز أو المتصفح.');
+      return;
+    }
+    if (page == null || ayahs.length === 0) {
+      setStatus('لم تكتمل بيانات الصفحة الحالية بعد. انتظر تحميل الآيات ثم أعد المحاولة.');
+      return;
+    }
+    try {
+      clearTimer();
+      setMatches([]);
+      onMatches([]);
+      transcriptRef.current = '';
+      const recognition = new SpeechRecognitionCtor();
+      recognition.lang = 'ar-SA';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 3;
+      recognition.onresult = (event: any) => {
+        let text = '';
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          const result = event.results[index];
+          if (result?.[0]?.transcript) text += ` ${result[0].transcript}`;
+        }
+        if (text.trim()) transcriptRef.current = text.trim();
+      };
+      recognition.onerror = (event: any) => {
+        if (event?.error === 'not-allowed' || event?.error === 'service-not-allowed') setStatus('لم يُسمح باستخدام الميكروفون. امنح التطبيق إذن الميكروفون ثم حاول.');
+        else if (event?.error !== 'aborted' && event?.error !== 'no-speech') setStatus('حدث خطأ في الاستماع الصوتي. حاول مرة أخرى.');
+        clearTimer();
+        activeRef.current = false;
+        setIsListening(false);
+      };
+      recognition.onend = () => {
+        clearTimer();
+        activeRef.current = false;
+        setIsListening(false);
+        setSecondsLeft(0);
+        if (transcriptRef.current.trim()) locateTranscript(transcriptRef.current);
+        else setStatus('انتهى الاستماع دون التقاط كلمات. حاول مرة أخرى.');
+      };
+      recognitionRef.current = recognition;
+      recognition.start();
+      activeRef.current = true;
+      setIsListening(true);
+      setSecondsLeft(duration);
+      setStatus(`استمع الآن… البحث سيكون في الصفحة ${page} فقط.`);
+      const startedAt = Date.now();
+      timerRef.current = window.setInterval(() => {
+        const remaining = Math.max(0, duration - Math.floor((Date.now() - startedAt) / 1000));
+        setSecondsLeft(remaining);
+        if (remaining <= 0 && activeRef.current) {
+          activeRef.current = false;
+          clearTimer();
+          try { recognition.stop(); } catch {}
+        }
+      }, 200);
+    } catch {
+      clearTimer();
+      activeRef.current = false;
+      setIsListening(false);
+      setStatus('تعذر تشغيل الميكروفون. تحقق من إذن الصوت ثم حاول.');
+    }
+  };
+
+  useEffect(() => () => {
+    clearTimer();
+    activeRef.current = false;
+    try { recognitionRef.current?.abort?.(); } catch {}
+  }, []);
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-[#D4AF37]/40 bg-[#0D221A] p-3" dir="rtl">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h4 className="text-sm font-bold text-[#E5C358]">أين توقفت؟</h4>
+          <p className="mt-1 text-[10px] text-[#D9CCA7]/70">استماع يدوي عند الضغط فقط · البحث في الصفحة {page ?? '—'} حصراً</p>
+        </div>
+        <div className="flex items-center gap-1 rounded-lg bg-[#081812] p-1">
+          <button type="button" disabled={isListening} onClick={() => setDuration(5)} className={`rounded-md px-2 py-1 text-xs ${duration === 5 ? 'bg-[#D4AF37] font-bold text-[#07130F]' : 'text-[#D9CCA7]'}`}>5 ث</button>
+          <button type="button" disabled={isListening} onClick={() => setDuration(10)} className={`rounded-md px-2 py-1 text-xs ${duration === 10 ? 'bg-[#D4AF37] font-bold text-[#07130F]' : 'text-[#D9CCA7]'}`}>10 ث</button>
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={isListening ? stopListening : startListening} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold ${isListening ? 'bg-red-500/15 text-red-200 ring-1 ring-red-400/50' : 'bg-[#D4AF37] text-[#07130F]'}`}>
+          {isListening ? <><Square className="h-4 w-4" /> إيقاف الاستماع ({secondsLeft})</> : <><Mic className="h-5 w-5" /> اضغط لبدء الاستماع</>}
+        </button>
+        {isListening && <span className="animate-pulse text-red-300"><MicOff className="h-5 w-5" /></span>}
+      </div>
+      {status && <p className="text-xs leading-6 text-[#D9CCA7]" aria-live="polite">{status}</p>}
+      {matches.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {matches.map((match, index) => (
+            <button key={`${match.ayahNumber}-${match.startWord}-${index}`} type="button" onClick={() => onSelectMatch(match)} className="rounded-lg border border-[#D4AF37]/50 px-3 py-2 text-xs text-[#E5C358]">
+              الآية {match.ayahNumber} · الموضع {index + 1}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};
