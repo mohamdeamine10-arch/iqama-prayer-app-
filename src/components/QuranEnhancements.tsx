@@ -555,7 +555,19 @@ export const QuranVoiceLocator: React.FC<{
         nativeResultHandlerRef.current = null;
         recognitionRef.current = null;
         if (detail.error) {
-          setStatus(detail.error === 'microphone-permission-denied' ? 'رفضت إذن الميكروفون. يمكنك السماح به من إعدادات التطبيق ثم المحاولة.' : 'تعذر التعرف على الصوت. تحقق من خدمة التعرف الصوتي وحاول مجدداً.');
+          if (detail.error === 'microphone-permission-denied') {
+            setStatus('رفضت إذن الميكروفون. يمكنك السماح به من إعدادات التطبيق ثم المحاولة.');
+          } else if (detail.error === 'speech-cancelled-background') {
+            setStatus('تم إيقاف الاستماع عند مغادرة التطبيق.');
+          } else if (detail.error === 'speech-cancelled') {
+            setStatus('تم إيقاف الاستماع.');
+          } else if (detail.error === 'speech-timeout') {
+            setStatus('انتهت مدة الاستماع. حاول مرة أخرى.');
+          } else if (detail.error === 'speech-result-timeout') {
+            setStatus('لم تصل نتيجة التعرف الصوتي في الوقت المحدد. حاول مرة أخرى.');
+          } else {
+            setStatus('تعذر التعرف على الصوت. تحقق من خدمة التعرف الصوتي وحاول مجدداً.');
+          }
         } else if (detail.transcript?.trim()) {
           locateTranscript(detail.transcript);
         } else {
@@ -567,7 +579,10 @@ export const QuranVoiceLocator: React.FC<{
       recognitionRef.current = {
         native: true,
         stop: () => nativeBridge.stopQuranSpeechRecognition(),
-        cancel: () => nativeBridge.cancelQuranSpeechRecognition?.() ?? nativeBridge.stopQuranSpeechRecognition(),
+        cancel: () => {
+          if (typeof nativeBridge.cancelQuranSpeechRecognition === 'function') nativeBridge.cancelQuranSpeechRecognition();
+          else nativeBridge.stopQuranSpeechRecognition();
+        },
       };
       activeRef.current = true;
       setIsListening(true);
