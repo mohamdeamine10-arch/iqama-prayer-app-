@@ -31,11 +31,18 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
   const [hasParking, setHasParking] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
+  const [gpsLocationConfirmed, setGpsLocationConfirmed] = useState(false);
+  const [latitudeEdited, setLatitudeEdited] = useState(false);
+  const [longitudeEdited, setLongitudeEdited] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setLat(defaultLat.toFixed(5));
       setLng(defaultLng.toFixed(5));
+      setGpsLocationConfirmed(false);
+      setLatitudeEdited(false);
+      setLongitudeEdited(false);
+      setLocationMessage('الإحداثيات المبدئية قد تكون إحداثيات المدينة وليست موقعك الحالي. اضغط «استخدام موقعي الحالي الآن» أو أدخل الإحداثيين يدوياً.');
     }
   }, [isOpen, defaultLat, defaultLng]);
 
@@ -53,6 +60,9 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
       }
       setLat(latitude.toFixed(6));
       setLng(longitude.toFixed(6));
+      setGpsLocationConfirmed(true);
+      setLatitudeEdited(false);
+      setLongitudeEdited(false);
       setLocationMessage(`تم تحديد موقع GPS بدقة تقريبية ±${Math.round(accuracy)} متر.`);
       onCurrentLocationDetected(latitude, longitude, accuracy);
       triggerHaptic('tap');
@@ -67,7 +77,13 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
     const latNum = parseFloat(lat);
     const lngNum = parseFloat(lng);
 
-    if (!nameAr.trim() || isNaN(latNum) || isNaN(lngNum)) {
+    if (!nameAr.trim() || !Number.isFinite(latNum) || !Number.isFinite(lngNum) ||
+        latNum < -90 || latNum > 90 || lngNum < -180 || lngNum > 180) {
+      setLocationMessage('تحقق من صحة خط العرض وخط الطول.');
+      return;
+    }
+    if (!gpsLocationConfirmed && !(latitudeEdited && longitudeEdited)) {
+      setLocationMessage('لم يتم تأكيد موقع هذا المصلى. اضغط «استخدام موقعي الحالي الآن» لالتقاط GPS دقيق، أو أدخل خط العرض وخط الطول يدوياً قبل الحفظ.');
       return;
     }
 
@@ -153,7 +169,7 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
                   step="any"
                   required
                   value={lat}
-                  onChange={(e) => setLat(e.target.value)}
+                  onChange={(e) => { setLat(e.target.value); setLatitudeEdited(true); setGpsLocationConfirmed(false); }}
                   className="w-full px-3 py-2 rounded-xl bg-[#081812] border border-[#1C4233] text-[#FAF8F5] font-mono tabular-nums text-xs"
                 />
               </div>
@@ -164,7 +180,7 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
                   step="any"
                   required
                   value={lng}
-                  onChange={(e) => setLng(e.target.value)}
+                  onChange={(e) => { setLng(e.target.value); setLongitudeEdited(true); setGpsLocationConfirmed(false); }}
                   className="w-full px-3 py-2 rounded-xl bg-[#081812] border border-[#1C4233] text-[#FAF8F5] font-mono tabular-nums text-xs"
                 />
               </div>
