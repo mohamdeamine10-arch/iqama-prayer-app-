@@ -931,16 +931,6 @@ jobs:
                   }
 
                   @JavascriptInterface
-                  public void stopAdhan() {
-                      Intent service = new Intent(context, AdhanPlaybackService.class);
-                      service.setAction(AdhanPlaybackService.ACTION_STOP);
-                      try {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(service);
-                          else context.startService(service);
-                      } catch (Exception ignored) {}
-                  }
-
-                  @JavascriptInterface
                   public boolean hasDndPermission() {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                           NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
