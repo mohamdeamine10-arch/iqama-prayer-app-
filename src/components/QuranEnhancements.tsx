@@ -415,6 +415,7 @@ export const QuranVoiceLocator: React.FC<{
   const onMatchesRef = useRef(onMatches);
   const onSelectRef = useRef(onSelectMatch);
   const nativeResultHandlerRef = useRef<((event: Event) => void) | null>(null);
+  const ignoreNextRecognitionResultRef = useRef(false);
 
   useEffect(() => { ayahsRef.current = ayahs; }, [ayahs]);
   useEffect(() => { pageRef.current = page; }, [page]);
@@ -480,7 +481,14 @@ export const QuranVoiceLocator: React.FC<{
   };
 
   useEffect(() => {
-    if (activeRef.current) stopListening();
+    if (activeRef.current) {
+      ignoreNextRecognitionResultRef.current = true;
+      if (nativeResultHandlerRef.current) {
+        window.removeEventListener('iqama:quran-speech-result', nativeResultHandlerRef.current);
+        nativeResultHandlerRef.current = null;
+      }
+      stopListening();
+    }
     setMatches([]);
     onMatchesRef.current([]);
     setStatus('');
@@ -491,6 +499,7 @@ export const QuranVoiceLocator: React.FC<{
       setStatus('لم تكتمل بيانات الصفحة الحالية بعد. انتظر تحميل الآيات ثم أعد المحاولة.');
       return;
     }
+    ignoreNextRecognitionResultRef.current = false;
     searchPageRef.current = page;
     searchSurahNumberRef.current = surahNumber;
     searchAyahsRef.current = ayahs.filter((ayah) => ayah.page === page);
@@ -585,6 +594,11 @@ export const QuranVoiceLocator: React.FC<{
         activeRef.current = false;
         setIsListening(false);
         setSecondsLeft(0);
+        if (ignoreNextRecognitionResultRef.current) {
+          ignoreNextRecognitionResultRef.current = false;
+          transcriptRef.current = '';
+          return;
+        }
         if (transcriptRef.current.trim()) locateTranscript(transcriptRef.current);
         else setStatus('انتهى الاستماع دون التقاط كلمات. حاول مرة أخرى.');
       };
