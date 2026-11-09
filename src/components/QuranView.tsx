@@ -472,8 +472,6 @@ export const QuranView: React.FC = () => {
           </div>
 
           <QuranVoiceLocator
-              page={currentMushafPage}
-              surahNumber={selectedSurah.number}
               onMatches={setVoiceMatches}
               onSelectMatch={(match) => {
                 setVoiceMatches([match]);
