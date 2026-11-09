@@ -758,7 +758,7 @@ export const QuranVoiceLocator: React.FC<{
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={isListening ? stopListening : startListening} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold ${isListening ? 'bg-red-500/15 text-red-200 ring-1 ring-red-400/50' : 'bg-[#D4AF37] text-[#07130F]'}`}>
+        <button type="button" data-quran-voice-trigger="true" onClick={isListening ? stopListening : startListening} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold ${isListening ? 'bg-red-500/15 text-red-200 ring-1 ring-red-400/50' : 'bg-[#D4AF37] text-[#07130F]'}`}>
           {isListening ? <><Square className="h-4 w-4" /> إيقاف الاستماع ({secondsLeft})</> : <><Mic className="h-5 w-5" /> اضغط لبدء الاستماع</>}
         </button>
         {isListening && <span className="animate-pulse text-red-300"><MicOff className="h-5 w-5" /></span>}
