@@ -502,10 +502,9 @@ export const QuranOfflinePageBrowser: React.FC = () => {
 export const QuranVoiceLocator: React.FC<{
   page: number | null;
   surahNumber: number;
-  allAyahs: QuranSearchAyah[];
   onMatches: (matches: QuranWordMatch[]) => void;
   onSelectMatch: (match: QuranWordMatch) => void;
-}> = ({ page, surahNumber, allAyahs, onMatches, onSelectMatch }) => {
+}> = ({ page, surahNumber, onMatches, onSelectMatch }) => {
   const [duration, setDuration] = useState<20 | 30>(30);
   const [isCorpusReady, setIsCorpusReady] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -518,13 +517,12 @@ export const QuranVoiceLocator: React.FC<{
   const timerRef = useRef<number | null>(null);
   const activeRef = useRef(false);
   const pageRef = useRef(page);
-  const searchAyahsRef = useRef<QuranSearchAyah[]>(allAyahs);
+  const searchAyahsRef = useRef<QuranSearchAyah[]>([]);
   const onMatchesRef = useRef(onMatches);
   const onSelectRef = useRef(onSelectMatch);
   const nativeResultHandlerRef = useRef<((event: Event) => void) | null>(null);
   const ignoreNextRecognitionResultRef = useRef(false);
 
-  useEffect(() => { searchAyahsRef.current = allAyahs; }, [allAyahs]);
   useEffect(() => { pageRef.current = page; }, [page]);
   useEffect(() => {
     let active = true;
