@@ -510,6 +510,7 @@ export default function App() {
   const dndPromptedRef = useRef(false);
   // Manual cancellation stays in effect until the user leaves this mosque/prayer window.
   const manualSilentDismissedRef = useRef(false);
+  const nativeDismissalClearedOutsideRef = useRef(false);
   const [manualSilentDismissed, setManualSilentDismissed] = useState(false);
 
   const handleCancelMosqueSilent = () => {
@@ -544,9 +545,20 @@ export default function App() {
   useEffect(() => {
     const native = (window as any).AndroidNative;
     // A missing/low-accuracy GPS fix is unknown, not proof that the user left.
-    if (geofenceEvaluationReady && !stableGeofenceStatus.shouldSilence) {
+    if (stableGeofenceStatus.shouldSilence) {
+      nativeDismissalClearedOutsideRef.current = false;
+    } else if (geofenceEvaluationReady) {
       manualSilentDismissedRef.current = false;
       setManualSilentDismissed(false);
+      // A verified GPS position outside every eligible mosque ends the persisted
+      // manual override, including after a reboot with no initial ENTER event.
+      if (!nativeDismissalClearedOutsideRef.current &&
+          typeof native?.clearMosqueSilentDismissal === 'function') {
+        try {
+          native.clearMosqueSilentDismissal();
+          nativeDismissalClearedOutsideRef.current = true;
+        } catch {}
+      }
     }
     // Restore the persisted native override after an app restart or WebView recreation.
     let nativeManualDismissed = false;
