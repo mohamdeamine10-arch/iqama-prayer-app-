@@ -153,7 +153,7 @@ export const QuranView: React.FC = () => {
       if (res.ok) {
         const data = await res.json();
         if (data.data && Array.isArray(data.data.ayahs) && data.data.ayahs.length === surah.numberOfAyahs) {
-          const mapped: Ayah[] = data.data.ayahs.map((a: { number: number; numberInSurah: number; text: string; juz?: number; hizbQuarter?: number }) => ({
+          const mapped: Ayah[] = data.data.ayahs.map((a: { number: number; numberInSurah: number; text: string; juz?: number; hizbQuarter?: number; page?: number }) => ({
             number: a.number,
             numberInSurah: a.numberInSurah,
             textAr: a.text,
