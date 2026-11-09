@@ -474,6 +474,7 @@ export const QuranVoiceLocator: React.FC<{
 }> = ({ page, surahNumber, ayahs, onMatches, onSelectMatch }) => {
   const [duration, setDuration] = useState<5 | 10>(10);
   const [isListening, setIsListening] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [status, setStatus] = useState('');
   const [matches, setMatches] = useState<QuranWordMatch[]>([]);
@@ -607,6 +608,7 @@ export const QuranVoiceLocator: React.FC<{
         const detail = (event as CustomEvent).detail || {};
         if (detail.status === 'ready') {
           setStatus(`استمع الآن… البحث سيكون في الصفحة ${pageRef.current} فقط.`);
+          setIsStarting(false);
           setIsListening(true);
           setSecondsLeft(duration);
           const startedAt = Date.now();
@@ -622,7 +624,12 @@ export const QuranVoiceLocator: React.FC<{
           }, 200);
           return;
         }
+        if (detail.status === 'partial') {
+          if (detail.transcript?.trim()) setStatus('تم التقاط صوتك، جارٍ تحديد موضع القراءة…');
+          return;
+        }
         if (detail.status !== 'result' && detail.status !== 'error') return;
+        setIsStarting(false);
         clearTimer();
         activeRef.current = false;
         setIsListening(false);
@@ -661,9 +668,10 @@ export const QuranVoiceLocator: React.FC<{
         },
       };
       activeRef.current = true;
-      setIsListening(true);
+      setIsListening(false);
+      setIsStarting(true);
       setSecondsLeft(0);
-      setStatus('بانتظار إذن الميكروفون وبدء الاستماع…');
+      setStatus('بانتظار إذن الميكروفون وبدء تشغيل خدمة التعرف…');
       try { nativeBridge.startQuranSpeechRecognition(duration); }
       catch {
         window.removeEventListener('iqama:quran-speech-result', nativeHandler);
@@ -671,6 +679,7 @@ export const QuranVoiceLocator: React.FC<{
         recognitionRef.current = null;
         activeRef.current = false;
         setIsListening(false);
+        setIsStarting(false);
         setStatus('تعذر تشغيل ميكروفون Android.');
       }
       return;
@@ -758,8 +767,8 @@ export const QuranVoiceLocator: React.FC<{
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" data-quran-voice-trigger="true" onClick={isListening ? stopListening : startListening} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold ${isListening ? 'bg-red-500/15 text-red-200 ring-1 ring-red-400/50' : 'bg-[#D4AF37] text-[#07130F]'}`}>
-          {isListening ? <><Square className="h-4 w-4" /> إيقاف الاستماع ({secondsLeft})</> : <><Mic className="h-5 w-5" /> اضغط لبدء الاستماع</>}
+        <button type="button" data-quran-voice-trigger="true" disabled={isStarting} onClick={isListening ? stopListening : startListening} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold ${isListening ? 'bg-red-500/15 text-red-200 ring-1 ring-red-400/50' : 'bg-[#D4AF37] text-[#07130F]'} ${isStarting ? 'opacity-70' : ''}`}>
+          {isStarting ? 'جارٍ تشغيل الاستماع…' : isListening ? <><Square className="h-4 w-4" /> إيقاف الاستماع ({secondsLeft})</> : <><Mic className="h-5 w-5" /> اضغط لبدء الاستماع</>}
         </button>
         {isListening && <span className="animate-pulse text-red-300"><MicOff className="h-5 w-5" /></span>}
       </div>
