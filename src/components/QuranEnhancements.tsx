@@ -120,10 +120,12 @@ async function listCachedMushafPages(): Promise<number[]> {
 async function deleteCachedMushafPages(): Promise<void> {
   const db = await openQuranPageDb();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const tx = db.transaction([STORE_NAME, COORDINATES_STORE_NAME], 'readwrite');
     tx.objectStore(STORE_NAME).clear();
+    tx.objectStore(COORDINATES_STORE_NAME).clear();
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error('تعذر حذف الصفحات.'));
+    tx.onerror = () => reject(tx.error || new Error('تعذر حذف الصفحات وبيانات تحديد الكلمات.'));
+    tx.onabort = () => reject(tx.error || new Error('تم إلغاء حذف الصفحات.'));
   });
 }
 
@@ -278,7 +280,7 @@ export const QuranOfflineDownload: React.FC = () => {
               <button type="button" disabled={isDownloading} onClick={() => void downloadRange()} className="rounded-xl bg-[#D4AF37] px-3 py-3 text-xs font-bold text-[#07130F] disabled:opacity-50">بدء التحميل</button>
               <button type="button" disabled={isDownloading || savedPages.length === 0} onClick={async () => { if (window.confirm('هل تريد حذف جميع صفحات المصحف المحمّلة؟')) { await deleteCachedMushafPages(); await refreshSaved(); setMessage('تم حذف الصفحات المحمّلة من الجهاز.'); } }} className="rounded-xl border border-red-400/40 px-3 py-3 text-xs text-red-200 disabled:opacity-50">حذف المحمّل</button>
             </div>
-            <p className="text-[10px] leading-5 text-[#D9CCA7]/60">الصور: مشروع Quran-Images بترخيص MIT، مع الإبقاء على نسبة المصدر. يتطلب التحميل اتصالاً بالإنترنت. <a href="/licenses/quran-images-MIT.txt" target="_blank" rel="noreferrer" className="text-[#E5C358] underline">عرض الترخيص</a></p>
+            <p className="text-[10px] leading-5 text-[#D9CCA7]/60">الصور وبيانات تحديد الكلمات تُحمّل معاً لتعمل الميزة دون إنترنت. <a href="/licenses/quran-images-MIT.txt" target="_blank" rel="noreferrer" className="text-[#E5C358] underline">ترخيص الصور</a> · <a href="/licenses/quran-word-coordinates-MIT.txt" target="_blank" rel="noreferrer" className="text-[#E5C358] underline">ترخيص إحداثيات الكلمات</a></p>
           </section>
         </div>
       )}
