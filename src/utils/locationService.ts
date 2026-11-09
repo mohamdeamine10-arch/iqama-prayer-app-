@@ -53,6 +53,73 @@ export async function reverseGeocode(lat: number, lng: number): Promise<{ cityNa
   };
 }
 
+export interface PreciseDevicePosition {
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+}
+
+/**
+ * Prefer Android's satellite-only GPS provider in the APK. Browser geolocation
+ * remains the fallback for web/PWA environments, but IP location is never used.
+ */
+export function getPreciseDevicePosition(timeoutMs = 35000): Promise<PreciseDevicePosition> {
+  const native = typeof window !== 'undefined' ? (window as any).AndroidNative : null;
+  if (native?.requestPreciseGpsLocation) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error?: Error, position?: PreciseDevicePosition) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        window.removeEventListener('iqama:precise-gps-result', onResult);
+        if (error) reject(error);
+        else if (position) resolve(position);
+        else reject(new Error('تعذر الحصول على إحداثيات GPS.'));
+      };
+      const onResult = (event: Event) => {
+        const detail = (event as CustomEvent).detail || {};
+        if (detail.error) {
+          const messages: Record<string, string> = {
+            'fine-location-permission-denied': 'اسمح للتطبيق باستخدام الموقع الدقيق من إعدادات أندرويد.',
+            'gps-provider-disabled': 'فعّل خدمة GPS (الموقع) في الهاتف ثم أعد المحاولة.',
+            'gps-timeout': 'لم يلتقط الهاتف إشارة الأقمار الصناعية خلال المهلة. حاول في مكان مكشوف.',
+          };
+          finish(new Error(messages[detail.error] || 'خدمة GPS غير متاحة حالياً.'));
+          return;
+        }
+        const latitude = Number(detail.latitude);
+        const longitude = Number(detail.longitude);
+        const accuracy = Number(detail.accuracy);
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(accuracy) || accuracy < 0) {
+          finish(new Error('وصلت إحداثيات GPS غير صالحة.'));
+          return;
+        }
+        finish(undefined, { latitude, longitude, accuracy });
+      };
+      const timeout = window.setTimeout(() => finish(new Error('انتهت مهلة GPS. حاول مجدداً في مكان مفتوح.')), timeoutMs);
+      window.addEventListener('iqama:precise-gps-result', onResult);
+      try { native.requestPreciseGpsLocation(); }
+      catch { finish(new Error('تعذر تشغيل مستقبِل GPS في أندرويد.')); }
+    });
+  }
+
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return Promise.reject(new Error('خدمة GPS غير متاحة على هذا الجهاز.'));
+  }
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => resolve({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+      }),
+      (error) => reject(new Error(error.code === 1 ? 'إذن الموقع غير مسموح.' : error.code === 3 ? 'انتهت مهلة GPS.' : 'تعذر الحصول على موقع GPS.')),
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 }
+    );
+  });
+}
+
 /**
  * Smart automatic location resolution:
  * 1. Checks and requests browser/device Geolocation
@@ -63,19 +130,12 @@ export async function getSmartUserLocation(): Promise<LocationResult> {
   // Try HTML5 navigator.geolocation first
   if (typeof window !== 'undefined' && 'geolocation' in navigator) {
     try {
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(
-          resolve,
-          reject,
-          {
-            enableHighAccuracy: true,
-            timeout: 30000,
-            maximumAge: 0,
-          }
-        );
-      });
+      const position = await getPreciseDevicePosition(35000);
+      if (position.accuracy > 250) {
+        throw new Error(`إشارة GPS غير دقيقة حالياً (±${Math.round(position.accuracy)} متر). انتظر تحسن الإشارة ثم أعد المحاولة.`);
+      }
 
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude } = position;
       const geoInfo = await reverseGeocode(latitude, longitude);
       const recommendedMethodId = getRecommendedMethodForCountry(geoInfo.countryCode, geoInfo.countryName);
 
