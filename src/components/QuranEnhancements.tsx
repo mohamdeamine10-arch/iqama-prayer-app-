@@ -194,6 +194,7 @@ export const QuranOfflineDownload: React.FC = () => {
     let finished = 0;
     let nextPage = first;
     let failed: number[] = [];
+    let savedCount = 0;
 
     const worker = async () => {
       while (!controller.signal.aborted) {
@@ -212,6 +213,7 @@ export const QuranOfflineDownload: React.FC = () => {
             throw new Error('بيانات إحداثيات الصفحة غير مكتملة');
           }
           await saveMushafPageBundle(page, blob, coordinatePayload.coords as QuranPageCoordinates);
+          savedCount += 1;
         } catch (reason) {
           if (controller.signal.aborted) return;
           failed.push(page);
@@ -226,7 +228,7 @@ export const QuranOfflineDownload: React.FC = () => {
       await Promise.all([worker(), worker(), worker()]);
       await refreshSaved();
       if (controller.signal.aborted) {
-        setMessage(`تم إيقاف التحميل. اكتمل حفظ ${finished - failed.length} صفحة من هذا الطلب.`);
+        setMessage(`تم إيقاف التحميل. اكتمل حفظ ${savedCount} صفحة من هذا الطلب.`);
       } else if (failed.length) {
         setError(`تعذر تحميل الصفحات التالية: ${failed.slice(0, 20).join('، ')}${failed.length > 20 ? '…' : ''}. يمكنك إعادة المحاولة.`);
       } else {
