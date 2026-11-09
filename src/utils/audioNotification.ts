@@ -89,6 +89,10 @@ export function stopAnyActiveAudio(): void {
   notifyAudioState(false, null);
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('iqama:stop-adhan', () => stopAnyActiveAudio());
+}
+
 /**
  * Procedural synthesizer for Islamic Adhan (Takbeer Maqam Bayati motif)
  * Clean, lightweight client-side acoustic fallback!
