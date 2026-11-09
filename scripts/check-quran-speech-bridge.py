@@ -2,6 +2,9 @@ from pathlib import Path
 
 workflow = Path(".github/workflows/apk.yml").read_text(encoding="utf-8")
 component = Path("src/components/QuranEnhancements.tsx").read_text(encoding="utf-8")
+location_service = Path("src/utils/locationService.ts").read_text(encoding="utf-8")
+mosque_modal = Path("src/components/AddMosqueModal.tsx").read_text(encoding="utf-8")
+mosque_view = Path("src/components/MosquesAndQiblaView.tsx").read_text(encoding="utf-8")
 
 required_workflow = {
     "Android Handler import": "import android.os.Handler;",
@@ -16,6 +19,10 @@ required_workflow = {
     "background cancellation": 'cancelQuranSpeechRecognitionInternal("speech-cancelled-background", true)',
     "stop lifecycle guard": "public void onStop()",
     "permission denial event": "microphone-permission-denied",
+    "native partial transcript feedback": 'sendQuranSpeechEvent(quranPartialTranscript, "", "partial")',
+    "satellite-only GPS provider": "LocationManager.GPS_PROVIDER",
+    "native precise GPS bridge": "public void requestPreciseGpsLocation()",
+    "GPS listener cleanup": "stopPreciseGpsUpdates();",
 }
 required_component = {
     "manual native start": "nativeBridge.startQuranSpeechRecognition(duration)",
@@ -25,12 +32,42 @@ required_component = {
     "native result event": "iqama:quran-speech-result",
     "page-scoped matching": "ayah.page !== searchPageRef.current",
     "bounded voice duration": "useState<5 | 10>(10)",
+    "wait for recognizer readiness": "setIsStarting(true)",
+    "do not claim listening before ready": "setIsListening(false)",
+    "partial speech feedback": "detail.status === 'partial'",
 }
 
 missing = [f"workflow: {label}" for label, token in required_workflow.items() if token not in workflow]
 missing += [f"component: {label}" for label, token in required_component.items() if token not in component]
+
+required_location_service = {
+    "native satellite GPS helper": "native.requestPreciseGpsLocation()",
+    "reject coarse GPS fixes": "position.accuracy > 250",
+    "no IP fallback": "fetchIpLocation",
+    "no nearest-city fallback": "findClosestCity",
+}
+for label, token in required_location_service.items():
+    present = token in location_service
+    if label in ("no IP fallback", "no nearest-city fallback"):
+        present = not present
+    if not present:
+        missing.append(f"location service: {label}")
+
+required_mosque_modal = {
+    "precise GPS acquisition": "getPreciseDevicePosition(35000)",
+    "prevent saving unconfirmed defaults": "gpsLocationConfirmed",
+    "validate latitude and longitude": "latNum < -90 || latNum > 90 || lngNum < -180 || lngNum > 180",
+    "manual coordinate confirmation": "latitudeEdited && longitudeEdited",
+}
+missing += [f"mosque modal: {label}" for label, token in required_mosque_modal.items() if token not in mosque_modal]
+
+required_mosque_view = {
+    "live GPS used for nearby search": "loadMosques(liveUserLat ?? userLat, liveUserLng ?? userLng)",
+    "map uses exact stored coordinates": "`${mosque.lat},${mosque.lng}`",
+}
+missing += [f"mosque view: {label}" for label, token in required_mosque_view.items() if token not in mosque_view]
 if missing:
     raise SystemExit("Quran speech bridge structural validation failed:\n- " + "\n- ".join(missing))
 
-print("Quran speech bridge structural checks passed.")
+print("Quran speech, precise GPS, and mosque-coordinate structural checks passed.")
 print("This validates generated-source wiring only; it does not replace Java/Gradle compilation or Android device testing.")
