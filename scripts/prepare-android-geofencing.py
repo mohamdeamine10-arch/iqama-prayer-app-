@@ -145,7 +145,9 @@ public final class MosqueGeofenceManager {
                 prefs.edit().putString(CONFIG, config.toString()).apply();
                 GeofencingClient client = LocationServices.getGeofencingClient(context);
                 client.removeGeofences(geofencePendingIntent(context)).addOnCompleteListener(task -> {
-                    prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+                    prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>())
+                        .putBoolean("manual_silent_dismissed", false)
+                        .putBoolean("awaiting_geofence_after_boot", false).apply();
                     MosqueGeofenceReceiver.refreshSilentState(context);
                     if (pending != null) pending.finish();
                 });
@@ -264,7 +266,8 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
         } else if (transition == Geofence.GEOFENCE_TRANSITION_EXIT) {
             for (Geofence fence : event.getTriggeringGeofences()) inside.remove(fence.getRequestId());
         } else return;
-        prefs.edit().putStringSet("inside_ids", inside).apply();
+        prefs.edit().putStringSet("inside_ids", inside)
+            .putBoolean("awaiting_geofence_after_boot", false).apply();
         refreshSilentState(context);
     }
 
@@ -308,9 +311,10 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
                 }
             }
             // A manual dismissal remains effective until the current eligible period ends.
+            boolean awaitingInitialGeofence = prefs.getBoolean("awaiting_geofence_after_boot", false);
             if (shouldSilence && prefs.getBoolean("manual_silent_dismissed", false)) {
                 shouldSilence = false;
-            } else if (!shouldSilence) {
+            } else if (!shouldSilence && !awaitingInitialGeofence) {
                 prefs.edit().putBoolean("manual_silent_dismissed", false).apply();
             }
         } catch (Exception ignored) {}
@@ -326,6 +330,13 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
     public static boolean isMosqueSilentDismissed(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean("manual_silent_dismissed", false);
+    }
+
+    public static void clearMosqueSilentDismissal(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        prefs.edit().putBoolean("manual_silent_dismissed", false)
+            .putBoolean("awaiting_geofence_after_boot", false).apply();
+        refreshSilentState(context);
     }
 
     private static void scheduleWindowRefreshes(Context context, JSONArray windows) {
@@ -406,7 +417,8 @@ public class MosqueGeofenceBootReceiver extends BroadcastReceiver {
         if (config == null || config.isEmpty()) return;
         // A reboot invalidates the in-memory geofence state. Clear stale INSIDE markers and
         // restore the pre-mosque ringer mode before Android reports fresh initial ENTER events.
-        prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+        prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>())
+            .putBoolean("awaiting_geofence_after_boot", true).apply();
         MosqueGeofenceReceiver.refreshSilentState(context);
         BroadcastReceiver.PendingResult pending = goAsync();
         MosqueGeofenceManager.syncAfterBoot(context, config, pending);
@@ -436,6 +448,11 @@ if "MosqueGeofenceManager.sync" not in source:
         @JavascriptInterface
         public boolean isMosqueSilentDismissed() {
             return MosqueGeofenceReceiver.isMosqueSilentDismissed(context);
+        }
+
+        @JavascriptInterface
+        public void clearMosqueSilentDismissal() {
+            MosqueGeofenceReceiver.clearMosqueSilentDismissal(context);
         }
 
         @JavascriptInterface
