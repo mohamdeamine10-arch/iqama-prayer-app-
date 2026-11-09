@@ -71,12 +71,12 @@ export async function reverseGeocode(lat: number, lng: number): Promise<{ cityNa
     // ignore
   }
 
-  // Fallback to matching with popular cities
-  const matched = findClosestCity(lat, lng);
+  // Keep the device coordinates authoritative. A nearest-city guess can be
+  // tens of kilometres away in remote/desert locations.
   return {
-    cityName: matched.nameAr,
-    countryName: matched.countryAr,
-    countryCode: matched.countryCode,
+    cityName: 'موقعي الحالي',
+    countryName: '',
+    countryCode: '',
   };
 }
 
@@ -174,25 +174,10 @@ export async function getSmartUserLocation(): Promise<LocationResult> {
         recommendedMethodId,
       };
     } catch (err: any) {
-      console.warn('Browser GPS unavailable, falling back to IP geolocation:', err?.message);
+      console.warn('Precise device GPS unavailable:', err?.message);
+      throw new Error('تعذر الحصول على إحداثيات GPS من الجهاز. لم يتم استبدال موقعك بموقع الشبكة أو مدينة تقريبية.');
     }
   }
 
-  // Fallback to IP Geolocation
-  const ipResult = await fetchIpLocation();
-  if (ipResult) {
-    return ipResult;
-  }
-
-  // Ultimate fallback to Riyadh (default)
-  const defaultCity = findCityById('riyadh');
-  return {
-    lat: defaultCity.lat,
-    lng: defaultCity.lng,
-    cityName: defaultCity.nameAr,
-    countryName: defaultCity.countryAr,
-    countryCode: defaultCity.countryCode,
-    source: 'fallback',
-    recommendedMethodId: defaultCity.recommendedMethodId,
-  };
+  throw new Error('خدمة تحديد الموقع GPS غير متاحة على هذا الجهاز. اختر مدينة يدوياً أو أدخل الإحداثيات بنفسك.');
 }
