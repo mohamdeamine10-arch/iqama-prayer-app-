@@ -481,7 +481,7 @@ export const QuranView: React.FC = () => {
                 const targetSurah = SURAH_LIST.find((item) => item.number === match.surahNumber);
                 if (targetSurah && targetSurah.number !== selectedSurah.number) {
                   pendingResumeAyah.current = match.ayahNumber;
-                  void openSurah(targetSurah);
+                  void openSurah(targetSurah).then(() => setVoiceMatches([match]));
                   return;
                 }
                 if (match.page) setCurrentMushafPage(match.page);
