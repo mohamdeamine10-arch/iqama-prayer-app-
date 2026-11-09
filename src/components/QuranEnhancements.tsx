@@ -543,7 +543,7 @@ export const QuranVoiceLocator: React.FC<{
   };
 
   const locateTranscript = (transcript: string) => {
-    const queryWords = normalizeQuranArabic(transcript).split(/\\s+/).filter(Boolean).slice(0, 10);
+    const queryWords = normalizeQuranArabic(transcript).split(/\\s+/).filter(Boolean).slice(0, 20);
     if (queryWords.length < 3) {
       setStatus('اقرأ ثلاث كلمات متتالية على الأقل حتى أستطيع تحديد الموضع بدقة.');
       return;
@@ -567,16 +567,25 @@ export const QuranVoiceLocator: React.FC<{
     const similarity = (left: string, right: string) => left === right ? 1 : 1 - editDistance(left, right) / Math.max(left.length, right.length, 1);
     const ranked: Array<{ match: QuranWordMatch; score: number }> = [];
     for (const ayah of searchAyahsRef.current) {
-      const words = normalizeQuranArabic(ayah.textAr).split(/\\s+/).filter(Boolean);
+      const words = normalizeQuranArabic(ayah.textAr).split(/\s+/).filter(Boolean);
       let best = 0, bestStart = 0, bestEnd = 0;
-      for (let start = 0; start < words.length; start += 1) {
-        for (const length of [queryWords.length - 1, queryWords.length, queryWords.length + 1]) {
-          if (length < 3 || start + length > words.length) continue;
-          let score = 0;
-          const count = Math.min(queryWords.length, length);
-          for (let offset = 0; offset < count; offset += 1) score += similarity(queryWords[offset], words[start + offset]);
-          score /= Math.max(queryWords.length, length);
-          if (score > best) { best = score; bestStart = start; bestEnd = start + length - 1; }
+      const maxPhraseLength = Math.min(8, queryWords.length);
+      // Search overlapping phrases so speech spanning several ayahs can still be located.
+      for (let queryStart = 0; queryStart <= queryWords.length - 3; queryStart += 1) {
+        const longestAtStart = Math.min(maxPhraseLength, queryWords.length - queryStart);
+        for (let phraseLength = longestAtStart; phraseLength >= 3; phraseLength -= 1) {
+          const phrase = queryWords.slice(queryStart, queryStart + phraseLength);
+          for (let start = 0; start < words.length; start += 1) {
+            for (const length of [phraseLength - 1, phraseLength, phraseLength + 1]) {
+              if (length < 3 || start + length > words.length) continue;
+              let score = 0;
+              const count = Math.min(phrase.length, length);
+              for (let offset = 0; offset < count; offset += 1) score += similarity(phrase[offset], words[start + offset]);
+              score /= Math.max(phrase.length, length);
+              score *= 0.75 + 0.25 * (phraseLength / maxPhraseLength);
+              if (score > best) { best = score; bestStart = start; bestEnd = start + length - 1; }
+            }
+          }
         }
       }
       if (best >= 0.76) ranked.push({ score: best, match: {
