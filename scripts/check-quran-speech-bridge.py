@@ -21,7 +21,7 @@ required_component = {
     "manual native start": "nativeBridge.startQuranSpeechRecognition(duration)",
     "native stop": "nativeBridge.stopQuranSpeechRecognition()",
     "native cancel": "nativeBridge.cancelQuranSpeechRecognition()",
-    "page/unmount cancellation": "const cancelListening = () =>",
+    "page/unmount cancellation": "const cancelListening = (updateUi = true) =>",
     "native result event": "iqama:quran-speech-result",
     "page-scoped matching": "ayah.page !== searchPageRef.current",
     "bounded voice duration": "useState<5 | 10>(10)",
