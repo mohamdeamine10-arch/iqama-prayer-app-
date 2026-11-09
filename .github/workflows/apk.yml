@@ -750,6 +750,7 @@ jobs:
                               ArrayList<String> partial = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                               if (partial != null && !partial.isEmpty() && partial.get(0) != null) {
                                   quranPartialTranscript = partial.get(0);
+                                  sendQuranSpeechEvent(quranPartialTranscript, "", "partial");
                               }
                           }
                           @Override public void onEvent(int eventType, Bundle params) {}
