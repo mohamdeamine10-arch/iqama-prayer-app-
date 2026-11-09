@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check, Image as ImageIcon } from 'lucide-react';
+import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check, Image as ImageIcon, Mic } from 'lucide-react';
 import { QuranOfflineDownload, QuranOfflinePageBrowser, QuranMushafPageImage, QuranVoiceLocator, normalizeQuranArabic } from './QuranEnhancements';
 import type { QuranWordMatch } from './QuranEnhancements';
 import { SURAH_LIST, PRELOADED_SURAHS } from '../data/quranData';
@@ -360,7 +360,13 @@ export const QuranView: React.FC = () => {
           {isFullscreen && showReaderControls && (
             <div className="sticky top-0 z-20 flex items-center justify-between gap-2 p-2 rounded-xl bg-[#102A20]/95 border border-[#D4AF37]/40">
               <button onClick={leaveFullscreen} className="px-3 py-2 rounded-lg bg-[#D4AF37] text-[#07130F] text-xs font-bold">إنهاء ملء الشاشة</button>
-              <span className="text-xs text-[#D9CCA7]">وضع القراءة الكاملة</span>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => document.querySelector('[data-quran-voice-trigger]')?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF37]/50 bg-[#143327] px-3 py-2 text-xs font-bold text-[#E5C358]" aria-label="بدء الاستماع لتحديد موضع التوقف" title="أين توقفت؟">
+                  <Mic className="h-4 w-4" />
+                  <span>استماع</span>
+                </button>
+                <span className="text-xs text-[#D9CCA7]">وضع القراءة الكاملة</span>
+              </div>
               <button onClick={(event) => { event.stopPropagation(); hideReaderControls(); }} onTouchStart={(event) => event.stopPropagation()} className="p-2 rounded-lg text-[#D9CCA7]" aria-label="إخفاء الأدوات">إخفاء</button>
             </div>
           )}
