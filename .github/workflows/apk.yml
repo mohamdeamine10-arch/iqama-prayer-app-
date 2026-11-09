@@ -527,6 +527,9 @@ jobs:
           import android.content.Intent;
           import android.content.pm.PackageManager;
           import android.media.AudioManager;
+          import android.location.Location;
+          import android.location.LocationListener;
+          import android.location.LocationManager;
           import android.os.Build;
           import android.os.Bundle;
           import android.os.PowerManager;
@@ -558,6 +561,10 @@ jobs:
               private boolean quranSpeechStartPending = false;
               private boolean quranSpeechSessionActive = false;
               private String quranPartialTranscript = "";
+              private final Handler preciseGpsHandler = new Handler(Looper.getMainLooper());
+              private LocationManager preciseGpsManager;
+              private LocationListener preciseGpsListener;
+              private Runnable preciseGpsTimeoutRunnable;
 
               @Override
               public void onCreate(Bundle savedInstanceState) {
@@ -572,6 +579,74 @@ jobs:
                       webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
                       webView.addJavascriptInterface(new IqamaNativeBridge(this), "AndroidNative");
                   }
+              }
+
+              private void stopPreciseGpsUpdates() {
+                  if (preciseGpsTimeoutRunnable != null) {
+                      preciseGpsHandler.removeCallbacks(preciseGpsTimeoutRunnable);
+                      preciseGpsTimeoutRunnable = null;
+                  }
+                  if (preciseGpsManager != null && preciseGpsListener != null) {
+                      try { preciseGpsManager.removeUpdates(preciseGpsListener); } catch (SecurityException ignored) {}
+                  }
+                  preciseGpsListener = null;
+              }
+
+              private void sendPreciseGpsEvent(Location location, String error) {
+                  if (getBridge() == null || getBridge().getWebView() == null) return;
+                  try {
+                      JSONObject detail = new JSONObject();
+                      if (location != null) {
+                          detail.put("latitude", location.getLatitude());
+                          detail.put("longitude", location.getLongitude());
+                          detail.put("accuracy", location.hasAccuracy() ? location.getAccuracy() : -1);
+                      }
+                      detail.put("error", error == null ? "" : error);
+                      String script = "window.dispatchEvent(new CustomEvent('iqama:precise-gps-result',{detail:" + detail.toString() + "}));";
+                      WebView webView = getBridge().getWebView();
+                      webView.post(() -> webView.evaluateJavascript(script, null));
+                  } catch (Exception ignored) {}
+              }
+
+              private void requestPreciseGpsLocation() {
+                  runOnUiThread(() -> {
+                      stopPreciseGpsUpdates();
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                          sendPreciseGpsEvent(null, "fine-location-permission-denied");
+                          return;
+                      }
+                      try {
+                          preciseGpsManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                          if (preciseGpsManager == null || !preciseGpsManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                              sendPreciseGpsEvent(null, "gps-provider-disabled");
+                              return;
+                          }
+                          preciseGpsListener = new LocationListener() {
+                              @Override public void onLocationChanged(Location location) {
+                                  stopPreciseGpsUpdates();
+                                  sendPreciseGpsEvent(location, "");
+                              }
+                              @Override public void onProviderEnabled(String provider) {}
+                              @Override public void onProviderDisabled(String provider) {
+                                  stopPreciseGpsUpdates();
+                                  sendPreciseGpsEvent(null, "gps-provider-disabled");
+                              }
+                              @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+                          };
+                          preciseGpsManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0L, 0f, preciseGpsListener, Looper.getMainLooper());
+                          preciseGpsTimeoutRunnable = () -> {
+                              stopPreciseGpsUpdates();
+                              sendPreciseGpsEvent(null, "gps-timeout");
+                          };
+                          preciseGpsHandler.postDelayed(preciseGpsTimeoutRunnable, 30000L);
+                      } catch (SecurityException error) {
+                          stopPreciseGpsUpdates();
+                          sendPreciseGpsEvent(null, "fine-location-permission-denied");
+                      } catch (Exception error) {
+                          stopPreciseGpsUpdates();
+                          sendPreciseGpsEvent(null, "gps-unavailable");
+                      }
+                  });
               }
 
               private void startQuranSpeechRecognition(int durationSeconds) {
@@ -809,6 +884,9 @@ jobs:
                   public IqamaNativeBridge(Context ctx) {
                       this.context = ctx;
                   }
+
+                  @JavascriptInterface
+                  public void requestPreciseGpsLocation() { MainActivity.this.requestPreciseGpsLocation(); }
 
                   @JavascriptInterface
                   public void startQuranSpeechRecognition(int durationSeconds) { MainActivity.this.startQuranSpeechRecognition(durationSeconds); }
