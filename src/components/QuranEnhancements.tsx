@@ -500,11 +500,9 @@ export const QuranOfflinePageBrowser: React.FC = () => {
 };
 
 export const QuranVoiceLocator: React.FC<{
-  page: number | null;
-  surahNumber: number;
   onMatches: (matches: QuranWordMatch[]) => void;
   onSelectMatch: (match: QuranWordMatch) => void;
-}> = ({ page, surahNumber, onMatches, onSelectMatch }) => {
+}> = ({ onMatches, onSelectMatch }) => {
   const [duration, setDuration] = useState<20 | 30>(30);
   const [isCorpusReady, setIsCorpusReady] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -516,14 +514,12 @@ export const QuranVoiceLocator: React.FC<{
   const transcriptRef = useRef('');
   const timerRef = useRef<number | null>(null);
   const activeRef = useRef(false);
-  const pageRef = useRef(page);
   const searchAyahsRef = useRef<QuranSearchAyah[]>([]);
   const onMatchesRef = useRef(onMatches);
   const onSelectRef = useRef(onSelectMatch);
   const nativeResultHandlerRef = useRef<((event: Event) => void) | null>(null);
   const ignoreNextRecognitionResultRef = useRef(false);
 
-  useEffect(() => { pageRef.current = page; }, [page]);
   useEffect(() => {
     let active = true;
     setStatus('جارٍ تجهيز فهرس البحث في كامل القرآن…');
@@ -635,12 +631,6 @@ export const QuranVoiceLocator: React.FC<{
     transcriptRef.current = '';
   };
 
-  useEffect(() => {
-    if (activeRef.current || nativeResultHandlerRef.current) {
-      ignoreNextRecognitionResultRef.current = true;
-      cancelListening();
-    }
-  }, [page, surahNumber]);
 
   const startListening = () => {
     if (!isCorpusReady || searchAyahsRef.current.length !== 6236) {
