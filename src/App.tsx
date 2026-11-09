@@ -558,13 +558,13 @@ export default function App() {
   useEffect(() => {
     const native = (window as any).AndroidNative;
     // A missing/low-accuracy GPS fix is unknown, not proof that the user left.
-    if (stableGeofenceStatus.shouldSilence) {
+    if (stableGeofenceStatus.isInsideMosque) {
       nativeDismissalClearedOutsideRef.current = false;
     } else if (geofenceEvaluationReady) {
       manualSilentDismissedRef.current = false;
       setManualSilentDismissed(false);
-      // A verified GPS position outside every eligible mosque ends the persisted
-      // manual override, including after a reboot with no initial ENTER event.
+      // Only a confirmed physical exit clears native INSIDE markers. The end of a
+      // prayer window while still in the mosque must preserve geofence membership.
       if (mosqueDataReady && !nativeDismissalClearedOutsideRef.current &&
           typeof native?.clearMosqueSilentDismissal === 'function') {
         try {
