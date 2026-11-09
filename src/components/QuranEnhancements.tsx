@@ -480,11 +480,13 @@ export const QuranVoiceLocator: React.FC<{
     try { recognitionRef.current?.stop(); } catch {}
   };
 
-  const cancelListening = () => {
+  const cancelListening = (updateUi = true) => {
     clearTimer();
     activeRef.current = false;
-    setIsListening(false);
-    setSecondsLeft(0);
+    if (updateUi) {
+      setIsListening(false);
+      setSecondsLeft(0);
+    }
     if (nativeResultHandlerRef.current) {
       window.removeEventListener('iqama:quran-speech-result', nativeResultHandlerRef.current);
       nativeResultHandlerRef.current = null;
@@ -666,7 +668,7 @@ export const QuranVoiceLocator: React.FC<{
   };
 
   useEffect(() => () => {
-    cancelListening();
+    cancelListening(false);
   }, []);
 
   return (
