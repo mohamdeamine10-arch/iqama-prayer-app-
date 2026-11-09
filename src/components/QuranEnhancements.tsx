@@ -391,6 +391,80 @@ export const QuranMushafPageImage: React.FC<{
   );
 };
 
+export const QuranOfflinePageBrowser: React.FC = () => {
+  const [savedPages, setSavedPages] = useState<number[]>([]);
+  const [selectedPage, setSelectedPage] = useState<number | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const openSavedPages = async () => {
+    setIsOpen(true);
+    setIsLoading(true);
+    setError('');
+    try {
+      const pages = await listCachedMushafPages();
+      setSavedPages(pages);
+      setSelectedPage(pages[0] ?? null);
+      if (!pages.length) setError('لا توجد صفحات محفوظة بعد. حمّل بعض الصفحات أولاً.');
+    } catch {
+      setError('تعذر قراءة الصفحات المحفوظة من ذاكرة الجهاز.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const currentIndex = selectedPage === null ? -1 : savedPages.indexOf(selectedPage);
+  const previousPage = currentIndex > 0 ? savedPages[currentIndex - 1] : null;
+  const nextPage = currentIndex >= 0 && currentIndex < savedPages.length - 1 ? savedPages[currentIndex + 1] : null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => void openSavedPages()}
+        className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF37]/50 bg-[#143327] px-3 py-2 text-xs font-bold text-[#E5C358]"
+        aria-label="عرض صفحات المصحف المحفوظة"
+      >
+        <ImageIcon className="h-4 w-4" />
+        <span>الصفحات المحفوظة</span>
+      </button>
+      {isOpen && (
+        <div className="fixed inset-0 z-[265] flex items-end justify-center bg-black/80 p-2 sm:items-center" onClick={() => setIsOpen(false)}>
+          <section className="max-h-[94vh] w-full max-w-3xl space-y-3 overflow-y-auto rounded-2xl border border-[#D4AF37]/50 bg-[#0D221A] p-3 text-[#FAF8F5]" dir="rtl" onClick={(event) => event.stopPropagation()}>
+            <header className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#E5C358]">قراءة الصفحات المحفوظة دون إنترنت</h3>
+              <button type="button" onClick={() => setIsOpen(false)} className="rounded-lg p-2 text-[#D9CCA7]" aria-label="إغلاق"><X className="h-5 w-5" /></button>
+            </header>
+            {isLoading ? (
+              <p className="py-8 text-center text-sm text-[#D9CCA7]">جاري قراءة الصفحات المحفوظة…</p>
+            ) : error ? (
+              <p className="rounded-xl bg-[#081812] p-4 text-center text-sm text-[#D9CCA7]">{error}</p>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="quran-offline-page" className="shrink-0 text-xs text-[#D9CCA7]">اختر الصفحة</label>
+                  <select id="quran-offline-page" value={selectedPage ?? ''} onChange={(event) => setSelectedPage(Number(event.target.value))} className="min-w-0 flex-1 rounded-lg border border-[#315342] bg-[#081812] p-2 text-sm text-white">
+                    {savedPages.map((page) => <option key={page} value={page}>صفحة {page}</option>)}
+                  </select>
+                  <span className="shrink-0 text-[10px] text-[#D9CCA7]">{savedPages.length} محفوظة</span>
+                </div>
+                {selectedPage !== null && <QuranMushafPageImage page={selectedPage} />}
+                <div className="flex items-center justify-between gap-2">
+                  <button type="button" disabled={previousPage === null} onClick={() => setSelectedPage(previousPage)} className="rounded-lg border border-[#D4AF37]/40 px-4 py-2 text-xs text-[#E5C358] disabled:opacity-30">الصفحة السابقة</button>
+                  <span className="text-xs text-[#D9CCA7]">{selectedPage === null ? '—' : 'صفحة ' + selectedPage}</span>
+                  <button type="button" disabled={nextPage === null} onClick={() => setSelectedPage(nextPage)} className="rounded-lg border border-[#D4AF37]/40 px-4 py-2 text-xs text-[#E5C358] disabled:opacity-30">الصفحة التالية</button>
+                </div>
+              </>
+            )}
+            <p className="text-center text-[10px] text-[#D9CCA7]/60">هذا العارض يفتح الصور المحفوظة محلياً. البحث الصوتي يحتاج توفر نص الصفحة وخدمة التعرف الصوتي.</p>
+          </section>
+        </div>
+      )}
+    </>
+  );
+};
+
 export const QuranVoiceLocator: React.FC<{
   page: number | null;
   surahNumber: number;
