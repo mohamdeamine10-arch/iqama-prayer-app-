@@ -6,7 +6,7 @@ export interface LocationResult {
   cityName: string;
   countryName: string;
   countryCode: string;
-  source: 'gps' | 'network' | 'ip' | 'fallback';
+  source: 'gps';
   recommendedMethodId: string;
 }
 
@@ -122,9 +122,9 @@ export function getPreciseDevicePosition(timeoutMs = 35000): Promise<PreciseDevi
 
 /**
  * Smart automatic location resolution:
- * 1. Checks and requests browser/device Geolocation
- * 2. If denied or in restricted iframe, smoothly falls back to IP geolocation
- * 3. Never leaves the user with an empty screen or unexplained failure
+ * 1. Uses Android's satellite-only GPS provider when available
+ * 2. Uses high-accuracy browser geolocation outside the Android APK
+ * 3. Never substitutes an IP address or a guessed city for the device coordinates
  */
 export async function getSmartUserLocation(): Promise<LocationResult> {
   // Try HTML5 navigator.geolocation first
