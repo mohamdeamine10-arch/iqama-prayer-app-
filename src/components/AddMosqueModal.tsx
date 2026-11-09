@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, MapPin, Navigation, Plus, Check } from 'lucide-react';
 import { CustomMosque } from '../types';
 import { triggerHaptic } from '../utils/audioNotification';
+import { getPreciseDevicePosition } from '../utils/locationService';
 
 interface AddMosqueModalProps {
   isOpen: boolean;
@@ -41,31 +42,24 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
   if (!isOpen) return null;
 
   const handleUseCurrentLocation = () => {
-    if (!('geolocation' in navigator)) return;
     setIsLocating(true);
-    setLocationMessage('جارٍ انتظار إشارة GPS دقيقة…');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setIsLocating(false);
-        const accuracy = pos.coords.accuracy;
-        if (!Number.isFinite(accuracy) || accuracy > 150) {
-          setLocationMessage(`إشارة الموقع غير دقيقة حالياً (±${Math.round(accuracy || 0)} م). انتظر تحسن GPS ثم أعد المحاولة.`);
-          return;
-        }
-        setLat(pos.coords.latitude.toFixed(6));
-        setLng(pos.coords.longitude.toFixed(6));
-        setLocationMessage(`تم تحديد موقع GPS بدقة تقريبية ±${Math.round(accuracy)} متر.`);
-        onCurrentLocationDetected(pos.coords.latitude, pos.coords.longitude, accuracy);
-        triggerHaptic('tap');
-      },
-      (error) => {
-        setIsLocating(false);
-        const message = error.code === 1 ? 'إذن الموقع غير مسموح. فعّل إذن الموقع الدقيق للتطبيق.' :
-          error.code === 3 ? 'انتهت مهلة GPS. افتح الموقع المكشوف وحاول مجدداً.' : 'تعذر قراءة GPS. تحقق من إعدادات الموقع وحاول مجدداً.';
-        setLocationMessage(message);
-      },
-      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
-    );
+    setLocationMessage('جارٍ انتظار إشارة GPS من الأقمار الصناعية…');
+    void getPreciseDevicePosition(35000).then((position) => {
+      setIsLocating(false);
+      const { latitude, longitude, accuracy } = position;
+      if (!Number.isFinite(accuracy) || accuracy > 150) {
+        setLocationMessage(`إشارة GPS غير دقيقة حالياً (±${Math.round(accuracy || 0)} م). انتظر تحسن الإشارة ثم أعد المحاولة.`);
+        return;
+      }
+      setLat(latitude.toFixed(6));
+      setLng(longitude.toFixed(6));
+      setLocationMessage(`تم تحديد موقع GPS بدقة تقريبية ±${Math.round(accuracy)} متر.`);
+      onCurrentLocationDetected(latitude, longitude, accuracy);
+      triggerHaptic('tap');
+    }).catch((error: Error) => {
+      setIsLocating(false);
+      setLocationMessage(error.message || 'تعذر قراءة GPS. تحقق من إعدادات الموقع وحاول مجدداً.');
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
