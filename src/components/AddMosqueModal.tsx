@@ -29,6 +29,7 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
   const [hasWomenSection, setHasWomenSection] = useState(true);
   const [hasParking, setHasParking] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [locationMessage, setLocationMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -42,18 +43,28 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
   const handleUseCurrentLocation = () => {
     if (!('geolocation' in navigator)) return;
     setIsLocating(true);
+    setLocationMessage('جارٍ انتظار إشارة GPS دقيقة…');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setIsLocating(false);
-        setLat(pos.coords.latitude.toFixed(5));
-        setLng(pos.coords.longitude.toFixed(5));
-        onCurrentLocationDetected(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+        const accuracy = pos.coords.accuracy;
+        if (!Number.isFinite(accuracy) || accuracy > 150) {
+          setLocationMessage(`إشارة الموقع غير دقيقة حالياً (±${Math.round(accuracy || 0)} م). انتظر تحسن GPS ثم أعد المحاولة.`);
+          return;
+        }
+        setLat(pos.coords.latitude.toFixed(6));
+        setLng(pos.coords.longitude.toFixed(6));
+        setLocationMessage(`تم تحديد موقع GPS بدقة تقريبية ±${Math.round(accuracy)} متر.`);
+        onCurrentLocationDetected(pos.coords.latitude, pos.coords.longitude, accuracy);
         triggerHaptic('tap');
       },
-      () => {
+      (error) => {
         setIsLocating(false);
+        const message = error.code === 1 ? 'إذن الموقع غير مسموح. فعّل إذن الموقع الدقيق للتطبيق.' :
+          error.code === 3 ? 'انتهت مهلة GPS. افتح الموقع المكشوف وحاول مجدداً.' : 'تعذر قراءة GPS. تحقق من إعدادات الموقع وحاول مجدداً.';
+        setLocationMessage(message);
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 }
     );
   };
 
@@ -139,6 +150,7 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
               </button>
             </div>
 
+            {locationMessage && <p className="mb-2 text-[10px] leading-5 text-[#E5C358]" role="status">{locationMessage}</p>}
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <span className="text-[10px] text-[#D9CCA7]/60 block mb-0.5">خط العرض (Latitude)</span>
