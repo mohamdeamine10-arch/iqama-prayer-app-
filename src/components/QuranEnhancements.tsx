@@ -480,14 +480,32 @@ export const QuranVoiceLocator: React.FC<{
     try { recognitionRef.current?.stop(); } catch {}
   };
 
-  useEffect(() => {
-    if (activeRef.current) {
-      ignoreNextRecognitionResultRef.current = true;
-      if (nativeResultHandlerRef.current) {
-        window.removeEventListener('iqama:quran-speech-result', nativeResultHandlerRef.current);
-        nativeResultHandlerRef.current = null;
+  const cancelListening = () => {
+    clearTimer();
+    activeRef.current = false;
+    setIsListening(false);
+    setSecondsLeft(0);
+    if (nativeResultHandlerRef.current) {
+      window.removeEventListener('iqama:quran-speech-result', nativeResultHandlerRef.current);
+      nativeResultHandlerRef.current = null;
+    }
+    try {
+      if (recognitionRef.current?.native && typeof recognitionRef.current.cancel === 'function') {
+        recognitionRef.current.cancel();
+      } else if (typeof recognitionRef.current?.abort === 'function') {
+        recognitionRef.current.abort();
+      } else {
+        recognitionRef.current?.stop?.();
       }
-      stopListening();
+    } catch {}
+    recognitionRef.current = null;
+    transcriptRef.current = '';
+  };
+
+  useEffect(() => {
+    if (activeRef.current || nativeResultHandlerRef.current) {
+      ignoreNextRecognitionResultRef.current = true;
+      cancelListening();
     }
     setMatches([]);
     onMatchesRef.current([]);
@@ -535,6 +553,7 @@ export const QuranVoiceLocator: React.FC<{
         setSecondsLeft(0);
         window.removeEventListener('iqama:quran-speech-result', nativeHandler);
         nativeResultHandlerRef.current = null;
+        recognitionRef.current = null;
         if (detail.error) {
           setStatus(detail.error === 'microphone-permission-denied' ? 'رفضت إذن الميكروفون. يمكنك السماح به من إعدادات التطبيق ثم المحاولة.' : 'تعذر التعرف على الصوت. تحقق من خدمة التعرف الصوتي وحاول مجدداً.');
         } else if (detail.transcript?.trim()) {
@@ -545,7 +564,11 @@ export const QuranVoiceLocator: React.FC<{
       };
       nativeResultHandlerRef.current = nativeHandler;
       window.addEventListener('iqama:quran-speech-result', nativeHandler);
-      recognitionRef.current = { native: true, stop: () => nativeBridge.stopQuranSpeechRecognition() };
+      recognitionRef.current = {
+        native: true,
+        stop: () => nativeBridge.stopQuranSpeechRecognition(),
+        cancel: () => nativeBridge.cancelQuranSpeechRecognition?.() ?? nativeBridge.stopQuranSpeechRecognition(),
+      };
       activeRef.current = true;
       setIsListening(true);
       setSecondsLeft(0);
@@ -554,6 +577,7 @@ export const QuranVoiceLocator: React.FC<{
       catch {
         window.removeEventListener('iqama:quran-speech-result', nativeHandler);
         nativeResultHandlerRef.current = null;
+        recognitionRef.current = null;
         activeRef.current = false;
         setIsListening(false);
         setStatus('تعذر تشغيل ميكروفون Android.');
@@ -627,13 +651,7 @@ export const QuranVoiceLocator: React.FC<{
   };
 
   useEffect(() => () => {
-    clearTimer();
-    activeRef.current = false;
-    if (nativeResultHandlerRef.current) window.removeEventListener('iqama:quran-speech-result', nativeResultHandlerRef.current);
-    try {
-      if (recognitionRef.current?.native) recognitionRef.current.stop();
-      else recognitionRef.current?.abort?.();
-    } catch {}
+    cancelListening();
   }, []);
 
   return (
@@ -641,7 +659,7 @@ export const QuranVoiceLocator: React.FC<{
       <div className="flex items-center justify-between gap-2">
         <div>
           <h4 className="text-sm font-bold text-[#E5C358]">أين توقفت؟</h4>
-          <p className="mt-1 text-[10px] text-[#D9CCA7]/70">استماع يدوي عند الضغط فقط · البحث في الصفحة {page ?? '—'} حصراً</p>
+          <p className="mt-1 text-[10px] text-[#D9CCA7]/70">استماع يدوي عند الضغط فقط · البحث في الصفحة {page ?? '—'} حصراً · قد تتطلب خدمة التعرف الصوتي اتصالاً بالإنترنت حسب الهاتف</p>
         </div>
         <div className="flex items-center gap-1 rounded-lg bg-[#081812] p-1">
           <button type="button" disabled={isListening} onClick={() => setDuration(5)} className={`rounded-md px-2 py-1 text-xs ${duration === 5 ? 'bg-[#D4AF37] font-bold text-[#07130F]' : 'text-[#D9CCA7]'}`}>5 ث</button>
