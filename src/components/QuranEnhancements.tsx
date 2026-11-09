@@ -422,7 +422,15 @@ export const QuranVoiceLocator: React.FC<{
     const found: QuranWordMatch[] = [];
     for (const ayah of searchAyahsRef.current) {
       if (ayah.page !== searchPageRef.current) continue;
-      const normalizedWords = ayah.textAr
+      let ayahText = ayah.textAr;
+      if (
+        searchSurahNumberRef.current !== 1 &&
+        ayah.numberInSurah === 1 &&
+        ayahText.startsWith('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ')
+      ) {
+        ayahText = ayahText.replace('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', '').trim();
+      }
+      const normalizedWords = ayahText
         .split(/\s+/)
         .map(normalizeQuranArabic)
         .filter(Boolean);
