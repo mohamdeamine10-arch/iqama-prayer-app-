@@ -140,7 +140,10 @@ export const QuranView: React.FC = () => {
     // Check preloaded first
     const preloaded = PRELOADED_SURAHS[surah.number];
     if (preloaded && preloaded.length === surah.numberOfAyahs) {
-      const preloadedWithPage = preloaded.map((ayah) => ({ ...ayah, page: surah.number === 1 ? 1 : (surah.number >= 112 ? 604 : undefined) }));
+      const preloadedWithPage = preloaded.map((ayah) => ({
+        ...ayah,
+        page: surah.number === 1 ? 1 : surah.number === 67 ? (ayah.numberInSurah <= 12 ? 562 : ayah.numberInSurah <= 26 ? 563 : 564) : (surah.number >= 112 ? 604 : undefined),
+      }));
       setAyahs(preloadedWithPage);
       setCurrentMushafPage(preloadedWithPage[0]?.page ?? null);
       setIsLoadingAyahs(false);
