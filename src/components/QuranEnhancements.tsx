@@ -288,6 +288,7 @@ export const QuranVoiceLocator: React.FC<{
   const pageRef = useRef(page);
   const onMatchesRef = useRef(onMatches);
   const onSelectRef = useRef(onSelectMatch);
+  const nativeResultHandlerRef = useRef<((event: Event) => void) | null>(null);
 
   useEffect(() => { ayahsRef.current = ayahs; }, [ayahs]);
   useEffect(() => { pageRef.current = page; }, [page]);
@@ -336,13 +337,70 @@ export const QuranVoiceLocator: React.FC<{
   };
 
   const startListening = () => {
+    if (page == null || ayahs.length === 0) {
+      setStatus('لم تكتمل بيانات الصفحة الحالية بعد. انتظر تحميل الآيات ثم أعد المحاولة.');
+      return;
+    }
+    const nativeBridge = (window as any).AndroidNative;
+    if (nativeBridge?.startQuranSpeechRecognition && nativeBridge?.stopQuranSpeechRecognition) {
+      clearTimer();
+      setMatches([]);
+      onMatches([]);
+      transcriptRef.current = '';
+      const nativeHandler = (event: Event) => {
+        const detail = (event as CustomEvent).detail || {};
+        if (detail.status === 'ready') {
+          setStatus(`استمع الآن… البحث سيكون في الصفحة ${pageRef.current} فقط.`);
+          setIsListening(true);
+          setSecondsLeft(duration);
+          const startedAt = Date.now();
+          clearTimer();
+          timerRef.current = window.setInterval(() => {
+            const remaining = Math.max(0, duration - Math.floor((Date.now() - startedAt) / 1000));
+            setSecondsLeft(remaining);
+            if (remaining <= 0) {
+              clearTimer();
+              activeRef.current = false;
+              try { nativeBridge.stopQuranSpeechRecognition(); } catch {}
+            }
+          }, 200);
+          return;
+        }
+        if (detail.status !== 'result' && detail.status !== 'error') return;
+        clearTimer();
+        activeRef.current = false;
+        setIsListening(false);
+        setSecondsLeft(0);
+        window.removeEventListener('iqama:quran-speech-result', nativeHandler);
+        nativeResultHandlerRef.current = null;
+        if (detail.error) {
+          setStatus(detail.error === 'microphone-permission-denied' ? 'رفضت إذن الميكروفون. يمكنك السماح به من إعدادات التطبيق ثم المحاولة.' : 'تعذر التعرف على الصوت. تحقق من خدمة التعرف الصوتي وحاول مجدداً.');
+        } else if (detail.transcript?.trim()) {
+          locateTranscript(detail.transcript);
+        } else {
+          setStatus('انتهى الاستماع دون التقاط كلمات. حاول مرة أخرى.');
+        }
+      };
+      nativeResultHandlerRef.current = nativeHandler;
+      window.addEventListener('iqama:quran-speech-result', nativeHandler);
+      recognitionRef.current = { native: true, stop: () => nativeBridge.stopQuranSpeechRecognition() };
+      activeRef.current = true;
+      setIsListening(true);
+      setSecondsLeft(0);
+      setStatus('بانتظار إذن الميكروفون وبدء الاستماع…');
+      try { nativeBridge.startQuranSpeechRecognition(duration); }
+      catch {
+        window.removeEventListener('iqama:quran-speech-result', nativeHandler);
+        nativeResultHandlerRef.current = null;
+        activeRef.current = false;
+        setIsListening(false);
+        setStatus('تعذر تشغيل ميكروفون Android.');
+      }
+      return;
+    }
     const SpeechRecognitionCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognitionCtor) {
       setStatus('التعرف الصوتي غير مدعوم في هذا الجهاز أو المتصفح.');
-      return;
-    }
-    if (page == null || ayahs.length === 0) {
-      setStatus('لم تكتمل بيانات الصفحة الحالية بعد. انتظر تحميل الآيات ثم أعد المحاولة.');
       return;
     }
     try {
@@ -404,7 +462,11 @@ export const QuranVoiceLocator: React.FC<{
   useEffect(() => () => {
     clearTimer();
     activeRef.current = false;
-    try { recognitionRef.current?.abort?.(); } catch {}
+    if (nativeResultHandlerRef.current) window.removeEventListener('iqama:quran-speech-result', nativeResultHandlerRef.current);
+    try {
+      if (recognitionRef.current?.native) recognitionRef.current.stop();
+      else recognitionRef.current?.abort?.();
+    } catch {}
   }, []);
 
   return (
