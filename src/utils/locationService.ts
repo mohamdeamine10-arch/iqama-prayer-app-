@@ -129,7 +129,7 @@ export function getPreciseDevicePosition(timeoutMs = 35000): Promise<PreciseDevi
  */
 export async function getSmartUserLocation(): Promise<LocationResult> {
   // Try HTML5 navigator.geolocation first
-  if (typeof window !== 'undefined' && 'geolocation' in navigator) {
+  if (typeof window !== 'undefined' && ((window as any).AndroidNative?.requestPreciseGpsLocation || 'geolocation' in navigator)) {
     try {
       const position = await getPreciseDevicePosition(35000);
       if (position.accuracy > 250) {
