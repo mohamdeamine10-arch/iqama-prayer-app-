@@ -463,6 +463,7 @@ export const QuranView: React.FC = () => {
               ayahs={ayahs.filter((ayah) => ayah.page === currentMushafPage)}
               onMatches={setVoiceMatches}
               onSelectMatch={(match) => {
+                setVoiceMatches([match]);
                 const node = readerScrollRef.current?.querySelector(`[data-ayah-number="${match.ayahNumber}"]`) as HTMLElement | null;
                 node?.scrollIntoView({ block: 'center', behavior: 'smooth' });
               }}
