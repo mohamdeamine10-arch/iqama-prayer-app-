@@ -19,6 +19,13 @@ function notifyAudioState(isPlaying: boolean, sound: AdhanSoundType | null) {
   });
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('iqama:adhan-native-state', (event: Event) => {
+    const playing = Boolean((event as CustomEvent).detail?.playing);
+    notifyAudioState(playing, playing ? currentlyPlayingSound : null);
+  });
+}
+
 export function subscribeAudioState(callback: (isPlaying: boolean, sound: AdhanSoundType | null) => void): () => void {
   audioStateListeners.push(callback);
   return () => {
@@ -52,13 +59,9 @@ function stopNativeAdhanPlayback(): void {
   }
 }
 
-function startNativeAdhanPlayback(): void {
-  try {
-    const native = (window as any).AndroidNative;
-    if (typeof native?.startAdhanAudio === 'function') native.startAdhanAudio();
-  } catch {
-    // Native bridge is unavailable in browser preview.
-  }
+function startNativeAdhanPlayback(audioFile: string): void {
+  const native = (window as any).AndroidNative;
+  if (typeof native?.playAdhanAudio === 'function') native.playAdhanAudio(audioFile);
 }
 
 export function stopAnyActiveAudio(): void {
@@ -93,7 +96,6 @@ export function stopAnyActiveAudio(): void {
 export function playSynthesizedAdhan(): Promise<void> {
   stopAnyActiveAudio();
   const generation = playbackGeneration;
-  startNativeAdhanPlayback();
   const ctx = getAudioContext();
   notifyAudioState(true, 'chime');
 
@@ -308,6 +310,17 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
   const localPath = muezzin?.audioPath || '/audio/makkah.mp3';
 
   if (localPath) {
+    const native = (window as any).AndroidNative;
+    if (typeof native?.playAdhanAudio === 'function') {
+      try {
+        currentPlayingAudio = null;
+        notifyAudioState(true, normalizedId);
+        startNativeAdhanPlayback(localPath);
+        return;
+      } catch {
+        notifyAudioState(false, null);
+      }
+    }
     try {
       const audio = new Audio(localPath);
       audio.volume = 1.0;
