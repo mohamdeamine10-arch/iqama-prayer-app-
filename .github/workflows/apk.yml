@@ -1134,6 +1134,7 @@ jobs:
                   stopSelf();
               }
               private void stopPlayback() {
+                  MainActivity.dispatchAdhanPlaybackState(false);
                   if (player != null) {
                       try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) {}
                       try { player.release(); } catch (Exception ignored) {}
