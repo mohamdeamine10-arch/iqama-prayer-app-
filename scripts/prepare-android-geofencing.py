@@ -103,7 +103,8 @@ public final class MosqueGeofenceManager {
 
     public static void syncAfterBoot(Context context, String json, BroadcastReceiver.PendingResult pending) {
         String result = syncInternal(context, json, pending);
-        if (pending != null && !result.startsWith("REGISTERING:")) pending.finish();
+        if (pending != null && !result.startsWith("REGISTERING:") &&
+            !result.startsWith("CLEANING:")) pending.finish();
     }
 
     private static String syncInternal(Context context, String json, BroadcastReceiver.PendingResult pending) {
@@ -146,7 +147,9 @@ public final class MosqueGeofenceManager {
                 client.removeGeofences(geofencePendingIntent(context)).addOnCompleteListener(task -> {
                     prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>()).apply();
                     MosqueGeofenceReceiver.refreshSilentState(context);
+                    if (pending != null) pending.finish();
                 });
+                if (pending != null) return "CLEANING:LOCATION_PERMISSION";
                 return !hasFineLocation
                     ? "NEEDS_FINE_LOCATION_PERMISSION"
                     : "NEEDS_BACKGROUND_LOCATION_PERMISSION";
