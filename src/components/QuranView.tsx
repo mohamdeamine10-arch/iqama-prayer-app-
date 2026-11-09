@@ -516,7 +516,7 @@ export const QuranView: React.FC = () => {
                   const quarterPosition = quarter == null ? 0 : ((quarter - 1) % 4) + 1;
                   const hizbNumber = quarter == null ? 0 : Math.ceil(quarter / 4);
                   const quarterLabel = quarterPosition === 1 ? 'بداية الحزب' : quarterPosition === 2 ? 'ربع الحزب' : quarterPosition === 3 ? 'نصف الحزب' : 'ثلاثة أرباع الحزب';
-                  const renderedTextParts = cleanText.split(/(\\s+)/);
+                  const renderedTextParts = cleanText.split(/(\s+)/);
                   let renderedWordIndex = 0;
 
                   return (
@@ -536,7 +536,7 @@ export const QuranView: React.FC = () => {
                         onTouchMove={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
                         onContextMenu={event => { event.preventDefault(); setActionAyah(ayah); }}
                       >{renderedTextParts.map((part, partIndex) => {
-                        if (/^\\s+$/.test(part)) return part;
+                        if (/^\s+$/.test(part)) return part;
                         const wordIndex = renderedWordIndex++ + (cleanText !== ayah.textAr ? 4 : 0);
                         const isVoiceMatch = voiceMatches.some((match) => match.ayahNumber === ayah.numberInSurah && wordIndex >= match.startWord && wordIndex <= match.endWord);
                         return <span key={partIndex} className={isVoiceMatch ? 'rounded-sm bg-[#F5D76E] text-[#172015] ring-2 ring-[#D4AF37]/70' : undefined}>{part}</span>;
