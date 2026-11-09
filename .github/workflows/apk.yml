@@ -557,6 +557,7 @@ jobs:
               private Runnable quranSpeechResultWatchdogRunnable;
               private boolean quranSpeechStartPending = false;
               private boolean quranSpeechSessionActive = false;
+              private String quranPartialTranscript = "";
 
               @Override
               public void onCreate(Bundle savedInstanceState) {
@@ -635,6 +636,7 @@ jobs:
                           quranSpeechRecognizer.destroy();
                           quranSpeechRecognizer = null;
                       }
+                      quranPartialTranscript = "";
                       quranSpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
                       quranSpeechRecognizer.setRecognitionListener(new RecognitionListener() {
                           @Override public void onReadyForSpeech(Bundle params) {
@@ -658,9 +660,17 @@ jobs:
                               quranSpeechSessionActive = false;
                               ArrayList<String> heard = results == null ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                               String transcript = heard == null || heard.isEmpty() ? "" : heard.get(0);
+                              if (transcript.trim().isEmpty()) transcript = quranPartialTranscript;
+                              quranPartialTranscript = "";
                               sendQuranSpeechEvent(transcript, "", "result");
                           }
-                          @Override public void onPartialResults(Bundle partialResults) {}
+                          @Override public void onPartialResults(Bundle partialResults) {
+                              if (!quranSpeechSessionActive || partialResults == null) return;
+                              ArrayList<String> partial = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                              if (partial != null && !partial.isEmpty() && partial.get(0) != null) {
+                                  quranPartialTranscript = partial.get(0);
+                              }
+                          }
                           @Override public void onEvent(int eventType, Bundle params) {}
                       });
                       Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
