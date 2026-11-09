@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check, Image as ImageIcon } from 'lucide-react';
-import { QuranOfflineDownload, QuranMushafPageImage, QuranVoiceLocator, QuranWordMatch } from './QuranEnhancements';
+import { QuranOfflineDownload, QuranMushafPageImage, QuranVoiceLocator } from './QuranEnhancements';
+import type { QuranWordMatch } from './QuranEnhancements';
 import { SURAH_LIST, PRELOADED_SURAHS } from '../data/quranData';
 import { SurahSummary, Ayah } from '../types';
 
@@ -337,7 +338,11 @@ export const QuranView: React.FC = () => {
   }, []);
 
   return (
-    <div ref={readerScrollRef} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} const box = e.currentTarget.getBoundingClientRect(); const visible = Array.from(e.currentTarget.querySelectorAll('[data-ayah-number]')) as HTMLElement[]; const current = visible.find(node => { const r = node.getBoundingClientRect(); return r.bottom > box.top + 8 && r.top < box.bottom; }); if (current && selectedSurah) saveReadingPosition(selectedSurah.number, Number(current.dataset.ayahNumber)); } }} >
+    <div ref={readerScrollRef} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} const box = e.currentTarget.getBoundingClientRect(); const visible = Array.from(e.currentTarget.querySelectorAll('[data-ayah-number]')) as HTMLElement[]; const current = visible.find(node => { const r = node.getBoundingClientRect(); return r.bottom > box.top + 8 && r.top < box.bottom; }); if (current && selectedSurah) {
+          saveReadingPosition(selectedSurah.number, Number(current.dataset.ayahNumber));
+          const page = Number(current.dataset.page);
+          if (Number.isInteger(page) && page >= 1 && page <= 604) setCurrentMushafPage(page);
+        } } }} >
       {/* If Surah is opened: Reading View */}
       {selectedSurah ? (
         <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"}>
@@ -511,6 +516,8 @@ export const QuranView: React.FC = () => {
                   const quarterPosition = quarter == null ? 0 : ((quarter - 1) % 4) + 1;
                   const hizbNumber = quarter == null ? 0 : Math.ceil(quarter / 4);
                   const quarterLabel = quarterPosition === 1 ? 'بداية الحزب' : quarterPosition === 2 ? 'ربع الحزب' : quarterPosition === 3 ? 'نصف الحزب' : 'ثلاثة أرباع الحزب';
+                  const renderedTextParts = cleanText.split(/(\\s+)/);
+                  let renderedWordIndex = 0;
 
                   return (
                     <React.Fragment key={ayah.number}>
@@ -528,11 +535,10 @@ export const QuranView: React.FC = () => {
                         onTouchEnd={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
                         onTouchMove={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
                         onContextMenu={event => { event.preventDefault(); setActionAyah(ayah); }}
-                      >{cleanText.split(/(\\s+)/).map((part, partIndex) => {
+                      >{renderedTextParts.map((part, partIndex) => {
                         if (/^\\s+$/.test(part)) return part;
-                        const wordIndex = cleanText.slice(0, cleanText.indexOf(part, 0)).split(/\\s+/).filter(Boolean).length;
-                        const matchOffset = cleanText !== ayah.textAr ? 4 : 0;
-                        const isVoiceMatch = voiceMatches.some((match) => match.ayahNumber === ayah.numberInSurah && wordIndex + matchOffset - 1 >= match.startWord && wordIndex + matchOffset - 1 <= match.endWord);
+                        const wordIndex = renderedWordIndex++ + (cleanText !== ayah.textAr ? 4 : 0);
+                        const isVoiceMatch = voiceMatches.some((match) => match.ayahNumber === ayah.numberInSurah && wordIndex >= match.startWord && wordIndex <= match.endWord);
                         return <span key={partIndex} className={isVoiceMatch ? 'rounded-sm bg-[#F5D76E] text-[#172015] ring-2 ring-[#D4AF37]/70' : undefined}>{part}</span>;
                       })} </span>
                       <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans font-bold tabular-nums align-middle">
