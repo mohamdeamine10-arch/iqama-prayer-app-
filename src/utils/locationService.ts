@@ -3,6 +3,7 @@ import { getRecommendedMethodForCountry } from '../data/cities';
 export interface LocationResult {
   lat: number;
   lng: number;
+  accuracy?: number;
   cityName: string;
   countryName: string;
   countryCode: string;
@@ -142,6 +143,7 @@ export async function getSmartUserLocation(): Promise<LocationResult> {
       return {
         lat: latitude,
         lng: longitude,
+        accuracy: position.accuracy,
         cityName: geoInfo.cityName,
         countryName: geoInfo.countryName,
         countryCode: geoInfo.countryCode,
