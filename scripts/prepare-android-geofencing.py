@@ -335,7 +335,8 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
     public static void clearMosqueSilentDismissal(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         prefs.edit().putBoolean("manual_silent_dismissed", false)
-            .putBoolean("awaiting_geofence_after_boot", false).apply();
+            .putBoolean("awaiting_geofence_after_boot", false)
+            .putStringSet("inside_ids", new java.util.HashSet<>()).apply();
         refreshSilentState(context);
     }
 
