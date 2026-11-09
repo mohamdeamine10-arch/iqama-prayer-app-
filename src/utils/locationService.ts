@@ -152,7 +152,7 @@ export async function getSmartUserLocation(): Promise<LocationResult> {
       };
     } catch (err: any) {
       console.warn('Precise device GPS unavailable:', err?.message);
-      throw new Error('تعذر الحصول على إحداثيات GPS من الجهاز. لم يتم استبدال موقعك بموقع الشبكة أو مدينة تقريبية.');
+      throw new Error(err?.message || 'تعذر الحصول على إحداثيات GPS من الجهاز. لم يتم استبدال موقعك بموقع الشبكة أو مدينة تقريبية.');
     }
   }
 
