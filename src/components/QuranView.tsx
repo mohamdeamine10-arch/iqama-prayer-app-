@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check, Image as ImageIcon } from 'lucide-react';
-import { QuranOfflineDownload, QuranMushafPageImage, QuranVoiceLocator, normalizeQuranArabic } from './QuranEnhancements';
+import { QuranOfflineDownload, QuranOfflinePageBrowser, QuranMushafPageImage, QuranVoiceLocator, normalizeQuranArabic } from './QuranEnhancements';
 import type { QuranWordMatch } from './QuranEnhancements';
 import { SURAH_LIST, PRELOADED_SURAHS } from '../data/quranData';
 import { SurahSummary, Ayah } from '../types';
@@ -572,7 +572,10 @@ export const QuranView: React.FC = () => {
         <div className="space-y-3 animate-in fade-in duration-200">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-bold text-[#FAF8F5]">فهرس سور القرآن الكريم</h3>
-            <QuranOfflineDownload />
+            <div className="flex items-center gap-2">
+              <QuranOfflinePageBrowser />
+              <QuranOfflineDownload />
+            </div>
           </div>
 
           {/* Search bar */}
