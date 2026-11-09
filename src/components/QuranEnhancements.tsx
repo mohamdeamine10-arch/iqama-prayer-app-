@@ -105,18 +105,21 @@ async function loadMushafPageCoordinates(page: number, signal?: AbortSignal): Pr
     throw new Error(`بيانات إحداثيات الصفحة ${page} غير مكتملة.`);
   }
   const coords = payload.coords as QuranPageCoordinates;
-  await saveMushafPageCoordinates(page, coords);
+  try { await saveMushafPageCoordinates(page, coords); } catch {
+    // Keep the live overlay usable even if the device's local storage quota is full.
+  }
   return coords;
 }
 
-async function saveMushafPage(page: number, blob: Blob): Promise<void> {
+async function saveMushafPageBundle(page: number, blob: Blob, coords: QuranPageCoordinates): Promise<void> {
   const db = await openQuranPageDb();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const tx = db.transaction([STORE_NAME, COORDINATES_STORE_NAME], 'readwrite');
     tx.objectStore(STORE_NAME).put({ page, blob, savedAt: Date.now(), source: 'Miftah-Fentaw/Quran-Images' });
+    tx.objectStore(COORDINATES_STORE_NAME).put({ page, coords, savedAt: Date.now(), source: 'bodoorzahera/Quran-coordinate' });
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error('تعذر حفظ الصفحة.'));
-    tx.onabort = () => reject(tx.error || new Error('تم إلغاء حفظ الصفحة.'));
+    tx.onerror = () => reject(tx.error || new Error('تعذر حفظ صفحة المصحف وبيانات تحديد الكلمات.'));
+    tx.onabort = () => reject(tx.error || new Error('تم إلغاء حفظ صفحة المصحف.'));
   });
 }
 
@@ -208,10 +211,7 @@ export const QuranOfflineDownload: React.FC = () => {
           if (coordinatePayload?.page !== page || !hasUsablePageCoordinates(coordinatePayload?.coords)) {
             throw new Error('بيانات إحداثيات الصفحة غير مكتملة');
           }
-          await Promise.all([
-            saveMushafPage(page, blob),
-            saveMushafPageCoordinates(page, coordinatePayload.coords as QuranPageCoordinates),
-          ]);
+          await saveMushafPageBundle(page, blob, coordinatePayload.coords as QuranPageCoordinates);
         } catch (reason) {
           if (controller.signal.aborted) return;
           failed.push(page);
