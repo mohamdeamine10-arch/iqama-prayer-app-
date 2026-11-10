@@ -931,6 +931,17 @@ jobs:
                   }
 
                   @JavascriptInterface
+                  public void stopAdhan() {
+                      try {
+                          // stopService invokes AdhanPlaybackService.onDestroy(), which releases
+                          // MediaPlayer and removes its foreground notification immediately.
+                          context.stopService(new Intent(context, AdhanPlaybackService.class));
+                      } catch (Exception error) {
+                          dispatchAdhanPlaybackState(false);
+                      }
+                  }
+
+                  @JavascriptInterface
                   public boolean hasDndPermission() {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                           NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -1162,7 +1173,11 @@ jobs:
                       audioTempFile = null;
                   }
               }
-              @Override public void onDestroy() { stopPlayback(); super.onDestroy(); }
+              @Override public void onDestroy() {
+                  stopPlayback();
+                  MainActivity.dispatchAdhanPlaybackState(false);
+                  super.onDestroy();
+              }
               @Override public IBinder onBind(Intent intent) { return null; }
           }
           EOF
