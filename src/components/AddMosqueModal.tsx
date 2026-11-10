@@ -36,14 +36,33 @@ export const AddMosqueModal: React.FC<AddMosqueModalProps> = ({
   const [longitudeEdited, setLongitudeEdited] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      setLat(defaultLat.toFixed(5));
-      setLng(defaultLng.toFixed(5));
-      setGpsLocationConfirmed(false);
-      setLatitudeEdited(false);
-      setLongitudeEdited(false);
-      setLocationMessage('الإحداثيات المبدئية قد تكون إحداثيات المدينة وليست موقعك الحالي. اضغط «استخدام موقعي الحالي الآن» أو أدخل الإحداثيين يدوياً.');
-    }
+    if (!isOpen) return;
+    let active = true;
+    setLat(defaultLat.toFixed(6));
+    setLng(defaultLng.toFixed(6));
+    setGpsLocationConfirmed(false);
+    setLatitudeEdited(false);
+    setLongitudeEdited(false);
+    setIsLocating(true);
+    setLocationMessage('جارٍ تحديد موقع المسجد الحالي بدقة GPS قبل الحفظ…');
+    void getPreciseDevicePosition(35000).then((position) => {
+      if (!active) return;
+      const { latitude, longitude, accuracy } = position;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(accuracy) || accuracy > 150) {
+        setLocationMessage(`إشارة GPS غير دقيقة (±${Math.round(accuracy || 0)} م). اضغط زر تحديد الموقع لإعادة المحاولة أو أدخل الإحداثيات يدوياً.`);
+        return;
+      }
+      setLat(latitude.toFixed(6));
+      setLng(longitude.toFixed(6));
+      setGpsLocationConfirmed(true);
+      setLocationMessage(`تم التقاط موقع الإضافة الفعلي بدقة تقريبية ±${Math.round(accuracy)} متر.`);
+      onCurrentLocationDetected(latitude, longitude, accuracy);
+    }).catch((error: Error) => {
+      if (active) setLocationMessage(error.message || 'تعذر تحديد GPS تلقائياً. استخدم زر تحديد الموقع أو أدخل الإحداثيات يدوياً.');
+    }).finally(() => {
+      if (active) setIsLocating(false);
+    });
+    return () => { active = false; };
   }, [isOpen, defaultLat, defaultLng]);
 
   if (!isOpen) return null;
