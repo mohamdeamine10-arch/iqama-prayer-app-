@@ -503,7 +503,7 @@ export const QuranVoiceLocator: React.FC<{
   onMatches: (matches: QuranWordMatch[]) => void;
   onSelectMatch: (match: QuranWordMatch) => void;
 }> = ({ onMatches, onSelectMatch }) => {
-  const [duration, setDuration] = useState<20 | 30>(30);
+  const duration = 5;
   const [isCorpusReady, setIsCorpusReady] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -812,10 +812,7 @@ export const QuranVoiceLocator: React.FC<{
           <h4 className="text-sm font-bold text-[#E5C358]">أين توقفت؟</h4>
           <p className="mt-1 text-[10px] text-[#D9CCA7]/70">استماع يدوي · بحث سياقي في كامل القرآن · قد تتطلب خدمة التعرف الصوتي اتصالاً بالإنترنت</p>
         </div>
-        <div className="flex items-center gap-1 rounded-lg bg-[#081812] p-1">
-          <button type="button" disabled={isListening || isStarting} onClick={() => setDuration(20)} className={`rounded-md px-2 py-1 text-xs ${duration === 20 ? 'bg-[#D4AF37] font-bold text-[#07130F]' : 'text-[#D9CCA7]'}`}>20 ث</button>
-          <button type="button" disabled={isListening || isStarting} onClick={() => setDuration(30)} className={`rounded-md px-2 py-1 text-xs ${duration === 30 ? 'bg-[#D4AF37] font-bold text-[#07130F]' : 'text-[#D9CCA7]'}`}>30 ث</button>
-        </div>
+        <span className="rounded-lg bg-[#D4AF37] px-3 py-1 text-xs font-bold text-[#07130F]">5 ث</span>
       </div>
       <div className="flex items-center gap-2">
         <button type="button" data-quran-voice-trigger="true" disabled={isStarting || !isCorpusReady} onClick={isListening ? stopListening : startListening} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold ${isListening ? 'bg-red-500/15 text-red-200 ring-1 ring-red-400/50' : 'bg-[#D4AF37] text-[#07130F]'} ${isStarting ? 'opacity-70' : ''}`}>
