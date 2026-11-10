@@ -543,7 +543,7 @@ export const QuranVoiceLocator: React.FC<{
   };
 
   const locateTranscript = (transcript: string) => {
-    const queryWords = normalizeQuranArabic(transcript).split(/\\s+/).filter(Boolean).slice(0, 20);
+    const queryWords = normalizeQuranArabic(transcript).split(/\s+/).filter(Boolean).slice(0, 20);
     if (queryWords.length < 3) {
       setStatus('اقرأ ثلاث كلمات متتالية على الأقل حتى أستطيع تحديد الموضع بدقة.');
       return;
