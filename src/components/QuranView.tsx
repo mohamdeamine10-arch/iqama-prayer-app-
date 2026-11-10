@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check, Mic } from 'lucide-react';
-import { QuranOfflineDownload, QuranOfflinePageBrowser, QuranVoiceLocator, normalizeQuranArabic } from './QuranEnhancements';
+import { QuranOfflineDownload, QuranVoiceLocator, normalizeQuranArabic } from './QuranEnhancements';
 import type { QuranWordMatch } from './QuranEnhancements';
 import { SURAH_LIST, PRELOADED_SURAHS } from '../data/quranData';
 import { SurahSummary, Ayah } from '../types';
@@ -566,7 +566,6 @@ export const QuranView: React.FC = () => {
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-bold text-[#FAF8F5]">فهرس سور القرآن الكريم</h3>
             <div className="flex items-center gap-2">
-              <QuranOfflinePageBrowser />
               <QuranOfflineDownload />
             </div>
           </div>
