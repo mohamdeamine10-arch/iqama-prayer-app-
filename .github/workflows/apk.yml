@@ -4,7 +4,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "master", "fix/adhan-notifications-silent-mode", "fix/native-home-screen-widget", "fix/widget-prayer-card-v2" ]
+    branches: [ "main", "master", "fix/adhan-notifications-silent-mode", "fix/native-home-screen-widget", "fix/widget-prayer-card-v2", "fix/adhan-volume-mosque-gps" ]
   workflow_dispatch:
 
 permissions:
