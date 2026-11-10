@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Compass,
   Navigation,
@@ -98,50 +98,57 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
       setIsLoadingMosques(false);
       return;
     }
-    if (mosques.length === 0 && !isLoadingMosques) {
+    if (mosques.length === 0) {
       void loadMosques(liveUserLat, liveUserLng);
     }
   // Depend on location availability, not every coordinate update.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveUserLat === null, liveUserLng === null]);
 
-  // Mobile Device Orientation Listener
+  // Smooth compass samples with a circular moving average so 359°/0° does not jump.
+  const headingSamplesRef = useRef<number[]>([]);
+  const wasAlignedRef = useRef(false);
+
   useEffect(() => {
-    const handleOrientation = (e: DeviceOrientationEvent) => {
+    const handleOrientation = (event: Event) => {
+      const e = event as DeviceOrientationEvent & { webkitCompassHeading?: number };
       let heading: number | null = null;
-      if ('webkitCompassHeading' in e && typeof (e as unknown as { webkitCompassHeading: number }).webkitCompassHeading === 'number') {
-        heading = (e as unknown as { webkitCompassHeading: number }).webkitCompassHeading;
-      } else if (e.alpha !== null) {
-        heading = (360 - e.alpha) % 360;
+
+      // Prefer the device's absolute magnetic heading when the browser exposes it.
+      if (typeof e.webkitCompassHeading === 'number' && Number.isFinite(e.webkitCompassHeading)) {
+        heading = e.webkitCompassHeading;
+      } else if (e.absolute === true && e.alpha !== null && Number.isFinite(e.alpha)) {
+        heading = (360 - e.alpha + 360) % 360;
+      } else if (e.alpha !== null && Number.isFinite(e.alpha)) {
+        heading = (360 - e.alpha + 360) % 360;
       }
 
-      if (heading !== null) {
-        setHasCompassSensor(true);
-        setDeviceHeading(heading);
+      if (heading === null) return;
 
-        const diff = Math.abs((heading - qiblaInfo.bearing + 360) % 360);
-        const isAligned = diff <= 4 || diff >= 356;
-        if (isAligned && !isCalibrated) {
-          setIsCalibrated(true);
-          triggerHaptic('qibla');
-        } else if (!isAligned && isCalibrated) {
-          setIsCalibrated(false);
-        }
-      }
+      headingSamplesRef.current = [...headingSamplesRef.current, heading].slice(-7);
+      const radians = headingSamplesRef.current.map((value) => value * Math.PI / 180);
+      const sin = radians.reduce((sum, value) => sum + Math.sin(value), 0);
+      const cos = radians.reduce((sum, value) => sum + Math.cos(value), 0);
+      const smoothed = (Math.atan2(sin, cos) * 180 / Math.PI + 360) % 360;
+
+      setHasCompassSensor(true);
+      setDeviceHeading((previous) => {
+        const delta = Math.abs(((smoothed - previous + 540) % 360) - 180);
+        return delta < 0.8 ? previous : smoothed;
+      });
+
+      const difference = Math.abs(((smoothed - qiblaInfo.bearing + 540) % 360) - 180);
+      const aligned = difference <= 5;
+      if (aligned && !wasAlignedRef.current) triggerHaptic('qibla');
+      wasAlignedRef.current = aligned;
+      setIsCalibrated(aligned);
     };
 
-    window.addEventListener('deviceorientation', handleOrientation, true);
-    if ('ondeviceorientationabsolute' in window) {
-      window.addEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
-    }
-
-    return () => {
-      window.removeEventListener('deviceorientation', handleOrientation, true);
-      if ('ondeviceorientationabsolute' in window) {
-        window.removeEventListener('deviceorientationabsolute', handleOrientation as EventListener, true);
-      }
-    };
-  }, [qiblaInfo.bearing, isCalibrated]);
+    const supportsAbsolute = 'ondeviceorientationabsolute' in window;
+    const eventName = supportsAbsolute ? 'deviceorientationabsolute' : 'deviceorientation';
+    window.addEventListener(eventName, handleOrientation as EventListener, true);
+    return () => window.removeEventListener(eventName, handleOrientation as EventListener, true);
+  }, [qiblaInfo.bearing]);
 
   const currentHeading = hasCompassSensor ? deviceHeading : manualOffset;
   const needleRotation = (qiblaInfo.bearing - currentHeading + 360) % 360;
