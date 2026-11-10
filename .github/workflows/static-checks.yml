@@ -30,7 +30,7 @@ jobs:
         run: npm run lint
 
       - name: Python syntax check
-        run: python3 -m py_compile scripts/prepare-android-geofencing.py scripts/check-quran-speech-bridge.py
+        run: python3 -m py_compile scripts/prepare-android-geofencing.py scripts/check-quran-speech-bridge.py scripts/fix-adhan-controls.py
 
       - name: Quran speech bridge structural validation
         run: python3 scripts/check-quran-speech-bridge.py
