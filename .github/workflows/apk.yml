@@ -4,7 +4,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "master", "fix/adhan-notifications-silent-mode", "fix/native-home-screen-widget", "fix/widget-prayer-card-v2" ]
+    branches: [ "main", "master", "fix/adhan-notifications-silent-mode", "fix/native-home-screen-widget", "fix/widget-prayer-card-v2", "fix/adhan-volume-mosque-gps" ]
   workflow_dispatch:
 
 permissions:
@@ -1071,9 +1071,13 @@ jobs:
           import android.content.Intent;
           import android.content.res.AssetFileDescriptor;
           import android.media.AudioAttributes;
+          import android.media.AudioFocusRequest;
+          import android.media.AudioManager;
           import android.media.MediaPlayer;
           import android.os.Build;
           import android.os.IBinder;
+          import android.os.PowerManager;
+          import android.util.Log;
           import androidx.core.app.NotificationCompat;
 
           public class AdhanPlaybackService extends Service {
@@ -1083,9 +1087,13 @@ jobs:
               private static final int NOTIFICATION_ID = 7401;
               private MediaPlayer player;
               private java.io.File audioTempFile;
+              private PowerManager.WakeLock playbackWakeLock;
+              private AudioManager audioManager;
+              private AudioFocusRequest audioFocusRequest;
 
               @Override public void onCreate() {
                   super.onCreate();
+                  audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
                   if (Build.VERSION.SDK_INT >= 26) {
                       NotificationManager nm = getSystemService(NotificationManager.class);
                       if (nm != null && nm.getNotificationChannel(CHANNEL) == null)
@@ -1098,6 +1106,8 @@ jobs:
                       stopPlayback(); stopForeground(true); stopSelf(); return START_NOT_STICKY;
                   }
                   startForeground(NOTIFICATION_ID, buildNotification());
+                  acquirePlaybackWakeLock();
+                  requestPlaybackAudioFocus();
                   String file = intent.getStringExtra("audioFile");
                   if (file == null || file.trim().isEmpty()) {
                       stopForeground(true); stopSelf(); return START_NOT_STICKY;
@@ -1127,20 +1137,58 @@ jobs:
                       .setOngoing(true).setOnlyAlertOnce(true).build();
               }
 
+              private void acquirePlaybackWakeLock() {
+                  try {
+                      PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+                      if (power != null) {
+                          playbackWakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Iqama:AdhanPlayback");
+                          playbackWakeLock.setReferenceCounted(false);
+                          playbackWakeLock.acquire(15 * 60 * 1000L);
+                      }
+                  } catch (Exception error) {
+                      Log.w("IqamaAdhan", "Unable to acquire playback wake lock", error);
+                  }
+              }
+
+              private void requestPlaybackAudioFocus() {
+                  if (audioManager == null) return;
+                  try {
+                      AudioAttributes attributes = new AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_ALARM)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
+                      if (Build.VERSION.SDK_INT >= 26) {
+                          audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                              .setAudioAttributes(attributes).setAcceptsDelayedFocusGain(false).build();
+                          audioManager.requestAudioFocus(audioFocusRequest);
+                      } else {
+                          audioManager.requestAudioFocus(null, AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+                      }
+                  } catch (Exception error) {
+                      Log.w("IqamaAdhan", "Audio focus request failed; continuing playback", error);
+                  }
+              }
+
               private void playAsset(String file) {
                   stopPlayback();
                   try {
                       String name = file.substring(file.lastIndexOf('/') + 1);
-                      // Android's openFd() fails for compressed APK assets. Stream the
-                      // bundled MP3 to cache first so playback works regardless of AAPT compression.
+                      if (name.isEmpty()) throw new java.io.IOException("Empty Adhan asset name");
+                      // Copy the bundled MP3 to cache first because APK assets may be compressed.
                       java.io.File target = java.io.File.createTempFile("iqama-adhan-", ".mp3", getCacheDir());
-                      try (java.io.InputStream input = getAssets().open("public/audio/" + name);
+                      java.io.InputStream input;
+                      try {
+                          input = getAssets().open("public/audio/" + name);
+                      } catch (java.io.IOException firstPathError) {
+                          input = getAssets().open("audio/" + name);
+                      }
+                      try (java.io.InputStream source = input;
                            java.io.FileOutputStream output = new java.io.FileOutputStream(target)) {
                           byte[] buffer = new byte[16 * 1024];
                           int count;
-                          while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                          while ((count = source.read(buffer)) != -1) output.write(buffer, 0, count);
                           output.flush();
                       }
+                      if (target.length() <= 0) throw new java.io.IOException("Adhan asset is empty: " + name);
                       audioTempFile = target;
                       player = new MediaPlayer();
                       player.setAudioAttributes(new AudioAttributes.Builder()
@@ -1149,24 +1197,47 @@ jobs:
                       player.setVolume(1.0f, 1.0f);
                       player.setDataSource(target.getAbsolutePath());
                       player.setOnCompletionListener(mp -> finishPlayback());
-                      player.setOnErrorListener((mp, what, extra) -> { finishPlayback(); return true; });
+                      player.setOnErrorListener((mp, what, extra) -> {
+                          Log.e("IqamaAdhan", "MediaPlayer error what=" + what + " extra=" + extra + " file=" + name);
+                          finishPlayback(); return true;
+                      });
                       player.setOnPreparedListener(mp -> {
                           try {
                               mp.start();
+                              Log.i("IqamaAdhan", "Adhan playback started: " + name);
                               MainActivity.dispatchAdhanPlaybackState(true);
-                          } catch (Exception error) { finishPlayback(); }
+                          } catch (Exception error) {
+                              Log.e("IqamaAdhan", "Unable to start Adhan playback", error);
+                              finishPlayback();
+                          }
                       });
                       player.prepareAsync();
                   } catch (Exception error) {
+                      Log.e("IqamaAdhan", "Unable to load Adhan audio asset: " + file, error);
                       finishPlayback();
                   }
               }
 
               private void finishPlayback() {
                   stopPlayback();
+                  releasePlaybackResources();
                   MainActivity.dispatchAdhanPlaybackState(false);
                   stopForeground(true);
                   stopSelf();
+              }
+
+              private void releasePlaybackResources() {
+                  try {
+                      if (audioManager != null) {
+                          if (Build.VERSION.SDK_INT >= 26 && audioFocusRequest != null)
+                              audioManager.abandonAudioFocusRequest(audioFocusRequest);
+                          else audioManager.abandonAudioFocus(null);
+                      }
+                  } catch (Exception ignored) {}
+                  if (playbackWakeLock != null && playbackWakeLock.isHeld()) {
+                      try { playbackWakeLock.release(); } catch (Exception ignored) {}
+                  }
+                  playbackWakeLock = null;
               }
               private void stopPlayback() {
                   if (player != null) {
@@ -1181,6 +1252,7 @@ jobs:
               }
               @Override public void onDestroy() {
                   stopPlayback();
+                  releasePlaybackResources();
                   MainActivity.dispatchAdhanPlaybackState(false);
                   super.onDestroy();
               }
