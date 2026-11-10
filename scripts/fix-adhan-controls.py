@@ -203,7 +203,7 @@ for item in (
 ):
     service = add_import(service, item)
 
-if "public static boolean isPlaying()" not in service:
+if "public static boolean isPlaying()" not in service and "releasePlaybackResources()" not in service:
     anchor = "    private MediaPlayer player;"
     injected = dedent("""\
     private MediaPlayer player;
@@ -283,6 +283,41 @@ if "public static boolean isPlaying()" not in service:
         raise SystemExit("Could not locate native Adhan service player field.")
     service = service.replace(anchor, injected, 1)
 
+if "releasePlaybackResources()" in service and "public static boolean isPlaying()" not in service:
+    player_anchor = "    private MediaPlayer player;"
+    if player_anchor not in service:
+        raise SystemExit("Could not locate updated Adhan service player field.")
+    support = dedent("""\\
+    private static volatile boolean active = false;
+    private MediaSession volumeStopSession;
+
+    public static boolean isPlaying() { return active; }
+
+    private void activateVolumeStopSession() {
+        if (volumeStopSession != null) return;
+        volumeStopSession = new MediaSession(this, "IqamaAdhanService");
+        volumeStopSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        volumeStopSession.setPlaybackToRemote(new VolumeProvider(VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, 50) {
+            @Override public void onAdjustVolume(int direction) { finishPlayback(); }
+            @Override public void onSetVolumeTo(int volume) { finishPlayback(); }
+        });
+        volumeStopSession.setPlaybackState(new PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0, 1.0f).build());
+        volumeStopSession.setActive(true);
+    }
+
+    private void deactivateVolumeStopSession() {
+        if (volumeStopSession == null) return;
+        try { volumeStopSession.setActive(false); volumeStopSession.release(); } catch (Exception ignored) {}
+        volumeStopSession = null;
+    }
+
+    private void abandonPlaybackAudioFocus() {
+        deactivateVolumeStopSession();
+        releasePlaybackResources();
+    }
+    """)
+    service = service.replace(player_anchor, player_anchor + "\\n\\n" + support, 1)
+
 if "requestPlaybackAudioFocus();" not in service:
     anchor = "    private void playAsset(String file) {\n        stopPlayback();\n        try {"
     replacement = "    private void playAsset(String file) {\n        stopPlayback();\n        requestPlaybackAudioFocus();\n        try {"
@@ -291,15 +326,10 @@ if "requestPlaybackAudioFocus();" not in service:
     service = service.replace(anchor, replacement, 1)
 
 if "active = true;" not in service:
-    pattern = r"(?m)^([ \t]*)mp\.start\(\);\n([ \t]*)MainActivity\.dispatchAdhanPlaybackState\(true\);"
+    pattern = r"(?m)^([ \\t]*)mp\\.start\\(\\);"
     def mark_player_active(match):
         indent = match.group(1)
-        next_indent = match.group(2)
-        return (
-            f"{indent}mp.start();\n"
-            f"{indent}active = true;\n"
-            f"{next_indent}MainActivity.dispatchAdhanPlaybackState(true);"
-        )
+        return f"{indent}mp.start();\\n{indent}active = true;"
     service, replacements = re.subn(pattern, mark_player_active, service, count=1)
     if replacements != 1:
         raise SystemExit("Could not locate asynchronous MediaPlayer start callback.")
