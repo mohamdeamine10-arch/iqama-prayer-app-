@@ -287,7 +287,7 @@ if "releasePlaybackResources()" in service and "public static boolean isPlaying(
     player_anchor = "    private MediaPlayer player;"
     if player_anchor not in service:
         raise SystemExit("Could not locate updated Adhan service player field.")
-    support = dedent("""\\
+    support = dedent("""\
     private static volatile boolean active = false;
     private MediaSession volumeStopSession;
 
@@ -316,7 +316,7 @@ if "releasePlaybackResources()" in service and "public static boolean isPlaying(
         releasePlaybackResources();
     }
     """)
-    service = service.replace(player_anchor, player_anchor + "\\n\\n" + support, 1)
+    service = service.replace(player_anchor, player_anchor + "\n\n" + support, 1)
 
 if "requestPlaybackAudioFocus();" not in service:
     anchor = "    private void playAsset(String file) {\n        stopPlayback();\n        try {"
@@ -326,10 +326,10 @@ if "requestPlaybackAudioFocus();" not in service:
     service = service.replace(anchor, replacement, 1)
 
 if "active = true;" not in service:
-    pattern = r"(?m)^([ \\t]*)mp\\.start\\(\\);"
+    pattern = r"(?m)^([ \t]*)mp\.start\(\);"
     def mark_player_active(match):
         indent = match.group(1)
-        return f"{indent}mp.start();\\n{indent}active = true;"
+        return f"{indent}mp.start();\n{indent}active = true;"
     service, replacements = re.subn(pattern, mark_player_active, service, count=1)
     if replacements != 1:
         raise SystemExit("Could not locate asynchronous MediaPlayer start callback.")
