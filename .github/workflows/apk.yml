@@ -1106,8 +1106,6 @@ jobs:
                       stopPlayback(); stopForeground(true); stopSelf(); return START_NOT_STICKY;
                   }
                   startForeground(NOTIFICATION_ID, buildNotification());
-                  acquirePlaybackWakeLock();
-                  requestPlaybackAudioFocus();
                   String file = intent.getStringExtra("audioFile");
                   if (file == null || file.trim().isEmpty()) {
                       stopForeground(true); stopSelf(); return START_NOT_STICKY;
@@ -1166,10 +1164,13 @@ jobs:
                   } catch (Exception error) {
                       Log.w("IqamaAdhan", "Audio focus request failed; continuing playback", error);
                   }
+                  activateVolumeStopSession();
               }
 
               private void playAsset(String file) {
                   stopPlayback();
+                  acquirePlaybackWakeLock();
+                  requestPlaybackAudioFocus();
                   try {
                       String name = file.substring(file.lastIndexOf('/') + 1);
                       if (name.isEmpty()) throw new java.io.IOException("Empty Adhan asset name");
