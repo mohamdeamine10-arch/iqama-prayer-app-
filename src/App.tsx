@@ -1212,7 +1212,7 @@ export default function App() {
             <div className="mx-auto mb-3 w-14 h-14 rounded-2xl bg-[#184232] border border-[#D4AF37]/40 flex items-center justify-center text-[#E5C358] text-3xl">📍</div>
             <h3 className="text-lg font-extrabold text-[#FAF8F5] text-center">السماح بالموقع في الخلفية</h3>
             <p className="mt-2 text-sm leading-7 text-[#D9CCA7] text-center">حتى يكتشف إقامة دخولك إلى المسجد عندما تكون الشاشة مغلقة أو التطبيق في الخلفية، اختر إذن الموقع «السماح طوال الوقت» من معلومات التطبيق. لن يعمل الاكتشاف في الخلفية دون هذا الإذن.</p>
-            <button onClick={() => { try { (window as any).AndroidNative?.requestBackgroundLocationPermission?.(); } catch {} }} className="mt-4 w-full rounded-xl bg-[#D4AF37] py-3 font-bold text-[#07130F]">فتح إعدادات إذن الموقع</button>
+            <button onClick={() => { try { localStorage.setItem('iqama_background_location_prompt_dismissed', '1'); (window as any).AndroidNative?.requestBackgroundLocationPermission?.(); } catch {} setShowBackgroundLocationPrompt(false); }} className="mt-4 w-full rounded-xl bg-[#D4AF37] py-3 font-bold text-[#07130F]">فتح إعدادات إذن الموقع</button>
             <button onClick={() => { try { localStorage.setItem('iqama_background_location_prompt_dismissed', '1'); } catch {} setShowBackgroundLocationPrompt(false); }} className="mt-2 w-full rounded-xl border border-[#315744] py-2.5 text-[#D9CCA7]">لاحقاً</button>
           </div>
         </div>
