@@ -24,6 +24,9 @@ required_workflow = {
     "satellite-only GPS provider": "LocationManager.GPS_PROVIDER",
     "native precise GPS bridge": "public void requestPreciseGpsLocation()",
     "GPS listener cleanup": "stopPreciseGpsUpdates();",
+    "native Adhan stop bridge": "public void stopAdhan()",
+    "native Adhan service stop": "context.stopService(new Intent(context, AdhanPlaybackService.class))",
+    "Adhan stopped state callback": "MainActivity.dispatchAdhanPlaybackState(false)",
 }
 required_component = {
     "manual native start": "nativeBridge.startQuranSpeechRecognition(duration)",
@@ -62,6 +65,9 @@ required_mosque_modal = {
     "prevent saving unconfirmed defaults": "gpsLocationConfirmed",
     "validate latitude and longitude": "latNum < -90 || latNum > 90 || lngNum < -180 || lngNum > 180",
     "manual coordinate confirmation": "latitudeEdited && longitudeEdited",
+    "protect manual coordinates from late GPS": "if (!active || manualCoordinatesRef.current) return;",
+    "manual coordinate edit lock": "manualCoordinatesRef.current = true;",
+    "explicit GPS refresh unlock": "manualCoordinatesRef.current = false;",
 }
 missing += [f"mosque modal: {label}" for label, token in required_mosque_modal.items() if token not in mosque_modal]
 
