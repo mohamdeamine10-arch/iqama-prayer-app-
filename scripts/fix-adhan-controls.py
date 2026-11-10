@@ -144,7 +144,7 @@ if "stopAdhanFromSystem()" not in main:
 
 bridge_anchor = """        @JavascriptInterface
         public void showNotification(String title, String body) {"""
-bridge_methods = dedent("""\
+start_bridge_method = dedent("""\
         @JavascriptInterface
         public void startAdhanAudio() {
             if (context instanceof MainActivity) {
@@ -153,6 +153,13 @@ bridge_methods = dedent("""\
             }
         }
 
+    """)
+if "public void startAdhanAudio()" not in main:
+    if bridge_anchor not in main:
+        raise SystemExit("Could not locate native bridge insertion point for Adhan start.")
+    main = main.replace(bridge_anchor, start_bridge_method + bridge_anchor, 1)
+
+stop_bridge_method = dedent("""\
         @JavascriptInterface
         public void stopAdhan() {
             if (context instanceof MainActivity) {
@@ -166,13 +173,11 @@ bridge_methods = dedent("""\
             }
         }
 
-        @JavascriptInterface
-        public void showNotification(String title, String body) {
     """)
-if "public void startAdhanAudio()" not in main:
+if "public void stopAdhan()" not in main:
     if bridge_anchor not in main:
-        raise SystemExit("Could not locate native bridge insertion point.")
-    main = main.replace(bridge_anchor, bridge_methods, 1)
+        raise SystemExit("Could not locate native bridge insertion point for Adhan stop.")
+    main = main.replace(bridge_anchor, stop_bridge_method + bridge_anchor, 1)
 
 destroy_anchor = """    @Override
     public void onDestroy() {
