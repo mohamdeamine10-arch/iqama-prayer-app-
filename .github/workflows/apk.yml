@@ -555,7 +555,7 @@ jobs:
               private static MainActivity activeInstance;
               private PowerManager.WakeLock wakeLock;
               private SpeechRecognizer quranSpeechRecognizer;
-              private int pendingQuranSpeechSeconds = 10;
+              private int pendingQuranSpeechSeconds = 5;
               private final Handler quranSpeechHandler = new Handler(Looper.getMainLooper());
               private Runnable quranSpeechTimeoutRunnable;
               private Runnable quranSpeechResultWatchdogRunnable;
@@ -661,7 +661,7 @@ jobs:
               }
 
               private void startQuranSpeechRecognition(int durationSeconds) {
-                  final int requestedSeconds = Math.max(10, Math.min(30, durationSeconds));
+                  final int requestedSeconds = 5;
                   runOnUiThread(() -> {
                       if (quranSpeechSessionActive || quranSpeechStartPending) {
                           cancelQuranSpeechRecognitionInternal(null, false);
