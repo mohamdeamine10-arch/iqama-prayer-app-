@@ -1065,6 +1065,7 @@ jobs:
               private static final String CHANNEL = "iqama_adhan_playback";
               private static final int NOTIFICATION_ID = 7401;
               private MediaPlayer player;
+              private java.io.File audioTempFile;
 
               @Override public void onCreate() {
                   super.onCreate();
@@ -1113,18 +1114,35 @@ jobs:
                   stopPlayback();
                   try {
                       String name = file.substring(file.lastIndexOf('/') + 1);
-                      AssetFileDescriptor afd = getAssets().openFd("public/audio/" + name);
+                      // Android's openFd() fails for compressed APK assets. Stream the
+                      // bundled MP3 to cache first so playback works regardless of AAPT compression.
+                      java.io.File target = java.io.File.createTempFile("iqama-adhan-", ".mp3", getCacheDir());
+                      try (java.io.InputStream input = getAssets().open("public/audio/" + name);
+                           java.io.FileOutputStream output = new java.io.FileOutputStream(target)) {
+                          byte[] buffer = new byte[16 * 1024];
+                          int count;
+                          while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                          output.flush();
+                      }
+                      audioTempFile = target;
                       player = new MediaPlayer();
                       player.setAudioAttributes(new AudioAttributes.Builder()
                           .setUsage(AudioAttributes.USAGE_ALARM)
                           .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
-                      player.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
-                      afd.close();
+                      player.setVolume(1.0f, 1.0f);
+                      player.setDataSource(target.getAbsolutePath());
                       player.setOnCompletionListener(mp -> finishPlayback());
                       player.setOnErrorListener((mp, what, extra) -> { finishPlayback(); return true; });
-                      player.prepare(); player.start();
-                      MainActivity.dispatchAdhanPlaybackState(true);
-                  } catch (Exception e) { finishPlayback(); }
+                      player.setOnPreparedListener(mp -> {
+                          try {
+                              mp.start();
+                              MainActivity.dispatchAdhanPlaybackState(true);
+                          } catch (Exception error) { finishPlayback(); }
+                      });
+                      player.prepareAsync();
+                  } catch (Exception error) {
+                      finishPlayback();
+                  }
               }
 
               private void finishPlayback() {
@@ -1138,6 +1156,10 @@ jobs:
                       try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) {}
                       try { player.release(); } catch (Exception ignored) {}
                       player = null;
+                  }
+                  if (audioTempFile != null) {
+                      try { audioTempFile.delete(); } catch (Exception ignored) {}
+                      audioTempFile = null;
                   }
               }
               @Override public void onDestroy() { stopPlayback(); super.onDestroy(); }
