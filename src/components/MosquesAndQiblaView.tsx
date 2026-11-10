@@ -92,15 +92,18 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   };
 
   useEffect(() => {
-    // Never substitute prayer-time city coordinates for the device location.
-    // Nearby discovery starts only after a live GPS fix is available.
+    // Fetch nearby places once when the first live fix arrives.
+    // Later GPS samples only recalculate distances; they must not reload the list.
     if (liveUserLat === null || liveUserLng === null) {
-      setMosques([]);
       setIsLoadingMosques(false);
       return;
     }
-    void loadMosques(liveUserLat, liveUserLng);
-  }, [liveUserLat, liveUserLng]);
+    if (mosques.length === 0 && !isLoadingMosques) {
+      void loadMosques(liveUserLat, liveUserLng);
+    }
+  // Depend on location availability, not every coordinate update.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveUserLat === null, liveUserLng === null]);
 
   // Mobile Device Orientation Listener
   useEffect(() => {
