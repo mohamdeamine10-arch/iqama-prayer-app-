@@ -81,7 +81,8 @@ missing += [f"mosque view: {label}" for label, token in required_mosque_view.ite
 
 required_adhan_controls = {
     "asynchronous MediaPlayer start callback": "Could not locate asynchronous MediaPlayer start callback.",
-    "set active state after native player starts": "mp.start();\n                          active = true;",
+    "set active state after native player starts": "active = true;",
+    "use indentation-tolerant async start matcher": "re.subn(pattern, mark_player_active, service, count=1)",
     "insert stop bridge only when missing": 'if "public void stopAdhan()" not in main:',
     "insert start bridge independently": 'if "public void startAdhanAudio()" not in main:',
 }
