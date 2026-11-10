@@ -33,7 +33,7 @@ import {
   showPrayerNotification,
   subscribeAudioState,
 } from './utils/audioNotification';
-import { LocationResult } from './utils/locationService';
+import { getPreciseDevicePosition, LocationResult } from './utils/locationService';
 import { evaluateMosqueGeofence } from './utils/silentModeService';
 import { fetchNearbyMosques } from './data/mosquesData';
 import { VolumeX } from 'lucide-react';
@@ -259,35 +259,63 @@ export default function App() {
     return formatGregorianArabic(currentTime);
   }, [currentTime]);
 
-  // Track live GPS whenever mosque distances are visible or automatic mosque silence is enabled.
-  // This browser watcher is foreground-only; native background tracking is a separate required feature.
+  // Foreground GPS polling is deliberately rate-limited to once per minute.
+  // Android background mosque entry/exit remains handled by native GeofencingClient.
   const shouldTrackMosqueLocation = preferences.autoSilent.enabled || activeTab === 'mosques';
   useEffect(() => {
-    if (!shouldTrackMosqueLocation || !navigator.geolocation) {
+    if (!shouldTrackMosqueLocation) {
       setLiveGpsFix(null);
       setConfirmedGeofenceInside(false);
       setGeofenceEvaluationReady(false);
       geofenceSamplesRef.current = 0;
       return;
     }
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        // Ignore coarse network fixes: they can place a remote user in a nearby city.
-        if (!Number.isFinite(position.coords.accuracy) || position.coords.accuracy > 150) return;
-        setLiveGpsFix({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          accuracy: position.coords.accuracy,
-          timestamp: Date.now(),
-        });
-      },
-      () => {
-        // Keep the last verified fix until it expires; a transient provider error
-        // must not replace it with the prayer-time city coordinates.
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
-    );
-    return () => navigator.geolocation.clearWatch(watchId);
+
+    let cancelled = false;
+    let timer: number | null = null;
+    let requestInFlight = false;
+
+    const stopTimer = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = null;
+    };
+
+    const pollLocation = async () => {
+      if (cancelled || document.visibilityState !== 'visible' || requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const position = await getPreciseDevicePosition(30000);
+        if (!cancelled && Number.isFinite(position.accuracy) && position.accuracy <= 150) {
+          setLiveGpsFix({
+            lat: position.latitude,
+            lng: position.longitude,
+            accuracy: position.accuracy,
+            timestamp: Date.now(),
+          });
+        }
+      } catch {
+        // Preserve the last verified fix after a temporary GPS failure.
+      } finally {
+        requestInFlight = false;
+        if (!cancelled && document.visibilityState === 'visible') {
+          timer = window.setTimeout(pollLocation, 60000);
+        }
+      }
+    };
+
+    const handleVisibility = () => {
+      stopTimer();
+      if (document.visibilityState === 'visible') void pollLocation();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    void pollLocation();
+
+    return () => {
+      cancelled = true;
+      stopTimer();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [shouldTrackMosqueLocation, gpsWatchNonce]);
 
   // Load mosque boundaries before treating an accurate GPS fix as a confirmed exit.
@@ -323,7 +351,7 @@ export default function App() {
         restoreAt: new Date(Date.now() + preferences.autoSilent.durationMinutes * 60000),
       };
     }
-    const gpsIsFresh = !!liveGpsFix && Date.now() - liveGpsFix.timestamp < 30000 && liveGpsFix.accuracy <= 100;
+    const gpsIsFresh = !!liveGpsFix && Date.now() - liveGpsFix.timestamp < 90000 && liveGpsFix.accuracy <= 100;
     if (!gpsIsFresh) {
       return {
         isInsideMosque: false, closestMosque: null, distanceMeters: null,
@@ -369,7 +397,7 @@ export default function App() {
       return;
     }
     const gpsAgeMs = liveGpsFix ? Date.now() - liveGpsFix.timestamp : Number.POSITIVE_INFINITY;
-    if (!mosqueDataReady || !liveGpsFix || gpsAgeMs < 0 || gpsAgeMs >= 30000 || liveGpsFix.accuracy > 100) {
+    if (!mosqueDataReady || !liveGpsFix || gpsAgeMs < 0 || gpsAgeMs >= 90000 || liveGpsFix.accuracy > 100) {
       geofenceSamplesRef.current = 0;
       // Missing, stale, inaccurate GPS or not-yet-loaded mosque boundaries are unknown,
       // never evidence that the user has left a mosque.
@@ -493,7 +521,6 @@ export default function App() {
         setTimeout(() => setToastMessage(null), 4000);
       } else if (typeof result === 'string' && result.startsWith('REGISTERING:')) {
         setShowBackgroundLocationPrompt(false);
-        try { localStorage.removeItem('iqama_background_location_prompt_dismissed'); } catch {}
       } else if (typeof result === 'string' && result.startsWith('ERROR:')) {
         console.warn('Native mosque geofence registration failed:', result);
       }
