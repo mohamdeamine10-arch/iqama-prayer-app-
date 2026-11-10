@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from textwrap import dedent
 
@@ -290,17 +291,19 @@ if "requestPlaybackAudioFocus();" not in service:
     service = service.replace(anchor, replacement, 1)
 
 if "active = true;" not in service:
-    anchor = """                          mp.start();
-                          MainActivity.dispatchAdhanPlaybackState(true);"""
-    if anchor not in service:
+    pattern = r"(?m)^([ \\t]*)mp\\.start\\(\\);\\n([ \\t]*)MainActivity\\.dispatchAdhanPlaybackState\\(true\\);"
+    def mark_player_active(match):
+        indent = match.group(1)
+        next_indent = match.group(2)
+        return (
+            f"{indent}mp.start();\\n"
+            f"{indent}active = True_PLACEHOLDER;\\n"
+            f"{next_indent}MainActivity.dispatchAdhanPlaybackState(true);"
+        )
+    service, replacements = re.subn(pattern, mark_player_active, service, count=1)
+    if replacements != 1:
         raise SystemExit("Could not locate asynchronous MediaPlayer start callback.")
-    service = service.replace(
-        anchor,
-        """                          mp.start();
-                          active = true;
-                          MainActivity.dispatchAdhanPlaybackState(true);""",
-        1,
-    )
+    service = service.replace("active = True_PLACEHOLDER;", "active = true;", 1)
 
 if "private void stopPlayback() {\n        active = false;" not in service:
     stop_method = service.find("private void stopPlayback() {")
