@@ -933,9 +933,15 @@ jobs:
                   @JavascriptInterface
                   public void stopAdhan() {
                       try {
-                          // stopService invokes AdhanPlaybackService.onDestroy(), which releases
-                          // MediaPlayer and removes its foreground notification immediately.
-                          context.stopService(new Intent(context, AdhanPlaybackService.class));
+                          if (context instanceof MainActivity) {
+                              MainActivity activity = (MainActivity) context;
+                              activity.runOnUiThread(() -> {
+                                  activity.stopService(new Intent(activity, AdhanPlaybackService.class));
+                                  activity.releaseWebAdhanAudioFocus();
+                              });
+                          } else {
+                              context.stopService(new Intent(context, AdhanPlaybackService.class));
+                          }
                       } catch (Exception error) {
                           dispatchAdhanPlaybackState(false);
                       }
