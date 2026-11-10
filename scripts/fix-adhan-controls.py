@@ -290,10 +290,17 @@ if "requestPlaybackAudioFocus();" not in service:
     service = service.replace(anchor, replacement, 1)
 
 if "active = true;" not in service:
-    anchor = "            player.prepare(); player.start();"
+    anchor = """                          mp.start();
+                          MainActivity.dispatchAdhanPlaybackState(true);"""
     if anchor not in service:
-        raise SystemExit("Could not locate MediaPlayer start call.")
-    service = service.replace(anchor, "            player.prepare(); player.start(); active = true;", 1)
+        raise SystemExit("Could not locate asynchronous MediaPlayer start callback.")
+    service = service.replace(
+        anchor,
+        """                          mp.start();
+                          active = true;
+                          MainActivity.dispatchAdhanPlaybackState(true);""",
+        1,
+    )
 
 if "private void stopPlayback() {\n        active = false;" not in service:
     stop_method = service.find("private void stopPlayback() {")
