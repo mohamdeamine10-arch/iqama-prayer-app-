@@ -5,6 +5,7 @@ component = Path("src/components/QuranEnhancements.tsx").read_text(encoding="utf
 location_service = Path("src/utils/locationService.ts").read_text(encoding="utf-8")
 mosque_modal = Path("src/components/AddMosqueModal.tsx").read_text(encoding="utf-8")
 mosque_view = Path("src/components/MosquesAndQiblaView.tsx").read_text(encoding="utf-8")
+adhan_controls = Path("scripts/fix-adhan-controls.py").read_text(encoding="utf-8")
 
 required_workflow = {
     "Android Handler import": "import android.os.Handler;",
@@ -77,6 +78,14 @@ required_mosque_view = {
     "map uses exact stored coordinates": "`${mosque.lat},${mosque.lng}`",
 }
 missing += [f"mosque view: {label}" for label, token in required_mosque_view.items() if token not in mosque_view]
+
+required_adhan_controls = {
+    "asynchronous MediaPlayer start callback": "Could not locate asynchronous MediaPlayer start callback.",
+    "set active state after native player starts": "mp.start();\\n                          active = true;",
+    "insert stop bridge only when missing": 'if "public void stopAdhan()" not in main:',
+    "insert start bridge independently": 'if "public void startAdhanAudio()" not in main:',
+}
+missing += [f"Adhan controls: {label}" for label, token in required_adhan_controls.items() if token not in adhan_controls]
 if missing:
     raise SystemExit("Quran speech bridge structural validation failed:\n- " + "\n- ".join(missing))
 
