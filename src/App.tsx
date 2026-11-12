@@ -890,19 +890,26 @@ export default function App() {
 
         const isAlarmOn = preferences.prayerAlarmToggles[next.id] ?? true;
         if (isAlarmOn && preferences.adhanSound !== 'silent') {
-          const soundForPrayer =
-            next.id === 'fajr' && preferences.prayerAdhans?.fajr
-              ? preferences.prayerAdhans.fajr
-              : preferences.adhanSound;
-          playAdhanByType(soundForPrayer, preferences.customAdhanAudio?.dataUrl);
-          if (preferences.vibrate) {
-            triggerHaptic('alarm');
-          }
-          if (preferences.notificationEnabled) {
-            showPrayerNotification(
-              `حان الآن موعد أذان ${next.nameAr}`,
-              `الله أكبر، حان وقت صلاة ${next.nameAr} في ${customCoordsName || currentCity.nameAr}`
+          const title = `حان الآن موعد أذان ${next.nameAr}`;
+          const body = `الله أكبر، حان وقت صلاة ${next.nameAr} في ${customCoordsName || currentCity.nameAr}`;
+          const native = (window as any).AndroidNative;
+          let callActive = false;
+          try { callActive = native?.isCallActive?.() === true; } catch {}
+          if (callActive) {
+            // During cellular or VoIP calls, keep the call uninterrupted and show a notification only.
+            try {
+              if (typeof native?.showNotification === 'function') native.showNotification(title, body);
+              else showPrayerNotification(title, body);
+            } catch { showPrayerNotification(title, body); }
+          } else {
+            playAdhanByType(
+              next.id === 'fajr' && preferences.prayerAdhans?.fajr
+                ? preferences.prayerAdhans.fajr
+                : preferences.adhanSound,
+              preferences.customAdhanAudio?.dataUrl
             );
+            if (preferences.vibrate) triggerHaptic('alarm');
+            if (preferences.notificationEnabled) showPrayerNotification(title, body);
           }
         }
       }
@@ -1114,17 +1121,21 @@ export default function App() {
   };
 
   const handleAddCustomMosque = (mosque: CustomMosque) => {
-    setPreferences((prev) => ({
-      ...prev,
-      customMosques: [mosque, ...prev.customMosques],
-    }));
+    setPreferences((prev) => {
+      const customMosques = [mosque, ...prev.customMosques.filter((item) => item.id !== mosque.id)];
+      const updated = { ...prev, customMosques };
+      // Persist the mosque immediately as well as through the normal preferences effect.
+      saveUserPreferences(updated);
+      return updated;
+    });
   };
 
   const handleDeleteCustomMosque = (id: string) => {
-    setPreferences((prev) => ({
-      ...prev,
-      customMosques: prev.customMosques.filter((m) => m.id !== id),
-    }));
+    setPreferences((prev) => {
+      const updated = { ...prev, customMosques: prev.customMosques.filter((m) => m.id !== id) };
+      saveUserPreferences(updated);
+      return updated;
+    });
   };
 
   const handleUpdateAutoSilentSettings = (newSettings: AutoSilentSettings) => {
