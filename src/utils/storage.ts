@@ -98,20 +98,23 @@ export function loadUserPreferences(): UserPreferences {
       prayerLogs: parsed.prayerLogs || {},
     };
   } catch {
-    return DEFAULT_PREFERENCES;
+    const savedMosques = loadPersistedCustomMosques([]);
+    return { ...DEFAULT_PREFERENCES, customMosques: Array.isArray(savedMosques) ? savedMosques : [] };
   }
 }
 
 export function saveUserPreferences(prefs: UserPreferences): void {
   if (typeof window === 'undefined') return;
+  const customMosquesJson = JSON.stringify(prefs.customMosques || []);
+  try {
+    const native = (window as any).AndroidNative;
+    if (typeof native?.saveCustomMosques === 'function') native.saveCustomMosques(customMosquesJson);
+  } catch {
+    // Browser storage remains the fallback outside Android.
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
-    const customMosquesJson = JSON.stringify(prefs.customMosques || []);
     localStorage.setItem(CUSTOM_MOSQUES_KEY, customMosquesJson);
-    try {
-      const native = (window as any).AndroidNative;
-      if (typeof native?.saveCustomMosques === 'function') native.saveCustomMosques(customMosquesJson);
-    } catch {}
   } catch (err) {
     console.warn('Failed to save preferences to localStorage', err);
   }
