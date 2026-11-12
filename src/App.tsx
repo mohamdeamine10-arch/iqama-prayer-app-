@@ -478,7 +478,7 @@ export default function App() {
       ...nativeFuturePrayerTimes,
     ]);
     const prayerWindows = Array.from(prayerTimestamps).map((time) => ({
-      startMs: time - 5 * 60 * 1000,
+      startMs: time,
       endMs: time + preferences.autoSilent.durationMinutes * 60 * 1000,
     }));
 
