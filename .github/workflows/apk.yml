@@ -1810,6 +1810,9 @@ jobs:
         run: |
           python3 scripts/fix-adhan-controls.py
 
+      - name: Apply native call, Qibla and custom mosque persistence fixes
+        run: python3 scripts/fix-native-call-qibla-storage.py
+
       - name: Build APK with Gradle
 
         run: |
