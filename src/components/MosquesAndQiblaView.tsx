@@ -635,25 +635,12 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
               </div>
             </div>
 
-            {/* Prayer time only switch */}
-            <div className="pt-2 border-t border-[#17382B] flex items-center justify-between">
-              <div>
-                <span className="text-[#FAF8F5] block">كتم الصوت في أوقات الصلاة فقط</span>
-                <span className="text-[10px] text-[#D9CCA7]/60 block">
-                  (عند تعطيله، سيكتم الهاتف في أي وقت تدخله فيه المسجد حتى خارج أوقات الفريضة)
-                </span>
-              </div>
-              <input
-                type="checkbox"
-                checked={autoSilentSettings.onlyDuringPrayerTimes}
-                onChange={(e) =>
-                  onUpdateAutoSilentSettings({
-                    ...autoSilentSettings,
-                    onlyDuringPrayerTimes: e.target.checked,
-                  })
-                }
-                className="w-4 h-4 accent-[#D4AF37] cursor-pointer shrink-0"
-              />
+            {/* Both mosque presence and an active prayer time are always required. */}
+            <div className="pt-2 border-t border-[#17382B]">
+              <span className="text-[#FAF8F5] block">تفعيل الصامت عند اجتماع شرطَي المسجد ووقت الصلاة</span>
+              <span className="text-[10px] text-[#D9CCA7]/60 block">
+                لن يتحول الهاتف إلى الصامت إلا بعد تأكيد وجودك داخل مسجد وبدء وقت الأذان.
+              </span>
             </div>
           </div>
 
