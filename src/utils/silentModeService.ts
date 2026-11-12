@@ -103,27 +103,14 @@ export function evaluateMosqueGeofence(
   const exitRadius = settings.radiusMeters + 20 + Math.max(0, gpsAccuracyMeters);
   const isInside = nearestMosque !== null && minDistance <= (wasInside ? exitRadius : settings.radiusMeters);
 
-  // Check prayer time constraint
-  if (settings.onlyDuringPrayerTimes) {
-    const prayerCheck = isCurrentTimeInPrayerWindow(now, prayers, settings.durationMinutes);
-    return {
-      isInsideMosque: isInside,
-      closestMosque: nearestMosque,
-      distanceMeters: minDistance === Infinity ? null : minDistance,
-      shouldSilence: isInside && prayerCheck.inWindow,
-      activePrayerName: prayerCheck.activePrayer?.nameAr || null,
-      restoreAt: prayerCheck.endsAt,
-    };
-  }
-
-  // If silent anytime inside mosque
-  const restoreTime = new Date(now.getTime() + settings.durationMinutes * 60 * 1000);
+  // Both conditions are always mandatory: the user is inside a mosque and a prayer window is active.
+  const prayerCheck = isCurrentTimeInPrayerWindow(now, prayers, settings.durationMinutes);
   return {
     isInsideMosque: isInside,
     closestMosque: nearestMosque,
     distanceMeters: minDistance === Infinity ? null : minDistance,
-    shouldSilence: isInside,
-    activePrayerName: 'وقت التواجد بالمسجد',
-    restoreAt: restoreTime,
+    shouldSilence: isInside && prayerCheck.inWindow,
+    activePrayerName: prayerCheck.activePrayer?.nameAr || null,
+    restoreAt: prayerCheck.endsAt,
   };
 }
