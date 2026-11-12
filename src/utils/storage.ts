@@ -2,6 +2,7 @@ import { UserPreferences } from '../types';
 import { normalizeMuezzinId } from '../data/adhanMuezzins';
 
 const STORAGE_KEY = 'iqama_user_preferences_v2';
+const CUSTOM_MOSQUES_KEY = 'iqama_custom_mosques_v1';
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   selectedCityId: 'ouargla',
@@ -55,6 +56,13 @@ export function loadUserPreferences(): UserPreferences {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PREFERENCES;
     const parsed = JSON.parse(raw);
+    let persistedMosques: unknown = parsed.customMosques;
+    try {
+      const separateMosques = localStorage.getItem(CUSTOM_MOSQUES_KEY);
+      if (separateMosques) persistedMosques = JSON.parse(separateMosques);
+    } catch {
+      // Keep the copy embedded in the main preferences record.
+    }
     const normalizedAdhanSound = parsed.adhanSound
       ? normalizeMuezzinId(parsed.adhanSound)
       : DEFAULT_PREFERENCES.adhanSound;
@@ -74,7 +82,7 @@ export function loadUserPreferences(): UserPreferences {
         ...DEFAULT_PREFERENCES.autoSilent,
         ...(parsed.autoSilent || {}),
       },
-      customMosques: Array.isArray(parsed.customMosques) ? parsed.customMosques : [],
+      customMosques: Array.isArray(persistedMosques) ? persistedMosques : [],
       prayerLogs: parsed.prayerLogs || {},
     };
   } catch {
@@ -86,6 +94,7 @@ export function saveUserPreferences(prefs: UserPreferences): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+    localStorage.setItem(CUSTOM_MOSQUES_KEY, JSON.stringify(prefs.customMosques || []));
   } catch (err) {
     console.warn('Failed to save preferences to localStorage', err);
   }
