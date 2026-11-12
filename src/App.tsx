@@ -422,15 +422,14 @@ export default function App() {
   // Expose only the confirmed state to the automatic ringer controller.
   const stableGeofenceStatus = useMemo(() => {
     const isInsideMosque = isSimulatedInsideMosque || confirmedGeofenceInside;
-    const prayerWindowAllowsSilence = !preferences.autoSilent.onlyDuringPrayerTimes || !!geofenceStatus.activePrayerName;
+    const prayerWindowAllowsSilence = !!geofenceStatus.activePrayerName;
     return {
       ...geofenceStatus,
       isInsideMosque,
-      // Use the confirmed inside state for hysteresis; a single noisy GPS fix
-      // must not restore the ringer while the device is still in the mosque.
-      shouldSilence: isSimulatedInsideMosque || (confirmedGeofenceInside && prayerWindowAllowsSilence),
+      // Both conditions are mandatory: confirmed mosque presence AND active prayer time.
+      shouldSilence: confirmedGeofenceInside && prayerWindowAllowsSilence,
     };
-  }, [geofenceStatus, confirmedGeofenceInside, isSimulatedInsideMosque, preferences.autoSilent.onlyDuringPrayerTimes]);
+  }, [geofenceStatus, confirmedGeofenceInside]);
 
   // Precompute seven days of prayer windows so native geofencing keeps working
   // even if the app stays closed for several days in a row.
@@ -504,7 +503,7 @@ export default function App() {
 
     const config = {
       enabled: preferences.autoSilent.enabled,
-      onlyDuringPrayerTimes: preferences.autoSilent.onlyDuringPrayerTimes,
+      onlyDuringPrayerTimes: true,
       durationMinutes: preferences.autoSilent.durationMinutes,
       mosques: Array.from(uniquePlaces.values()).slice(0, 90),
       prayerWindows,
@@ -529,7 +528,6 @@ export default function App() {
     }
   }, [
     preferences.autoSilent.enabled,
-    preferences.autoSilent.onlyDuringPrayerTimes,
     preferences.autoSilent.durationMinutes,
     preferences.autoSilent.radiusMeters,
     preferences.customMosques,
