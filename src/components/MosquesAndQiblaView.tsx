@@ -62,6 +62,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   const [hasCompassSensor, setHasCompassSensor] = useState<boolean>(false);
   const [isCalibrated, setIsCalibrated] = useState<boolean>(false);
   const [manualOffset, setManualOffset] = useState<number>(0);
+  const [magneticDeclination, setMagneticDeclination] = useState<number>(0);
 
   // Mosques state
   const [mosques, setMosques] = useState<Mosque[]>([]);
@@ -76,6 +77,18 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   // Recalculate Qibla when coordinates change
   useEffect(() => {
     setQiblaInfo(calculateQibla(userLat, userLng));
+  }, [userLat, userLng]);
+
+  useEffect(() => {
+    let active = true;
+    try {
+      const native = (window as any).AndroidNative;
+      const value = native?.getMagneticDeclination?.(userLat, userLng);
+      if (Number.isFinite(Number(value)) && active) setMagneticDeclination(Number(value));
+    } catch {
+      if (active) setMagneticDeclination(0);
+    }
+    return () => { active = false; };
   }, [userLat, userLng]);
 
   // Load nearby mosques
@@ -114,16 +127,19 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
       const e = event as DeviceOrientationEvent & { webkitCompassHeading?: number };
       let heading: number | null = null;
 
-      // Prefer the device's absolute magnetic heading when the browser exposes it.
+      // Relative alpha has no reliable north reference and must not be used as a compass.
       if (typeof e.webkitCompassHeading === 'number' && Number.isFinite(e.webkitCompassHeading)) {
         heading = e.webkitCompassHeading;
       } else if (e.absolute === true && e.alpha !== null && Number.isFinite(e.alpha)) {
-        heading = (360 - e.alpha + 360) % 360;
-      } else if (e.alpha !== null && Number.isFinite(e.alpha)) {
-        heading = (360 - e.alpha + 360) % 360;
+        const screenAngle = Number(window.screen?.orientation?.angle || 0);
+        heading = (360 - e.alpha + screenAngle + 360) % 360;
       }
-
-      if (heading === null) return;
+      if (heading === null) {
+        setHasCompassSensor(false);
+        return;
+      }
+      // East magnetic declination is positive: convert magnetic heading to true north.
+      heading = (heading + magneticDeclination + 360) % 360;
 
       headingSamplesRef.current = [...headingSamplesRef.current, heading].slice(-7);
       const radians = headingSamplesRef.current.map((value) => value * Math.PI / 180);
@@ -148,7 +164,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
     const eventName = supportsAbsolute ? 'deviceorientationabsolute' : 'deviceorientation';
     window.addEventListener(eventName, handleOrientation as EventListener, true);
     return () => window.removeEventListener(eventName, handleOrientation as EventListener, true);
-  }, [qiblaInfo.bearing]);
+  }, [qiblaInfo.bearing, magneticDeclination]);
 
   const currentHeading = hasCompassSensor ? deviceHeading : manualOffset;
   const needleRotation = (qiblaInfo.bearing - currentHeading + 360) % 360;
