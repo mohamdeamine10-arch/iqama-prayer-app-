@@ -257,9 +257,19 @@ export function calculateDayPrayerTimes(
   const maghrib = hourToDate(maghribHour, date);
   const isha = hourToDate(ishaHour, date);
 
-  // Midnight & Last Third:
-  // Next day Fajr estimate
-  const nextFajr = new Date(fajr.getTime() + 24 * 60 * 60 * 1000);
+  // Midnight & Last Third: calculate the following day's Fajr from its own solar position.
+  const nextDate = new Date(date);
+  nextDate.setDate(nextDate.getDate() + 1);
+  const nextYear = nextDate.getFullYear();
+  const nextMonth = nextDate.getMonth() + 1;
+  const nextDay = nextDate.getDate();
+  const nextSun = getSunPosition(getJulianDate(nextYear, nextMonth, nextDay));
+  const nextTimezoneOffsetHours = -nextDate.getTimezoneOffset() / 60;
+  const nextNoon = fixHour(12 + nextTimezoneOffsetHours - lng / 15.0 - nextSun.equationOfTime);
+  let nextFajrHA = computeHourAngle(-method.fajrAngle, lat, nextSun.declination);
+  if (nextFajrHA === null) nextFajrHA = 1.5;
+  const nextFajrHour = fixHour(nextNoon - nextFajrHA);
+  const nextFajr = hourToDate(nextFajrHour, nextDate);
   const nightDurationMs = nextFajr.getTime() - maghrib.getTime();
   const midnight = new Date(maghrib.getTime() + nightDurationMs / 2);
   const lastThirdOfNight = new Date(maghrib.getTime() + (nightDurationMs * 2) / 3);
