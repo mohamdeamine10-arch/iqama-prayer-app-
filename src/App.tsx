@@ -324,7 +324,8 @@ export default function App() {
   const geofenceMosqueRequestRef = useRef(0);
   useEffect(() => {
     if (!liveGpsFix || !Number.isFinite(liveGpsFix.lat) || !Number.isFinite(liveGpsFix.lng)) {
-      setMosqueDataReady(false);
+      // No live GPS means no nearby lookup, but custom mosque geofences can still be synchronized.
+      setMosqueDataReady(true);
       return;
     }
 
@@ -363,7 +364,7 @@ export default function App() {
         setMosqueDataReady(true);
       });
     return () => { cancelled = true; };
-  }, [liveGpsFix?.lat, liveGpsFix?.lng]);
+  }, [liveGpsFix?.lat, liveGpsFix?.lng, liveGpsFix?.timestamp]);
 
   // Evaluate Mosque Geofence (Auto Silent Mode)
   const geofenceStatus = useMemo(() => {
