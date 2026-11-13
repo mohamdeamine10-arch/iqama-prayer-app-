@@ -318,26 +318,52 @@ export default function App() {
     };
   }, [shouldTrackMosqueLocation, gpsWatchNonce]);
 
-  // Load mosque boundaries before treating an accurate GPS fix as a confirmed exit.
+  // Load mosque boundaries around the live device GPS, never the prayer-time city coordinates.
+  // Refresh only after meaningful movement or five minutes to avoid repeated Overpass requests.
+  const lastGeofenceMosqueFetchRef = useRef<{ lat: number; lng: number; timestamp: number } | null>(null);
+  const geofenceMosqueRequestRef = useRef(0);
   useEffect(() => {
+    if (!liveGpsFix || !Number.isFinite(liveGpsFix.lat) || !Number.isFinite(liveGpsFix.lng)) {
+      setMosqueDataReady(false);
+      return;
+    }
+
+    const previous = lastGeofenceMosqueFetchRef.current;
+    const distanceFromPrevious = previous
+      ? 6371000 * 2 * Math.asin(Math.sqrt(
+          Math.sin(((liveGpsFix.lat - previous.lat) * Math.PI) / 360) ** 2 +
+          Math.cos((previous.lat * Math.PI) / 180) *
+          Math.cos((liveGpsFix.lat * Math.PI) / 180) *
+          Math.sin(((liveGpsFix.lng - previous.lng) * Math.PI) / 360) ** 2
+        ))
+      : Number.POSITIVE_INFINITY;
+    const elapsedMs = previous ? Date.now() - previous.timestamp : Number.POSITIVE_INFINITY;
+    if (previous && distanceFromPrevious < 750 && elapsedMs < 5 * 60 * 1000) return;
+
     let cancelled = false;
+    const requestId = ++geofenceMosqueRequestRef.current;
     setMosqueDataReady(false);
-    fetchNearbyMosques(activeLat, activeLng)
+    fetchNearbyMosques(liveGpsFix.lat, liveGpsFix.lng)
       .then((data) => {
-        if (cancelled) return;
+        if (cancelled || requestId !== geofenceMosqueRequestRef.current) return;
         setMosquesList(data);
+        lastGeofenceMosqueFetchRef.current = {
+          lat: liveGpsFix.lat,
+          lng: liveGpsFix.lng,
+          timestamp: Date.now(),
+        };
         geofenceSamplesRef.current = 0;
         setGeofenceEvaluationReady(false);
         setMosqueDataReady(true);
       })
       .catch(() => {
-        if (cancelled) return;
-        // Never keep mosque boundaries from the previous coordinates after a failed refresh.
+        if (cancelled || requestId !== geofenceMosqueRequestRef.current) return;
+        // Do not evaluate stale mosque boundaries as if they belonged to the new GPS area.
         setMosquesList([]);
         setMosqueDataReady(true);
       });
     return () => { cancelled = true; };
-  }, [activeLat, activeLng]);
+  }, [liveGpsFix?.lat, liveGpsFix?.lng]);
 
   // Evaluate Mosque Geofence (Auto Silent Mode)
   const geofenceStatus = useMemo(() => {
