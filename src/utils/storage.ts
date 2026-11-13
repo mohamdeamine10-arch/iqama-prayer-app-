@@ -51,17 +51,37 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
 };
 
 function loadPersistedCustomMosques(fallback: unknown): unknown {
+  let nativeMosques: unknown = null;
+  let localMosques: unknown = null;
+
   try {
     const native = (window as any).AndroidNative;
     if (typeof native?.loadCustomMosques === 'function') {
       const raw = native.loadCustomMosques();
-      if (typeof raw === 'string' && raw.trim()) return JSON.parse(raw);
+      if (typeof raw === 'string' && raw.trim()) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) nativeMosques = parsed;
+      }
     }
-  } catch {}
+  } catch {
+    // Continue to the browser copy if the native value is unavailable or malformed.
+  }
+
   try {
     const separateMosques = localStorage.getItem(CUSTOM_MOSQUES_KEY);
-    if (separateMosques) return JSON.parse(separateMosques);
-  } catch {}
+    if (separateMosques) {
+      const parsed = JSON.parse(separateMosques);
+      if (Array.isArray(parsed)) localMosques = parsed;
+    }
+  } catch {
+    // Continue to the preferences copy if the dedicated browser value is malformed.
+  }
+
+  // A valid but empty native array must not hide a populated browser backup.
+  if (Array.isArray(nativeMosques) && nativeMosques.length > 0) return nativeMosques;
+  if (Array.isArray(localMosques) && localMosques.length > 0) return localMosques;
+  if (Array.isArray(nativeMosques)) return nativeMosques;
+  if (Array.isArray(localMosques)) return localMosques;
   return fallback;
 }
 
