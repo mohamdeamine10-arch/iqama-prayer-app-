@@ -91,32 +91,45 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
     return () => { active = false; };
   }, [userLat, userLng]);
 
-  // Load nearby mosques
+  // Load nearby mosques around live GPS. Re-query after 750m of movement or five minutes.
+  const lastMosqueFetchRef = useRef<{ lat: number; lng: number; timestamp: number } | null>(null);
+  const mosqueRequestRef = useRef(0);
   const loadMosques = async (latitude: number, longitude: number) => {
+    const requestId = ++mosqueRequestRef.current;
     setIsLoadingMosques(true);
     try {
       const data = await fetchNearbyMosques(latitude, longitude);
+      if (requestId !== mosqueRequestRef.current) return;
       setMosques(data);
+      lastMosqueFetchRef.current = { lat: latitude, lng: longitude, timestamp: Date.now() };
     } catch {
       // Keep the last successful nearby list if a refresh temporarily fails.
     } finally {
-      setIsLoadingMosques(false);
+      if (requestId === mosqueRequestRef.current) setIsLoadingMosques(false);
     }
   };
 
   useEffect(() => {
-    // Fetch nearby places once when the first live fix arrives.
-    // Later GPS samples only recalculate distances; they must not reload the list.
     if (liveUserLat === null || liveUserLng === null) {
       setIsLoadingMosques(false);
       return;
     }
-    if (mosques.length === 0) {
+    const previous = lastMosqueFetchRef.current;
+    const distance = previous
+      ? 6371000 * 2 * Math.asin(Math.sqrt(
+          Math.sin(((liveUserLat - previous.lat) * Math.PI) / 360) ** 2 +
+          Math.cos((previous.lat * Math.PI) / 180) *
+          Math.cos((liveUserLat * Math.PI) / 180) *
+          Math.sin(((liveUserLng - previous.lng) * Math.PI) / 360) ** 2
+        ))
+      : Number.POSITIVE_INFINITY;
+    const elapsed = previous ? Date.now() - previous.timestamp : Number.POSITIVE_INFINITY;
+    if (!previous || distance >= 750 || elapsed >= 5 * 60 * 1000) {
       void loadMosques(liveUserLat, liveUserLng);
     }
-  // Depend on location availability, not every coordinate update.
+  // GPS samples are intentionally checked, but fetches are rate-limited above.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveUserLat === null, liveUserLng === null]);
+  }, [liveUserLat, liveUserLng]);
 
   // Smooth compass samples with a circular moving average so 359°/0° does not jump.
   const headingSamplesRef = useRef<number[]>([]);
@@ -219,18 +232,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
     ...customMosques.map((cm) => ({
       id: cm.id,
       nameAr: cm.nameAr,
-      distanceMeters: Math.round(
-        6371000 *
-          2 *
-          Math.asin(
-            Math.sqrt(
-              Math.pow(Math.sin(((cm.lat - distanceOriginLat) * Math.PI) / 360), 2) +
-                Math.cos((distanceOriginLat * Math.PI) / 180) *
-                  Math.cos((cm.lat * Math.PI) / 180) *
-                  Math.pow(Math.sin(((cm.lng - distanceOriginLng) * Math.PI) / 360), 2)
-            )
-          )
-      ),
+      distanceMeters: 0,
       lat: cm.lat,
       lng: cm.lng,
       addressAr: cm.addressAr,
@@ -239,24 +241,18 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
       hasParking: cm.hasParking,
       isCustom: true,
     })),
-    ...mosques.map((mosque) => ({
-      ...mosque,
-      distanceMeters: hasLiveLocation
-        ? Math.round(
-            6371000 *
-              2 *
-              Math.asin(
-                Math.sqrt(
-                  Math.pow(Math.sin(((mosque.lat - distanceOriginLat) * Math.PI) / 360), 2) +
-                    Math.cos((distanceOriginLat * Math.PI) / 180) *
-                      Math.cos((mosque.lat * Math.PI) / 180) *
-                      Math.pow(Math.sin(((mosque.lng - distanceOriginLng) * Math.PI) / 360), 2)
-                )
-              )
-          )
-        : mosque.distanceMeters,
-    })),
-  ];
+    ...mosques,
+  ].map((mosque) => ({
+    ...mosque,
+    distanceMeters: hasLiveLocation
+      ? Math.round(6371000 * 2 * Math.asin(Math.sqrt(
+          Math.sin(((mosque.lat - distanceOriginLat) * Math.PI) / 360) ** 2 +
+          Math.cos((distanceOriginLat * Math.PI) / 180) *
+          Math.cos((mosque.lat * Math.PI) / 180) *
+          Math.sin(((mosque.lng - distanceOriginLng) * Math.PI) / 360) ** 2
+        )))
+      : mosque.distanceMeters,
+  })).sort((a, b) => a.distanceMeters - b.distanceMeters);
 
   const filteredMosques = filterJumuahOnly
     ? combinedMosques.filter((m) => m.hasJumuah)
