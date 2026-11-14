@@ -1557,8 +1557,8 @@ jobs:
                   </LinearLayout>
                   <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="3dp" android:background="#102F24">
                       <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☀" android:textColor="#E5C358" android:textSize="17sp" />
-                      <TextView android:id="@+id/widget_sunrise_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="الشروق" android:textColor="#D9CCA7" android:textSize="10sp" android:maxLines="1" />
-                      <TextView android:id="@+id/widget_sunrise_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="06:58" android:textColor="#FAF8F5" android:textSize="13sp" android:fontFamily="monospace" />
+                      <TextView android:id="@+id/widget_fajr_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="الفجر" android:textColor="#D9CCA7" android:textSize="10sp" android:maxLines="1" />
+                      <TextView android:id="@+id/widget_fajr_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="05:32" android:textColor="#FAF8F5" android:textSize="13sp" android:fontFamily="monospace" />
                   </LinearLayout>
               </LinearLayout>
           </LinearLayout>
@@ -1684,7 +1684,7 @@ jobs:
                       views.setTextViewText(R.id.widget_prayer_name, data.optString("prayerName", "الصلاة القادمة"));
                       views.setTextViewText(R.id.widget_prayer_time, data.optString("prayerTime", "--:--"));
                       views.setTextViewText(R.id.widget_iqama_time, data.optString("iqamaTime", "--:--"));
-                      views.setTextViewText(R.id.widget_sunrise_time, data.optString("sunriseTime", "--:--"));
+                      views.setTextViewText(R.id.widget_fajr_time, data.optString("fajrTime", "--:--"));
                       views.setTextViewText(R.id.widget_dhuhr_time, data.optString("dhuhrTime", "--:--"));
                       views.setTextViewText(R.id.widget_asr_time, data.optString("asrTime", "--:--"));
                       views.setTextViewText(R.id.widget_maghrib_time, data.optString("maghribTime", "--:--"));
