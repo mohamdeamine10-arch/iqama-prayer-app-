@@ -98,6 +98,10 @@ methods = dedent("""\
             result = webAudioManager.requestAudioFocus(
                 webAudioFocusListener, AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN);
         }
+        if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            webAdhanActive = false;
+            return;
+        }
         webAdhanActive = true; // The WebView starts playback immediately after this bridge call.
         activateWebVolumeStopSession();
     }
@@ -150,7 +154,7 @@ start_bridge_method = dedent("""\
         public void startAdhanAudio() {
             if (context instanceof MainActivity) {
                 MainActivity activity = (MainActivity) context;
-                activity.runOnUiThread(activity::requestWebAdhanAudioFocus);
+                activity.requestWebAdhanAudioFocus();
             }
         }
 
@@ -236,9 +240,9 @@ if "public static boolean isPlaying()" not in service and "releasePlaybackResour
         volumeStopSession = null;
     }
 
-    private void requestPlaybackAudioFocus() {
+    private boolean requestPlaybackAudioFocus() {
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
-        if (audioManager == null) return;
+        if (audioManager == null) return false;
         if (focusListener == null) {
             focusListener = change -> {
                 if (change == AudioManager.AUDIOFOCUS_LOSS
@@ -260,12 +264,15 @@ if "public static boolean isPlaying()" not in service and "releasePlaybackResour
                     .setWillPauseWhenDucked(true)
                     .build();
             }
-            audioManager.requestAudioFocus(focusRequest);
+            int focusResult = audioManager.requestAudioFocus(focusRequest);
+            if (focusResult != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false;
         } else {
-            audioManager.requestAudioFocus(
+            int focusResult = audioManager.requestAudioFocus(
                 focusListener, AudioManager.STREAM_ALARM, AudioManager.AUDIOFOCUS_GAIN);
+            if (focusResult != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false;
         }
         activateVolumeStopSession();
+        return true;
     }
 
     private void abandonPlaybackAudioFocus() {
@@ -320,7 +327,7 @@ if "releasePlaybackResources()" in service and "public static boolean isPlaying(
 
 if "requestPlaybackAudioFocus();" not in service:
     anchor = "    private void playAsset(String file) {\n        stopPlayback();\n        try {"
-    replacement = "    private void playAsset(String file) {\n        stopPlayback();\n        requestPlaybackAudioFocus();\n        try {"
+    replacement = "    private void playAsset(String file) {\n        stopPlayback();\n        if (!requestPlaybackAudioFocus()) {\n            finishPlayback();\n            return;\n        }\n        try {"
     if anchor not in service:
         raise SystemExit("Could not locate Adhan service playback method.")
     service = service.replace(anchor, replacement, 1)
