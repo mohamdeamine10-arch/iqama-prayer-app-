@@ -220,23 +220,27 @@ export default function App() {
     );
 
     // Tomorrow
-    const tomorrowDate = new Date(currentTime.getTime() + 86400000);
+    const tomorrowDate = new Date(currentTime);
+    tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+    const tomorrowTimezoneOffsetHours = -tomorrowDate.getTimezoneOffset() / 60;
     const tomorrowRaw = calculateDayPrayerTimes(
       tomorrowDate,
       activeLat,
       activeLng,
-      tzOffsetHours,
+      tomorrowTimezoneOffsetHours,
       currentMethod,
       preferences.asrMethod
     );
 
     // Yesterday
-    const yesterdayDate = new Date(currentTime.getTime() - 86400000);
+    const yesterdayDate = new Date(currentTime);
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+    const yesterdayTimezoneOffsetHours = -yesterdayDate.getTimezoneOffset() / 60;
     const yesterdayRaw = calculateDayPrayerTimes(
       yesterdayDate,
       activeLat,
       activeLng,
-      tzOffsetHours,
+      yesterdayTimezoneOffsetHours,
       currentMethod,
       preferences.asrMethod
     );
@@ -469,7 +473,7 @@ export default function App() {
         date,
         activeLat,
         activeLng,
-        -currentTime.getTimezoneOffset() / 60,
+        -date.getTimezoneOffset() / 60,
         currentMethod,
         preferences.asrMethod
       );
