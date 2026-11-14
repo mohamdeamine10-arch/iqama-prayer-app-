@@ -64,13 +64,16 @@ function startNativeAdhanPlayback(audioFile: string): void {
   if (typeof native?.playAdhanAudio === 'function') native.playAdhanAudio(audioFile);
 }
 
-function requestWebAdhanAudioFocus(): void {
+function requestWebAdhanAudioFocus(): boolean {
   try {
     const native = (window as any).AndroidNative;
-    if (typeof native?.startAdhanAudio === 'function') native.startAdhanAudio();
+    if (typeof native?.startAdhanAudio === 'function') {
+      return native.startAdhanAudio() !== false;
+    }
   } catch {
     // Browser preview has no Android audio-focus bridge.
   }
+  return true;
 }
 
 export function stopAnyActiveAudio(): void {
@@ -109,7 +112,7 @@ if (typeof window !== 'undefined') {
 export function playSynthesizedAdhan(): Promise<void> {
   stopAnyActiveAudio();
   const generation = playbackGeneration;
-  requestWebAdhanAudioFocus();
+  if (!requestWebAdhanAudioFocus()) return Promise.resolve();
   const ctx = getAudioContext();
   notifyAudioState(true, 'chime');
 
@@ -185,7 +188,7 @@ export function playSynthesizedAdhan(): Promise<void> {
 export function playChimeSound(): Promise<void> {
   stopAnyActiveAudio();
   const generation = playbackGeneration;
-  requestWebAdhanAudioFocus();
+  if (!requestWebAdhanAudioFocus()) return Promise.resolve();
   const ctx = getAudioContext();
   notifyAudioState(true, 'chime');
 
@@ -239,7 +242,7 @@ export function playChimeSound(): Promise<void> {
 export function playBeepSound(): Promise<void> {
   stopAnyActiveAudio();
   const generation = playbackGeneration;
-  requestWebAdhanAudioFocus();
+  if (!requestWebAdhanAudioFocus()) return Promise.resolve();
   const ctx = getAudioContext();
   notifyAudioState(true, 'beep');
 
@@ -292,7 +295,7 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
   if ((soundType === 'custom' || soundType.startsWith('data:audio') || soundType.startsWith('blob:')) && (customAudioUrl || soundType)) {
     const src = customAudioUrl || soundType;
     try {
-      requestWebAdhanAudioFocus();
+      if (!requestWebAdhanAudioFocus()) return;
       const audio = new Audio(src);
       audio.volume = 1.0;
       currentPlayingAudio = audio;
@@ -336,7 +339,7 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
       }
     }
     try {
-      requestWebAdhanAudioFocus();
+      if (!requestWebAdhanAudioFocus()) return;
       const audio = new Audio(localPath);
       audio.volume = 1.0;
       currentPlayingAudio = audio;
