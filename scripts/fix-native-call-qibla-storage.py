@@ -32,6 +32,7 @@ sensor_fields = """
     private SensorManager compassSensorManager;
     private Sensor compassRotationSensor;
     private volatile float compassHeadingDegrees = -1f;
+    private volatile long compassLastUpdateMillis = 0L;
     private final float[] compassRotationMatrix = new float[9];
     private final float[] compassRemappedMatrix = new float[9];
     private final float[] compassOrientation = new float[3];
@@ -89,6 +90,7 @@ public void onSensorChanged(SensorEvent event) {
         SensorManager.getOrientation(compassRemappedMatrix, compassOrientation);
         double degrees = Math.toDegrees(compassOrientation[0]);
         compassHeadingDegrees = (float) ((degrees + 360.0) % 360.0);
+        compassLastUpdateMillis = System.currentTimeMillis();
     } catch (Exception ignored) {
         compassHeadingDegrees = -1f;
     }
@@ -124,6 +126,7 @@ bridge_compass = """        @JavascriptInterface
 
         @JavascriptInterface
         public float getCompassHeading() {
+            if (compassLastUpdateMillis == 0L || System.currentTimeMillis() - compassLastUpdateMillis > 2000L) return -1f;
             return compassHeadingDegrees;
         }
 
