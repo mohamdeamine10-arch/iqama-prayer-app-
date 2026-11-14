@@ -781,7 +781,7 @@ export default function App() {
         return Math.max(0, targetAt - now);
       })(),
       progressPercent: Math.max(0, Math.min(100, Math.round(prayerTimesData.progressRatio * 100))),
-      silentActive: stableGeofenceStatus.shouldSilence && !manualSilentDismissed,
+      silentActive: systemRingerSilent && stableGeofenceStatus.shouldSilence && !manualSilentDismissed,
       mosqueName: stableGeofenceStatus.closestMosque?.nameAr || '',
       adhanAudio: (findMuezzinById(preferences.adhanSound)?.audioPath || '/audio/makkah.mp3').replace('/audio/', ''),
     };
