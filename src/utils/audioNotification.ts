@@ -64,6 +64,15 @@ function startNativeAdhanPlayback(audioFile: string): void {
   if (typeof native?.playAdhanAudio === 'function') native.playAdhanAudio(audioFile);
 }
 
+function requestWebAdhanAudioFocus(): void {
+  try {
+    const native = (window as any).AndroidNative;
+    if (typeof native?.startAdhanAudio === 'function') native.startAdhanAudio();
+  } catch {
+    // Browser preview has no Android audio-focus bridge.
+  }
+}
+
 export function stopAnyActiveAudio(): void {
   playbackGeneration += 1;
   // Stop native background playback as well as WebView audio so both paths stay in sync.
@@ -100,6 +109,7 @@ if (typeof window !== 'undefined') {
 export function playSynthesizedAdhan(): Promise<void> {
   stopAnyActiveAudio();
   const generation = playbackGeneration;
+  requestWebAdhanAudioFocus();
   const ctx = getAudioContext();
   notifyAudioState(true, 'chime');
 
@@ -175,6 +185,7 @@ export function playSynthesizedAdhan(): Promise<void> {
 export function playChimeSound(): Promise<void> {
   stopAnyActiveAudio();
   const generation = playbackGeneration;
+  requestWebAdhanAudioFocus();
   const ctx = getAudioContext();
   notifyAudioState(true, 'chime');
 
@@ -228,6 +239,7 @@ export function playChimeSound(): Promise<void> {
 export function playBeepSound(): Promise<void> {
   stopAnyActiveAudio();
   const generation = playbackGeneration;
+  requestWebAdhanAudioFocus();
   const ctx = getAudioContext();
   notifyAudioState(true, 'beep');
 
@@ -280,6 +292,7 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
   if ((soundType === 'custom' || soundType.startsWith('data:audio') || soundType.startsWith('blob:')) && (customAudioUrl || soundType)) {
     const src = customAudioUrl || soundType;
     try {
+      requestWebAdhanAudioFocus();
       const audio = new Audio(src);
       audio.volume = 1.0;
       currentPlayingAudio = audio;
@@ -323,6 +336,7 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
       }
     }
     try {
+      requestWebAdhanAudioFocus();
       const audio = new Audio(localPath);
       audio.volume = 1.0;
       currentPlayingAudio = audio;
