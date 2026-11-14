@@ -722,7 +722,7 @@ export default function App() {
       prayerName: next.nameAr,
       prayerTime: next.timeFormatted,
       iqamaTime: next.iqamaFormatted,
-      sunriseTime: prayerTimesData.prayers.find((p) => p.id === 'sunrise')?.timeFormatted || '--:--',
+      fajrTime: prayerTimesData.prayers.find((p) => p.id === 'fajr')?.timeFormatted || '--:--',
       dhuhrTime: prayerTimesData.prayers.find((p) => p.id === 'dhuhr')?.timeFormatted || '--:--',
       asrTime: prayerTimesData.prayers.find((p) => p.id === 'asr')?.timeFormatted || '--:--',
       maghribTime: prayerTimesData.prayers.find((p) => p.id === 'maghrib')?.timeFormatted || '--:--',
