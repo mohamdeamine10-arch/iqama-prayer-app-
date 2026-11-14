@@ -114,6 +114,7 @@ export default function App() {
   const [adhanModalPrayerId, setAdhanModalPrayerId] = useState<PrayerId | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [showDndPermissionPrompt, setShowDndPermissionPrompt] = useState(false);
+  const [systemRingerSilent, setSystemRingerSilent] = useState(false);
   const [showBackgroundLocationPrompt, setShowBackgroundLocationPrompt] = useState(false);
   const [geofenceSyncNonce, setGeofenceSyncNonce] = useState(0);
   const [gpsWatchNonce, setGpsWatchNonce] = useState(0);
@@ -671,11 +672,19 @@ export default function App() {
       const alreadySilencedNatively = typeof native?.isRingerSilentByMosque === 'function' && native.isRingerSilentByMosque() === true;
       if (alreadySilencedNatively) {
         ringerSilentByMosqueRef.current = true;
+        setSystemRingerSilent(true);
       } else if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
         try {
           const result = native.setRingerSilent(true);
           if (result === 'OK' && !ringerSilentByMosqueRef.current) {
-            ringerSilentByMosqueRef.current = true;
+            const verifiedSilent = typeof native.isRingerSilentByMosque === 'function' && native.isRingerSilentByMosque() === true;
+            ringerSilentByMosqueRef.current = verifiedSilent;
+            setSystemRingerSilent(verifiedSilent);
+            if (!verifiedSilent) {
+              setToastMessage('لم يؤكد Android تفعيل صامت الهاتف. تحقق من وضع الرنين في الجهاز.');
+              setTimeout(() => setToastMessage(null), 4000);
+              return;
+            }
             dndPromptedRef.current = false;
             setShowDndPermissionPrompt(false);
             triggerHaptic('silent');
@@ -697,6 +706,7 @@ export default function App() {
         const result = native.setRingerSilent(false);
         if (result === 'OK') {
           ringerSilentByMosqueRef.current = false;
+          setSystemRingerSilent(false);
           dndPromptedRef.current = false;
           triggerHaptic('tap');
           setShowDndPermissionPrompt(false);
@@ -1278,7 +1288,7 @@ export default function App() {
       )}
 
       {/* Persistent Auto-Silent Banner if inside mosque */}
-      {stableGeofenceStatus.shouldSilence && !manualSilentDismissed && (
+      {systemRingerSilent && stableGeofenceStatus.shouldSilence && !manualSilentDismissed && (
         <div className="bg-gradient-to-r from-emerald-950 via-[#103023] to-emerald-950 border-b border-emerald-500/50 px-4 py-2 text-xs flex items-center justify-between text-emerald-200 shadow-md">
           <div className="flex items-center gap-2">
             <VolumeX className="w-4 h-4 text-emerald-400 animate-pulse shrink-0" />
