@@ -7,6 +7,133 @@ if not main_path.exists() or not service_path.exists():
     raise SystemExit("Generated Android sources are missing; refusing to patch.")
 
 main = main_path.read_text(encoding="utf-8")
+# Native Android compass: expose a true device azimuth to the WebView.
+imports_anchor = "import android.content.Context;"
+imports = """import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.view.Surface;
+"""
+if "import android.hardware.SensorManager;" not in main:
+    if imports_anchor not in main:
+        raise SystemExit("Could not locate MainActivity Android imports.")
+    main = main.replace(imports_anchor, imports_anchor + "\n" + imports, 1)
+
+class_anchor = "public class MainActivity extends BridgeActivity {"
+class_replacement = "public class MainActivity extends BridgeActivity implements SensorEventListener {"
+if "implements SensorEventListener" not in main:
+    if class_anchor not in main:
+        raise SystemExit("Could not locate MainActivity class declaration.")
+    main = main.replace(class_anchor, class_replacement, 1)
+
+sensor_fields_anchor = "private Runnable preciseGpsTimeoutRunnable;"
+sensor_fields = """
+    private SensorManager compassSensorManager;
+    private Sensor compassRotationSensor;
+    private volatile float compassHeadingDegrees = -1f;
+    private final float[] compassRotationMatrix = new float[9];
+    private final float[] compassRemappedMatrix = new float[9];
+    private final float[] compassOrientation = new float[3];
+"""
+if "private SensorManager compassSensorManager;" not in main:
+    if sensor_fields_anchor not in main:
+        raise SystemExit("Could not locate MainActivity sensor field insertion point.")
+    main = main.replace(sensor_fields_anchor, sensor_fields_anchor + "\n" + sensor_fields, 1)
+
+compass_methods_anchor = "public static void dispatchAdhanPlaybackState(boolean playing) {"
+compass_methods = """private void startCompassSensor() {
+    try {
+        if (compassSensorManager == null) {
+            compassSensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        }
+        if (compassSensorManager == null) return;
+        if (compassRotationSensor == null) {
+            compassRotationSensor = compassSensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        }
+        if (compassRotationSensor == null) {
+            compassHeadingDegrees = -1f;
+            return;
+        }
+        compassSensorManager.registerListener(this, compassRotationSensor, SensorManager.SENSOR_DELAY_UI);
+    } catch (Exception ignored) {
+        compassHeadingDegrees = -1f;
+    }
+}
+
+private void stopCompassSensor() {
+    if (compassSensorManager != null) {
+        try { compassSensorManager.unregisterListener(this); } catch (Exception ignored) {}
+    }
+}
+
+@Override
+public void onSensorChanged(SensorEvent event) {
+    if (event == null || event.sensor.getType() != Sensor.TYPE_ROTATION_VECTOR) return;
+    try {
+        SensorManager.getRotationMatrixFromVector(compassRotationMatrix, event.values);
+        int rotation = getWindowManager().getDefaultDisplay().getRotation();
+        int axisX = SensorManager.AXIS_X;
+        int axisY = SensorManager.AXIS_Y;
+        if (rotation == Surface.ROTATION_90) {
+            axisX = SensorManager.AXIS_Y;
+            axisY = SensorManager.AXIS_MINUS_X;
+        } else if (rotation == Surface.ROTATION_180) {
+            axisX = SensorManager.AXIS_MINUS_X;
+            axisY = SensorManager.AXIS_MINUS_Y;
+        } else if (rotation == Surface.ROTATION_270) {
+            axisX = SensorManager.AXIS_MINUS_Y;
+            axisY = SensorManager.AXIS_X;
+        }
+        if (!SensorManager.remapCoordinateSystem(compassRotationMatrix, axisX, axisY, compassRemappedMatrix)) return;
+        SensorManager.getOrientation(compassRemappedMatrix, compassOrientation);
+        double degrees = Math.toDegrees(compassOrientation[0]);
+        compassHeadingDegrees = (float) ((degrees + 360.0) % 360.0);
+    } catch (Exception ignored) {
+        compassHeadingDegrees = -1f;
+    }
+}
+
+@Override
+public void onAccuracyChanged(Sensor sensor, int accuracy) {
+    if (sensor != null && sensor.getType() == Sensor.TYPE_ROTATION_VECTOR
+        && accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE) {
+        compassHeadingDegrees = -1f;
+    }
+}
+
+"""
+if "private void startCompassSensor()" not in main:
+    if compass_methods_anchor not in main:
+        raise SystemExit("Could not locate MainActivity compass method insertion point.")
+    main = main.replace(compass_methods_anchor, compass_methods + compass_methods_anchor, 1)
+
+if "startCompassSensor();" not in main:
+    main = main.replace("public void onResume() {\n                   super.onResume();", "public void onResume() {\n                   super.onResume();\n                   startCompassSensor();", 1)
+if "stopCompassSensor();" not in main:
+    main = main.replace("public void onPause() {\n                   if (quranSpeechSessionActive)", "public void onPause() {\n                   stopCompassSensor();\n                   if (quranSpeechSessionActive)", 1)
+    main = main.replace("public void onDestroy() {\n                   cancelQuranSpeechRecognitionInternal", "public void onDestroy() {\n                   stopCompassSensor();\n                   cancelQuranSpeechRecognitionInternal", 1)
+
+bridge_compass = """        @JavascriptInterface
+        public boolean isCompassSensorAvailable() {
+            try {
+                SensorManager manager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
+                return manager != null && manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null;
+            } catch (Exception ignored) { return false; }
+        }
+
+        @JavascriptInterface
+        public float getCompassHeading() {
+            return compassHeadingDegrees;
+        }
+
+"""
+bridge_marker = '        @JavascriptInterface\n        public void showNotification(String title, String body) {'
+if "public float getCompassHeading()" not in main:
+    if bridge_marker not in main:
+        raise SystemExit("Could not locate native bridge insertion point for compass.")
+    main = main.replace(bridge_marker, bridge_compass + bridge_marker, 1)
+
 bridge_anchor = '        @JavascriptInterface\n        public void showNotification(String title, String body) {'
 methods = """        @JavascriptInterface
         public boolean isCallActive() {
@@ -86,6 +213,11 @@ checks = [
     "public double getMagneticDeclination(double latitude, double longitude)",
     "public String loadCustomMosques()",
     "public boolean saveCustomMosques(String json)",
+    "implements SensorEventListener",
+    "private void startCompassSensor()",
+    "public boolean isCompassSensorAvailable()",
+    "public float getCompassHeading()",
+    "SensorManager.remapCoordinateSystem",
 ]
 for check in checks:
     if check not in main:
