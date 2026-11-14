@@ -167,9 +167,14 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
     };
 
     const native = (window as any).AndroidNative;
-    const hasNativeCompass = typeof native?.isCompassSensorAvailable === 'function'
-      && typeof native?.getCompassHeading === 'function'
-      && native.isCompassSensorAvailable();
+    let hasNativeCompass = false;
+    try {
+      hasNativeCompass = typeof native?.isCompassSensorAvailable === 'function'
+        && typeof native?.getCompassHeading === 'function'
+        && native.isCompassSensorAvailable() === true;
+    } catch {
+      hasNativeCompass = false;
+    }
 
     if (hasNativeCompass) {
       const pollNativeCompass = () => {
