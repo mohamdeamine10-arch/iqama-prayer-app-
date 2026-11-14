@@ -641,6 +641,7 @@ export default function App() {
 
   useEffect(() => {
     const native = (window as any).AndroidNative;
+    if (!stableGeofenceStatus.shouldSilence) setSystemRingerSilent(false);
     // A missing/low-accuracy GPS fix is unknown, not proof that the user left.
     if (stableGeofenceStatus.isInsideMosque) {
       nativeDismissalClearedOutsideRef.current = false;
@@ -1384,6 +1385,7 @@ export default function App() {
             onCurrentLocationDetected={handleCurrentLocationForMosque}
             onDeleteCustomMosque={handleDeleteCustomMosque}
             isSimulatedInsideMosque={isSimulatedInsideMosque}
+            isSystemRingerSilent={systemRingerSilent}
             onToggleSimulateInside={() => setIsSimulatedInsideMosque((prev) => !prev)}
           />
         )}
