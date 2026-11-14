@@ -6,6 +6,12 @@ on:
   push:
     branches: [ "main", "master", "fix/adhan-notifications-silent-mode", "fix/native-home-screen-widget", "fix/widget-prayer-card-v2", "fix/adhan-volume-mosque-gps" ]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish APK to GitHub Release"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -1821,7 +1827,16 @@ jobs:
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../iqama-prayer-app.apk
 
+      - name: Upload final APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iqama-prayer-app-final-apk
+          path: iqama-prayer-app.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish APK to GitHub Releases
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
