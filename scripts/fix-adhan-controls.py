@@ -100,10 +100,6 @@ methods = dedent("""\
         }
         if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             webAdhanActive = false;
-            return;
-        }
-        if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            webAdhanActive = false;
             return false;
         }
         webAdhanActive = true; // The WebView starts playback immediately after this bridge call.
