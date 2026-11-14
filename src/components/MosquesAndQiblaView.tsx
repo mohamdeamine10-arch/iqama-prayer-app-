@@ -60,8 +60,6 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   // Compass state
   const [deviceHeading, setDeviceHeading] = useState<number>(0);
   const [hasCompassSensor, setHasCompassSensor] = useState<boolean>(false);
-  const [isCalibrated, setIsCalibrated] = useState<boolean>(false);
-  const [manualOffset, setManualOffset] = useState<number>(0);
   const [magneticDeclination, setMagneticDeclination] = useState<number>(0);
 
   // Mosques state
@@ -74,22 +72,30 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   const distanceOriginLat = liveUserLat ?? userLat;
   const distanceOriginLng = liveUserLng ?? userLng;
 
-  // Recalculate Qibla when coordinates change
+  // Use the live GPS position for Qibla and magnetic declination when available.
+  // Prayer-time city coordinates remain independent from the device's current position.
+  const qiblaLat = liveUserLat ?? userLat;
+  const qiblaLng = liveUserLng ?? userLng;
+
   useEffect(() => {
-    setQiblaInfo(calculateQibla(userLat, userLng));
-  }, [userLat, userLng]);
+    setQiblaInfo(calculateQibla(qiblaLat, qiblaLng));
+  }, [qiblaLat, qiblaLng]);
 
   useEffect(() => {
     let active = true;
     try {
       const native = (window as any).AndroidNative;
-      const value = native?.getMagneticDeclination?.(userLat, userLng);
-      if (Number.isFinite(Number(value)) && active) setMagneticDeclination(Number(value));
+      const value = native?.getMagneticDeclination?.(qiblaLat, qiblaLng);
+      if (typeof value === 'number' && Number.isFinite(value) && active) {
+        setMagneticDeclination(value);
+      } else if (active) {
+        setMagneticDeclination(0);
+      }
     } catch {
       if (active) setMagneticDeclination(0);
     }
     return () => { active = false; };
-  }, [userLat, userLng]);
+  }, [qiblaLat, qiblaLng]);
 
   // Load nearby mosques around live GPS. Re-query after 750m of movement or five minutes.
   const lastMosqueFetchRef = useRef<{ lat: number; lng: number; timestamp: number } | null>(null);
@@ -170,7 +176,6 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
       const aligned = difference <= 5;
       if (aligned && !wasAlignedRef.current) triggerHaptic('qibla');
       wasAlignedRef.current = aligned;
-      setIsCalibrated(aligned);
     };
 
     const supportsAbsolute = 'ondeviceorientationabsolute' in window;
@@ -179,9 +184,11 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
     return () => window.removeEventListener(eventName, handleOrientation as EventListener, true);
   }, [qiblaInfo.bearing, magneticDeclination]);
 
-  const currentHeading = hasCompassSensor ? deviceHeading : manualOffset;
+  // Without a verified compass reading, keep the dial referenced to true north
+  // but never claim that the device is physically facing the Qibla.
+  const currentHeading = hasCompassSensor ? deviceHeading : 0;
   const needleRotation = (qiblaInfo.bearing - currentHeading + 360) % 360;
-  const isAlignedWithQibla = Math.abs(needleRotation) <= 4 || Math.abs(needleRotation - 360) <= 4;
+  const isAlignedWithQibla = hasCompassSensor && (Math.abs(needleRotation) <= 4 || Math.abs(needleRotation - 360) <= 4);
 
   // Real Geofence Evaluation
   const simulatedClosestMosque: Mosque = customMosques[0]
@@ -660,7 +667,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
         <div className="space-y-4 animate-in fade-in duration-200">
           <div className="rounded-3xl bg-gradient-to-b from-[#122E23] via-[#0E261D] to-[#0A1A14] border border-[#D4AF37]/30 p-6 shadow-2xl flex flex-col items-center text-center relative overflow-hidden">
             <div className="mb-2">
-              <span className="text-xs text-[#D9CCA7]/80 block mb-0.5">زاوية القبلة من {cityName}</span>
+              <span className="text-xs text-[#D9CCA7]/80 block mb-0.5">زاوية القبلة من {hasLiveLocation ? 'موقعك الحالي' : cityName}</span>
               <div className="flex items-center justify-center gap-2">
                 <span className="text-3xl font-extrabold font-mono text-[#E5C358] tabular-nums">
                   {qiblaInfo.bearingRounded}°
@@ -749,23 +756,12 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
             </div>
 
             {!hasCompassSensor ? (
-              <div className="w-full mt-2 p-3 rounded-2xl bg-[#091812] border border-[#1B4031] text-xs">
-                <div className="flex items-center gap-1.5 text-[#E5C358] mb-2 font-semibold">
+              <div className="w-full mt-2 p-3 rounded-2xl bg-[#091812] border border-[#1B4031] text-xs text-[#D9CCA7]/80">
+                <div className="flex items-center gap-1.5 text-[#E5C358] mb-1 font-semibold">
                   <ShieldAlert className="w-3.5 h-3.5 text-[#D4AF37]" />
-                  <span>معايرة يدوية (حساس البوصلة غير متصل بالمتصفح)</span>
+                  <span>حساس البوصلة غير متاح حالياً</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-[10px] text-[#D9CCA7]">0°</span>
-                  <input
-                    type="range"
-                    min="0"
-                    max="360"
-                    value={manualOffset}
-                    onChange={(e) => setManualOffset(Number(e.target.value))}
-                    className="w-full accent-[#D4AF37] cursor-pointer"
-                  />
-                  <span className="text-[10px] text-[#D9CCA7]">360°</span>
-                </div>
+                <p>يظهر اتجاه القبلة محسوباً من الشمال الحقيقي، لكن لا يمكن تحديد اتجاه الهاتف أو تأكيد مواجهة القبلة دون قراءة موثوقة من الحساس.</p>
               </div>
             ) : (
               <div className="text-[11px] text-emerald-400/90 flex items-center gap-1 mt-1">
