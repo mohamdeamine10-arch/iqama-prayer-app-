@@ -142,24 +142,12 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   const wasAlignedRef = useRef(false);
 
   useEffect(() => {
-    const handleOrientation = (event: Event) => {
-      const e = event as DeviceOrientationEvent & { webkitCompassHeading?: number };
-      let heading: number | null = null;
+    let active = true;
+    let nativePollId: number | null = null;
 
-      // Relative alpha has no reliable north reference and must not be used as a compass.
-      if (typeof e.webkitCompassHeading === 'number' && Number.isFinite(e.webkitCompassHeading)) {
-        heading = e.webkitCompassHeading;
-      } else if (e.absolute === true && e.alpha !== null && Number.isFinite(e.alpha)) {
-        const screenAngle = Number(window.screen?.orientation?.angle || 0);
-        heading = (360 - e.alpha + screenAngle + 360) % 360;
-      }
-      if (heading === null) {
-        setHasCompassSensor(false);
-        return;
-      }
+    const publishHeading = (magneticHeading: number) => {
       // East magnetic declination is positive: convert magnetic heading to true north.
-      heading = (heading + magneticDeclination + 360) % 360;
-
+      const heading = (magneticHeading + magneticDeclination + 360) % 360;
       headingSamplesRef.current = [...headingSamplesRef.current, heading].slice(-7);
       const radians = headingSamplesRef.current.map((value) => value * Math.PI / 180);
       const sin = radians.reduce((sum, value) => sum + Math.sin(value), 0);
@@ -178,10 +166,62 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
       wasAlignedRef.current = aligned;
     };
 
+    const native = (window as any).AndroidNative;
+    const hasNativeCompass = typeof native?.isCompassSensorAvailable === 'function'
+      && typeof native?.getCompassHeading === 'function'
+      && native.isCompassSensorAvailable();
+
+    if (hasNativeCompass) {
+      const pollNativeCompass = () => {
+        if (!active) return;
+        try {
+          const heading = Number(native.getCompassHeading());
+          if (Number.isFinite(heading) && heading >= 0 && heading < 360) {
+            publishHeading(heading);
+          } else {
+            headingSamplesRef.current = [];
+            wasAlignedRef.current = false;
+            setHasCompassSensor(false);
+          }
+        } catch {
+          headingSamplesRef.current = [];
+          wasAlignedRef.current = false;
+          setHasCompassSensor(false);
+        }
+      };
+      pollNativeCompass();
+      nativePollId = window.setInterval(pollNativeCompass, 150);
+      return () => {
+        active = false;
+        if (nativePollId !== null) window.clearInterval(nativePollId);
+      };
+    }
+
+    const handleOrientation = (event: Event) => {
+      const e = event as DeviceOrientationEvent & { webkitCompassHeading?: number };
+      let heading: number | null = null;
+
+      // Relative alpha has no reliable north reference and must not be used as a compass.
+      if (typeof e.webkitCompassHeading === 'number' && Number.isFinite(e.webkitCompassHeading)) {
+        heading = e.webkitCompassHeading;
+      } else if (e.absolute === true && e.alpha !== null && Number.isFinite(e.alpha)) {
+        const screenAngle = Number(window.screen?.orientation?.angle || 0);
+        heading = (360 - e.alpha + screenAngle + 360) % 360;
+      }
+      if (heading === null) {
+        setHasCompassSensor(false);
+        return;
+      }
+      publishHeading(heading);
+    };
+
     const supportsAbsolute = 'ondeviceorientationabsolute' in window;
     const eventName = supportsAbsolute ? 'deviceorientationabsolute' : 'deviceorientation';
     window.addEventListener(eventName, handleOrientation as EventListener, true);
-    return () => window.removeEventListener(eventName, handleOrientation as EventListener, true);
+    return () => {
+      active = false;
+      window.removeEventListener(eventName, handleOrientation as EventListener, true);
+    };
   }, [qiblaInfo.bearing, magneticDeclination]);
 
   // Without a verified compass reading, keep the dial referenced to true north
