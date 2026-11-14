@@ -35,6 +35,7 @@ interface MosquesAndQiblaViewProps {
   onCurrentLocationDetected: (lat: number, lng: number, accuracy: number) => void;
   onDeleteCustomMosque: (id: string) => void;
   isSimulatedInsideMosque: boolean;
+  isSystemRingerSilent: boolean;
   onToggleSimulateInside: () => void;
 }
 
@@ -52,6 +53,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   onCurrentLocationDetected,
   onDeleteCustomMosque,
   isSimulatedInsideMosque,
+  isSystemRingerSilent,
   onToggleSimulateInside,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'qibla' | 'mosques' | 'silent'>('mosques');
@@ -279,6 +281,8 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
           activePrayerName: null,
           restoreAt: null,
         };
+
+  const systemSilentConfirmed = geofenceResult.shouldSilence && isSystemRingerSilent;
 
   const combinedMosques: Mosque[] = [
     ...customMosques.map((cm) => ({
@@ -535,7 +539,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
           {/* Active Silent Geofence Status Card */}
           <div
             className={`p-4 rounded-3xl border transition-all ${
-              geofenceResult.shouldSilence
+              systemSilentConfirmed
                 ? 'bg-gradient-to-br from-[#123829] via-[#0E2C20] to-[#081812] border-emerald-400/60 shadow-xl shadow-emerald-950/50'
                 : 'bg-[#0D221A] border-[#1F4536]'
             }`}
@@ -544,7 +548,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
               <div className="flex items-center gap-2">
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                    geofenceResult.shouldSilence
+                    systemSilentConfirmed
                       ? 'bg-emerald-500 text-[#07130F] shadow-md shadow-emerald-500/40 animate-pulse'
                       : 'bg-[#143327] text-[#D4AF37]'
                   }`}
@@ -553,7 +557,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-[#FAF8F5]">
-                    {geofenceResult.shouldSilence ? 'وضع المسجد الصامت مفعّل الآن' : 'الوضع الصامت التلقائي بالمسجد'}
+                    {systemSilentConfirmed ? 'صامت الهاتف مفعّل الآن' : geofenceResult.shouldSilence ? 'تم اكتشاف المسجد — جارٍ التحقق من صامت الهاتف' : 'الوضع الصامت التلقائي بالمسجد'}
                   </h4>
                   <span className="text-[11px] text-[#D9CCA7]/70">
                     {autoSilentSettings.enabled ? 'النظام في وضع الرصد والاستعداد' : 'الخدمة معطلة يدوياً'}
@@ -581,20 +585,24 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
             </div>
 
             {/* Dynamic Status Details */}
-            {geofenceResult.shouldSilence ? (
+            {systemSilentConfirmed ? (
               <div className="p-3 rounded-2xl bg-[#092218] border border-emerald-500/40 space-y-1.5 text-xs">
                 <div className="flex items-center gap-1.5 text-emerald-300 font-bold">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                   <span>أنت متواجد الآن في: {geofenceResult.closestMosque?.nameAr}</span>
                 </div>
                 <p className="text-[11px] text-emerald-200/80">
-                  تم كتم أصوات الأذان والتنبيهات تلقائياً لمنع الإزعاج أثناء أداء الصلاة.
+                  أكد Android أن وضع رنين الهاتف أصبح صامتاً لمنع الإزعاج أثناء الصلاة.
                   {geofenceResult.restoreAt && (
                     <span className="block mt-0.5 text-[#E5C358] font-bold">
                       ستتم استعادة وضع هاتفك السابق تلقائياً عند المغادرة أو بعد انتهاء وقت الصلاة.
                     </span>
                   )}
                 </p>
+              </div>
+            ) : geofenceResult.shouldSilence ? (
+              <div className="p-3 rounded-2xl bg-[#081812] border border-amber-500/40 space-y-1 text-xs text-amber-200">
+                <p>تم اكتشاف وجودك داخل نطاق المسجد ووقت الصلاة، لكن لم يتم تأكيد كتم رنين الهاتف من نظام Android بعد.</p>
               </div>
             ) : (
               <div className="p-3 rounded-2xl bg-[#081812] border border-[#193B2D] space-y-1 text-xs text-[#D9CCA7]/80">
