@@ -376,13 +376,19 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
             AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
             NotificationManager notifications = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (audio == null) return;
-            if (Build.VERSION.SDK_INT >= 23 && notifications != null && !notifications.isNotificationPolicyAccessGranted()) return;
+            if (Build.VERSION.SDK_INT >= 23 && notifications != null && !notifications.isNotificationPolicyAccessGranted()) {
+                context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE).edit().putBoolean("last_silent_error_dnd", true).apply();
+                return;
+            }
             SharedPreferences state = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
             if (enable) {
                 if (!state.getBoolean("silent_active", false)) {
-                    state.edit().putInt("previous_ringer_mode", audio.getRingerMode()).putBoolean("silent_active", true).apply();
+                    state.edit().putInt("previous_ringer_mode", audio.getRingerMode()).apply();
                 }
                 audio.setRingerMode(AudioManager.RINGER_MODE_SILENT);
+                boolean applied = audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT;
+                state.edit().putBoolean("silent_active", applied).putBoolean("last_silent_error_dnd", false).apply();
+                if (!applied) return;
             } else if (state.getBoolean("silent_active", false)) {
                 // Restore only if the phone is still in the silent mode set by this feature.
                 // If the user changed the ringer mode manually, preserve that newer choice.
@@ -458,8 +464,10 @@ if "MosqueGeofenceManager.sync" not in source:
 
         @JavascriptInterface
         public boolean isRingerSilentByMosque() {
-            return context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE)
-                .getBoolean("silent_active", false);
+            AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            return audio != null &&
+                context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE).getBoolean("silent_active", false) &&
+                audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT;
         }
 
         @JavascriptInterface
