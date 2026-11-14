@@ -989,6 +989,10 @@ jobs:
                                   prefs.edit().putInt("previous_ringer_mode", am.getRingerMode()).putBoolean("silent_active", true).apply();
                               }
                               am.setRingerMode(AudioManager.RINGER_MODE_SILENT);
+                              if (am.getRingerMode() != AudioManager.RINGER_MODE_SILENT) {
+                                  prefs.edit().putBoolean("silent_active", false).apply();
+                                  return "ERROR:RINGER_MODE_NOT_APPLIED";
+                              }
                               runOnUiThread(() -> Toast.makeText(context, "تم تحويل الهاتف إلى وضع الاهتزاز والصامت", Toast.LENGTH_SHORT).show());
                               return "OK";
                           } else {
