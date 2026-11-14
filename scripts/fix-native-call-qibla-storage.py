@@ -115,7 +115,7 @@ if "startCompassSensor();" not in main:
 # Capacitor's generated MainActivity is normally an empty BridgeActivity subclass.
 # The previous string replacements silently did nothing when lifecycle methods were absent,
 # leaving the rotation-vector listener registered nowhere. Add explicit lifecycle hooks.
-if not re.search(r"\bvoid\\s+onResume\\s*\\(", main):
+if not re.search(r"\bvoid\s+onResume\s*\(", main):
     lifecycle_resume = """    @Override
     public void onResume() {
         super.onResume();
@@ -128,10 +128,10 @@ if not re.search(r"\bvoid\\s+onResume\\s*\\(", main):
         raise SystemExit("Could not insert compass onResume lifecycle hook.")
     main = main.replace(class_line, class_line + "\n" + lifecycle_resume, 1)
 elif "startCompassSensor();" not in main:
-    main = re.sub(r"(public\\s+void\\s+onResume\\s*\\(\\s*\\)\\s*\\{\\s*super\\.onResume\\(\\)\\s*;)",
-                  r"\1\\n        startCompassSensor();", main, count=1)
+    main = re.sub(r"(public\s+void\s+onResume\s*\(\s*\)\s*\{\s*super\.onResume\(\)\s*;)",
+                  r"\1\n        startCompassSensor();", main, count=1)
 
-if not re.search(r"\bvoid\\s+onPause\\s*\\(", main):
+if not re.search(r"\bvoid\s+onPause\s*\(", main):
     lifecycle_pause = """    @Override
     public void onPause() {
         stopCompassSensor();
@@ -142,8 +142,8 @@ if not re.search(r"\bvoid\\s+onPause\\s*\\(", main):
     class_line = "public class MainActivity extends BridgeActivity implements SensorEventListener {"
     main = main.replace(class_line, class_line + "\n" + lifecycle_pause, 1)
 elif "stopCompassSensor();" not in main:
-    main = re.sub(r"(public\\s+void\\s+onPause\\s*\\(\\s*\\)\\s*\\{)",
-                  r"\1\\n        stopCompassSensor();", main, count=1)
+    main = re.sub(r"(public\s+void\s+onPause\s*\(\s*\)\s*\{)",
+                  r"\1\n        stopCompassSensor();", main, count=1)
 
 if "startCompassSensor();" not in main or "stopCompassSensor();" not in main:
     raise SystemExit("Compass lifecycle registration validation failed.")
