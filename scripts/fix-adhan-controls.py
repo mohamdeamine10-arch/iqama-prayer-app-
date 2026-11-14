@@ -68,9 +68,9 @@ methods = dedent("""\
         webVolumeStopSession = null;
     }
 
-    private void requestWebAdhanAudioFocus() {
+    private boolean requestWebAdhanAudioFocus() {
         webAudioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
-        if (webAudioManager == null) return;
+        if (webAudioManager == null) return false;
         if (webAudioFocusListener == null) {
             webAudioFocusListener = change -> {
                 if (change == AudioManager.AUDIOFOCUS_LOSS
@@ -102,8 +102,13 @@ methods = dedent("""\
             webAdhanActive = false;
             return;
         }
+        if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            webAdhanActive = false;
+            return false;
+        }
         webAdhanActive = true; // The WebView starts playback immediately after this bridge call.
         activateWebVolumeStopSession();
+        return true;
     }
 
     private void releaseWebAdhanAudioFocus() {
@@ -151,11 +156,12 @@ bridge_anchor = """        @JavascriptInterface
         public void showNotification(String title, String body) {"""
 start_bridge_method = dedent("""\
         @JavascriptInterface
-        public void startAdhanAudio() {
+        public boolean startAdhanAudio() {
             if (context instanceof MainActivity) {
                 MainActivity activity = (MainActivity) context;
-                activity.requestWebAdhanAudioFocus();
+                return activity.requestWebAdhanAudioFocus();
             }
+            return false;
         }
 
     """)
