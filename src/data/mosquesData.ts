@@ -49,7 +49,7 @@ function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2:
 }
 
 export async function fetchNearbyMosques(userLat: number, userLng: number, cityId?: string): Promise<Mosque[]> {
-  // Never fall back to a worldwide list: only return places genuinely near this location.
+  // Keep curated entries only when they are genuinely near the current location.
   const mappedCurated: Mosque[] = CURATED_MOSQUES
     .filter((m) => !cityId || m.cityId === cityId)
     .map((m, index) => {
@@ -68,16 +68,31 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
     })
     .filter((mosque) => mosque.distanceMeters <= 10000);
 
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 9000);
-    const query = `[out:json][timeout:8];(nwr["amenity"="place_of_worship"]["religion"="muslim"](around:5000,${userLat},${userLng}););out center 40;`;
-    const res = await fetch(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`, {
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
+  // OSM data is inconsistently tagged: some mosques use religion=muslim,
+  // others use amenity=mosque or building=mosque. Query all common forms.
+  const radiusMeters = 10000;
+  const query = `[out:json][timeout:12];(
+    nwr(around:${radiusMeters},${userLat},${userLng})["amenity"="mosque"];
+    nwr(around:${radiusMeters},${userLat},${userLng})["amenity"="place_of_worship"]["religion"="muslim"];
+    nwr(around:${radiusMeters},${userLat},${userLng})["building"="mosque"];
+  );out center 80;`;
+  const endpoints = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+  ];
 
-    if (res.ok) {
+  for (const endpoint of endpoints) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 13000);
+      let res: Response;
+      try {
+        res = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, { signal: controller.signal });
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (!res.ok) continue;
+
       const data = await res.json();
       const liveMosques: Mosque[] = (data.elements || [])
         .map((el: any) => {
@@ -85,8 +100,9 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
           const lng = typeof el.lon === 'number' ? el.lon : el.center?.lon;
           if (typeof lat !== 'number' || typeof lng !== 'number') return null;
           const distanceMeters = haversineDistanceMeters(userLat, userLng, lat, lng);
-          if (distanceMeters > 5000) return null;
-          const name = el.tags?.['name:ar'] || el.tags?.name || 'مسجد قريب';
+          if (distanceMeters > radiusMeters) return null;
+          const rawName = el.tags?.['name:ar'] || el.tags?.name || el.tags?.['name:en'];
+          const name = typeof rawName === 'string' && rawName.trim() ? rawName.trim() : 'مسجد قريب';
           return {
             id: `osm-${el.type}-${el.id}`,
             nameAr: name.includes('مسجد') || name.includes('جامع') ? name : `مسجد ${name}`,
@@ -102,16 +118,20 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
         .filter((item: Mosque | null): item is Mosque => item !== null);
 
       const unique = new Map<string, Mosque>();
-      [...liveMosques, ...mappedCurated].sort((a, b) => a.distanceMeters - b.distanceMeters)
+      [...liveMosques, ...mappedCurated]
+        .sort((a, b) => a.distanceMeters - b.distanceMeters)
         .forEach((mosque) => {
           const key = `${mosque.lat.toFixed(5)},${mosque.lng.toFixed(5)}`;
           if (!unique.has(key)) unique.set(key, mosque);
         });
-      return [...unique.values()].sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 20);
+      return [...unique.values()]
+        .sort((a, b) => a.distanceMeters - b.distanceMeters)
+        .slice(0, 50);
+    } catch {
+      // Try the next Overpass instance before falling back to curated entries.
     }
-  } catch {
-    // If the local map service is unavailable, show only verified nearby curated entries.
   }
 
-  return mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 20);
+  // Never silently substitute a worldwide list for local results.
+  return mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 50);
 }
