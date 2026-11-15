@@ -1199,7 +1199,7 @@ export default function App() {
         nextPrayer={prayerTimesData.nextPrayer}
         countdown={prayerTimesData.countdownFormatted}
         progressRatio={prayerTimesData.progressRatio}
-        isSilentActive={stableGeofenceStatus.shouldSilence}
+        isSilentActive={systemRingerSilent && stableGeofenceStatus.shouldSilence}
         mosqueName={stableGeofenceStatus.closestMosque?.nameAr || null}
         isPlayingAudio={isPlayingAudio}
         onToggleAdhan={isPlayingAudio ? handleStopAudio : handlePlayAdhanPreview}
