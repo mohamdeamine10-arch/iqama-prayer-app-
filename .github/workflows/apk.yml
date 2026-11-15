@@ -973,6 +973,15 @@ jobs:
                   }
 
                   @JavascriptInterface
+                  public boolean isRingerSilentByMosque() {
+                      AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+                      android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
+                      return am != null &&
+                          prefs.getBoolean("silent_active", false) &&
+                          am.getRingerMode() == AudioManager.RINGER_MODE_SILENT;
+                  }
+
+                  @JavascriptInterface
                   public String setRingerSilent(boolean enable) {
                       try {
                           AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
