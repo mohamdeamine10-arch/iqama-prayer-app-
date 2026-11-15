@@ -1855,9 +1855,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           RELEASE_NOTES="نسخة APK الأحدث. Commit: ${GITHUB_SHA}"
-          if gh release view v1.0.2 >/dev/null 2>&1; then
-            gh release upload v1.0.2 iqama-prayer-app.apk --clobber
-            gh release edit v1.0.2 --title "تطبيق إقامة للأندرويد (APK) - الإصدار 1.0.2" --notes "$RELEASE_NOTES"
+          if gh release view v1.0.3 >/dev/null 2>&1; then
+            gh release upload v1.0.3 iqama-prayer-app.apk --clobber
+            gh release edit v1.0.3 --title "تطبيق إقامة للأندرويد (APK) - الإصدار 1.0.3" --notes "$RELEASE_NOTES"
           else
-            gh release create v1.0.2 iqama-prayer-app.apk --target "$GITHUB_SHA" --title "تطبيق إقامة للأندرويد (APK)" --notes "$RELEASE_NOTES"
+            gh release create v1.0.3 iqama-prayer-app.apk --target "$GITHUB_SHA" --title "تطبيق إقامة للأندرويد (APK)" --notes "$RELEASE_NOTES"
           fi
