@@ -66,16 +66,16 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
         hasParking: m.hasParking,
       };
     })
-    .filter((mosque) => mosque.distanceMeters <= 10000);
+    .filter((mosque) => mosque.distanceMeters <= 30000);
 
   // OSM data is inconsistently tagged: some mosques use religion=muslim,
   // others use amenity=mosque or building=mosque. Query all common forms.
-  const radiusMeters = 10000;
-  const query = `[out:json][timeout:12];(
+  const radiusMeters = 30000;
+  const query = `[out:json][timeout:25];(
     nwr(around:${radiusMeters},${userLat},${userLng})["amenity"="mosque"];
     nwr(around:${radiusMeters},${userLat},${userLng})["amenity"="place_of_worship"]["religion"="muslim"];
     nwr(around:${radiusMeters},${userLat},${userLng})["building"="mosque"];
-  );out center 80;`;
+   );out center 200;`;
   const endpoints = [
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
@@ -84,7 +84,7 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
   for (const endpoint of endpoints) {
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 13000);
+      const timeout = setTimeout(() => controller.abort(), 26000);
       let res: Response;
       try {
         res = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, { signal: controller.signal });
