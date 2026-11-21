@@ -436,67 +436,78 @@ public class MosqueGeofenceBootReceiver extends BroadcastReceiver {
 
 main = java_dir / "MainActivity.java"
 source = main.read_text(encoding="utf-8")
-if "MosqueGeofenceManager.sync" not in source:
-    bridge_anchor = '        @JavascriptInterface\n        public void showNotification(String title, String body) {'
-    if bridge_anchor not in source:
-        raise SystemExit("Could not find IqamaNativeBridge.showNotification() insertion point")
-    source = source.replace(
-        bridge_anchor,
-        '''        @JavascriptInterface
+bridge_anchor = '        @JavascriptInterface\n        public void showNotification(String title, String body) {'
+if bridge_anchor not in source:
+    raise SystemExit("Could not find IqamaNativeBridge.showNotification() insertion point")
+
+# Inject each bridge method independently to keep repeated preparation idempotent.
+bridge_methods = {
+    "syncMosqueGeofences": '''        @JavascriptInterface
         public String syncMosqueGeofences(String configJson) {
             return MosqueGeofenceManager.sync(context, configJson);
         }
-
-        @JavascriptInterface
+''',
+    "dismissMosqueSilent": '''        @JavascriptInterface
         public void dismissMosqueSilent() {
             MosqueGeofenceReceiver.dismissMosqueSilent(context);
         }
-
-        @JavascriptInterface
+''',
+    "isMosqueSilentDismissed": '''        @JavascriptInterface
         public boolean isMosqueSilentDismissed() {
             return MosqueGeofenceReceiver.isMosqueSilentDismissed(context);
         }
-
-        @JavascriptInterface
+''',
+    "clearMosqueSilentDismissal": '''        @JavascriptInterface
         public void clearMosqueSilentDismissal() {
             MosqueGeofenceReceiver.clearMosqueSilentDismissal(context);
         }
-
-        @JavascriptInterface
+''',
+    "isRingerSilentByMosque": '''        @JavascriptInterface
         public boolean isRingerSilentByMosque() {
             AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
             return audio != null &&
                 context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE).getBoolean("silent_active", false) &&
                 audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT;
         }
-
-        @JavascriptInterface
+''',
+    "hasBackgroundLocationPermission": '''        @JavascriptInterface
         public boolean hasBackgroundLocationPermission() {
             return Build.VERSION.SDK_INT < 29 ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
         }
-
-        @JavascriptInterface
+''',
+    "requestBackgroundLocationPermission": '''        @JavascriptInterface
         public void requestBackgroundLocationPermission() {
             Intent settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 android.net.Uri.parse("package:" + context.getPackageName()));
             settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(settings);
         }
+''',
+}
 
-        @JavascriptInterface
-        public void showNotification(String title, String body) {''',
-        1
-    )
-    main.write_text(source, encoding="utf-8")
+for method_name, method_source in bridge_methods.items():
+    declaration = re.compile(r"\bpublic\s+(?:String|void|boolean)\s+" + re.escape(method_name) + r"\s*\(")
+    matches = list(declaration.finditer(source))
+    if len(matches) > 1:
+        raise SystemExit("Duplicate IqamaNativeBridge method already exists: " + method_name)
+    if not matches:
+        source = source.replace(bridge_anchor, method_source + bridge_anchor, 1)
 
-if ("syncMosqueGeofences(String configJson)" not in source or
-        "dismissMosqueSilent()" not in source or
-        "isMosqueSilentDismissed()" not in source or
-        "isRingerSilentByMosque()" not in source or
-        "hasBackgroundLocationPermission()" not in source or
-        "requestBackgroundLocationPermission()" not in source):
-    raise SystemExit("AndroidNative geofencing bridge injection validation failed")
+main.write_text(source, encoding="utf-8")
+required_bridge_methods = (
+    "syncMosqueGeofences",
+    "dismissMosqueSilent",
+    "isMosqueSilentDismissed",
+    "clearMosqueSilentDismissal",
+    "isRingerSilentByMosque",
+    "hasBackgroundLocationPermission",
+    "requestBackgroundLocationPermission",
+)
+for method_name in required_bridge_methods:
+    declaration = re.compile(r"\bpublic\s+(?:String|void|boolean)\s+" + re.escape(method_name) + r"\s*\(")
+    if len(declaration.findall(source)) != 1:
+        raise SystemExit("AndroidNative bridge method must exist exactly once: " + method_name)
 
 # Structural checks catch incomplete generation, but do not replace Java/Gradle compilation.
 generated_sources = {
