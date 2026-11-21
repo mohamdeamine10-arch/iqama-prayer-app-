@@ -240,7 +240,7 @@ if "Intent fullScreenIntent = new Intent(this, AdhanLockScreenActivity.class);" 
 # Replace the notification builder independent of generated indentation/spacing.
 notification_pattern = re.compile(
     r'(?s)(?m)^([ \t]*)return new NotificationCompat\.Builder\(this, CHANNEL\)\s*'
-    r'.*?^\1[ \\t]*\.setOngoing\(true\)\.setOnlyAlertOnce\(true\)\.build\(\);'
+    r'.*?^\1[ \t]*\.setOngoing\(true\)\.setOnlyAlertOnce\(true\)\.build\(\);'
 )
 notification_replacement = r'''\1return new NotificationCompat.Builder(this, CHANNEL)
 \1    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
