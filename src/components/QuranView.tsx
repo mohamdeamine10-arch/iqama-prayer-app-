@@ -321,7 +321,37 @@ export const QuranView: React.FC = () => {
       const streamUrl = folder + pad3(selectedSurah.number) + '.mp3';
       if (!audioRef.current) audioRef.current = new Audio(streamUrl);
       else { audioRef.current.pause(); audioRef.current.src = streamUrl; }
-      audioRef.current.onended = () => { setIsPlayingAudio(false); setCurrentAyahPlaying(null); };
+      audioRef.current.onended = async () => {
+        const nextSurah = SURAH_LIST.find((surah) => surah.number === selectedSurah.number + 1);
+        if (!nextSurah) {
+          setIsPlayingAudio(false);
+          setCurrentAyahPlaying(null);
+          return;
+        }
+        try {
+          await openSurah(nextSurah);
+          if (!audioRef.current) return;
+          audioRef.current.src = folder + pad3(nextSurah.number) + '.mp3';
+          audioRef.current.onended = async () => {
+            const followingSurah = SURAH_LIST.find((surah) => surah.number === nextSurah.number + 1);
+            if (!followingSurah) {
+              setIsPlayingAudio(false);
+              setCurrentAyahPlaying(null);
+              return;
+            }
+            await openSurah(followingSurah);
+            if (!audioRef.current) return;
+            audioRef.current.src = folder + pad3(followingSurah.number) + '.mp3';
+            await audioRef.current.play();
+            setIsPlayingAudio(true);
+          };
+          await audioRef.current.play();
+          setIsPlayingAudio(true);
+        } catch {
+          setIsPlayingAudio(false);
+          setCurrentAyahPlaying(null);
+        }
+      };
       await audioRef.current.play();
       setIsPlayingAudio(true);
     } catch {
