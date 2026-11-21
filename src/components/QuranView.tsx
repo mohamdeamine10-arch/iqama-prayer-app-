@@ -420,7 +420,7 @@ export const QuranView: React.FC = () => {
           saveReadingPosition(selectedSurah.number, Number(current.dataset.ayahNumber));
           const page = Number(current.dataset.page);
           if (Number.isInteger(page) && page >= 1 && page <= 604) setCurrentMushafPage(page);
-        } } }} >
+        } } if (e.currentTarget.scrollHeight - e.currentTarget.scrollTop - e.currentTarget.clientHeight < 700) void loadFollowingSurah(); }} >
       {/* If Surah is opened: Reading View */}
       {selectedSurah ? (
         <div className={isFullscreen ? "space-y-2" : "space-y-4 animate-in fade-in duration-200"}>
