@@ -9,6 +9,8 @@ export const QuranView: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedSurah, setSelectedSurah] = useState<SurahSummary | null>(null);
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
+  const [followingSurahs, setFollowingSurahs] = useState<Array<{ surah: SurahSummary; ayahs: Ayah[] }>>([]);
+  const nextSurahLoadingRef = useRef(false);
   const [isLoadingAyahs, setIsLoadingAyahs] = useState(false);
   const [fontSize, setFontSize] = useState<number>(22); // px
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -128,6 +130,8 @@ export const QuranView: React.FC = () => {
 
   // Load Ayahs when Surah is opened
   const openSurah = async (surah: SurahSummary) => {
+    setFollowingSurahs([]);
+    nextSurahLoadingRef.current = false;
     setAyahs([]);
     setCurrentMushafPage(null);
     setVoiceMatches([]);
@@ -177,6 +181,49 @@ export const QuranView: React.FC = () => {
     setIsLoadingAyahs(false);
     window.alert('تعذر تحميل السورة كاملة من مصدر المصحف. تحقق من الإنترنت ثم أعد المحاولة. لم يتم عرض نص جزئي حفاظاً على دقة القرآن الكريم.');
   };
+
+  // Append the next complete Surah below the current one as the reader reaches the end.
+  const loadFollowingSurah = async () => {
+    if (!selectedSurah || nextSurahLoadingRef.current) return;
+    const lastLoadedNumber = followingSurahs.length
+      ? followingSurahs[followingSurahs.length - 1].surah.number
+      : selectedSurah.number;
+    const nextSurah = SURAH_LIST.find(item => item.number === lastLoadedNumber + 1);
+    if (!nextSurah) return;
+    nextSurahLoadingRef.current = true;
+    try {
+      const preloaded = PRELOADED_SURAHS[nextSurah.number];
+      let mapped: Ayah[] = [];
+      if (preloaded && preloaded.length === nextSurah.numberOfAyahs) {
+        mapped = preloaded.map(ayah => ({ ...ayah }));
+      } else {
+        const response = await fetch(`https://api.alquran.cloud/v1/surah/${nextSurah.number}/quran-uthmani`);
+        if (!response.ok) throw new Error('surah-load');
+        const data = await response.json();
+        if (!Array.isArray(data?.data?.ayahs) || data.data.ayahs.length !== nextSurah.numberOfAyahs) throw new Error('incomplete-surah');
+        mapped = data.data.ayahs.map((a: { number: number; numberInSurah: number; text: string; juz?: number; hizbQuarter?: number; page?: number }) => ({
+          number: a.number, numberInSurah: a.numberInSurah, textAr: a.text,
+          juz: a.juz, hizbQuarter: a.hizbQuarter, page: a.page,
+        }));
+      }
+      setFollowingSurahs(previous => previous.some(item => item.surah.number === nextSurah.number)
+        ? previous : [...previous, { surah: nextSurah, ayahs: mapped }]);
+    } catch {
+      // Keep the current Surah intact; retry when the reader reaches the end again.
+    } finally {
+      nextSurahLoadingRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedSurah) return;
+    const handleReaderScroll = () => {
+      const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 700;
+      if (nearBottom) void loadFollowingSurah();
+    };
+    window.addEventListener('scroll', handleReaderScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleReaderScroll);
+  }, [selectedSurah, followingSurahs]);
 
   const resumeLastRead = () => {
     if (!lastReadPosition) return;
@@ -589,6 +636,31 @@ export const QuranView: React.FC = () => {
               </div>
             )}
           </div>
+          {followingSurahs.map(({ surah, ayahs: nextAyahs }) => (
+            <section key={surah.number} className="mt-6 space-y-3 border-t border-[#D4AF37]/30 pt-5">
+              <div className="rounded-2xl bg-[#0D221A] border border-[#D4AF37]/40 p-3 text-center">
+                <h3 className="font-bold text-[#E5C358]">سورة {surah.nameAr}</h3>
+                <p className="text-[10px] text-[#D9CCA7]/70">{surah.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} · {surah.numberOfAyahs} آيات</p>
+              </div>
+              {surah.number !== 9 && (
+                <div className="text-center py-3 font-amiri text-2xl text-[#E5C358]">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+              )}
+              <div className="p-5 rounded-3xl bg-[#0D221A] border border-[#1F4536] text-[#FAF8F5]">
+                <div className="font-amiri leading-[2.6] text-justify select-text" style={{ fontSize: `${fontSize}px` }}>
+                  {nextAyahs.map(ayah => {
+                    let text = ayah.textAr;
+                    if (surah.number !== 1 && ayah.numberInSurah === 1 && text.startsWith('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ')) {
+                      text = text.replace('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', '').trim();
+                    }
+                    return <React.Fragment key={ayah.number}>
+                      <span data-ayah-number={ayah.numberInSurah} data-next-surah={surah.number}>{text} </span>
+                      <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans align-middle">{ayah.numberInSurah}</span>{' '}
+                    </React.Fragment>;
+                  })}
+                </div>
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
         /* SURAH LIST DIRECTORY */
