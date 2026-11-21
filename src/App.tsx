@@ -1147,6 +1147,11 @@ export default function App() {
 
   const handleToggleGlobalMute = () => {
     triggerHaptic('tap');
+    // Muting during an active Adhan must stop the actual WebView/native playback now.
+    // Turning sound back on only changes the preference; it must not restart the dismissed Adhan.
+    if (preferences.adhanSound !== 'silent') {
+      stopAnyActiveAudio();
+    }
     setPreferences((prev) => ({
       ...prev,
       adhanSound: prev.adhanSound === 'silent' ? 'makkah_haram' : 'silent',
