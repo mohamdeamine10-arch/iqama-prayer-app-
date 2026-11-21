@@ -212,15 +212,15 @@ service = service.replace(
 
 # Match the generated Java regardless of heredoc indentation.
 start_pattern = re.compile(
-    r'(?m)^([ \\t]*)startForeground\\(NOTIFICATION_ID, buildNotification\\(\\)\\);\\n'
-    r'\\1String file = intent\\.getStringExtra\\("audioFile"\\);'
+    r'(?m)^([ \t]*)startForeground\(NOTIFICATION_ID, buildNotification\(\)\);\n'
+    r'\1String file = intent\.getStringExtra\("audioFile"\);'
 )
-start_replacement = r'''\\1prayerTitle = intent.getStringExtra("prayerTitle");
-\\1prayerBody = intent.getStringExtra("prayerBody");
-\\1if (prayerTitle == null || prayerTitle.trim().isEmpty()) prayerTitle = "حان الآن وقت الصلاة";
-\\1if (prayerBody == null || prayerBody.trim().isEmpty()) prayerBody = "الأذان قيد التشغيل";
-\\1startForeground(NOTIFICATION_ID, buildNotification());
-\\1String file = intent.getStringExtra("audioFile");'''
+start_replacement = r'''\1prayerTitle = intent.getStringExtra("prayerTitle");
+\1prayerBody = intent.getStringExtra("prayerBody");
+\1if (prayerTitle == null || prayerTitle.trim().isEmpty()) prayerTitle = "حان الآن وقت الصلاة";
+\1if (prayerBody == null || prayerBody.trim().isEmpty()) prayerBody = "الأذان قيد التشغيل";
+\1startForeground(NOTIFICATION_ID, buildNotification());
+\1String file = intent.getStringExtra("audioFile");'''
 service, start_count = start_pattern.subn(start_replacement, service, count=1)
 if start_count == 0 and "prayerTitle = intent.getStringExtra" not in service:
     raise SystemExit("AdhanPlaybackService startForeground insertion point not found.")
