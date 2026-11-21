@@ -239,27 +239,23 @@ if "Intent fullScreenIntent = new Intent(this, AdhanLockScreenActivity.class);" 
 
 # Replace the notification builder independent of generated indentation/spacing.
 notification_pattern = re.compile(
-    r'(?s)(?m)^([ \\t]*)return new NotificationCompat\\.Builder\\(this, CHANNEL\\)\\s*'
-    r'.*?^\\1\\.setOngoing\\(true\\)\\.setOnlyAlertOnce\\(true\\)\\.build\\(\\);'
+    r'(?s)(?m)^([ \t]*)return new NotificationCompat\.Builder\(this, CHANNEL\)\s*'
+    r'.*?^\1\.setOngoing\(true\)\.setOnlyAlertOnce\(true\)\.build\(\);'
 )
-notification_replacement = r'''\\1return new NotificationCompat.Builder(this, CHANNEL)
-\\1    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-\\1    .setContentTitle("تطبيق إقامة")
-\\1    .setContentText(prayerTitle)
-\\1    .setStyle(new NotificationCompat.BigTextStyle().bigText(prayerBody + " — اضغط إيقاف لإنهاء الأذان"))
-\\1    .setContentIntent(pi)
-\\1    .setCategory(NotificationCompat.CATEGORY_ALARM)
-\\1    .setPriority(NotificationCompat.PRIORITY_MAX)
-\\1    .setFullScreenIntent(fullScreenPi, true)
-\\1    .addAction(new NotificationCompat.Action.Builder(android.R.drawable.ic_media_pause, "إيقاف الأذان", stopPi).build())
-\\1    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-\\1    .setOngoing(true).setOnlyAlertOnce(true).build();'''
+notification_replacement = r'''\1return new NotificationCompat.Builder(this, CHANNEL)
+\1    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+\1    .setContentTitle("تطبيق إقامة")
+\1    .setContentText(prayerTitle)
+\1    .setStyle(new NotificationCompat.BigTextStyle().bigText(prayerBody + " — اضغط إيقاف لإنهاء الأذان"))
+\1    .setContentIntent(pi)
+\1    .setCategory(NotificationCompat.CATEGORY_ALARM)
+\1    .setPriority(NotificationCompat.PRIORITY_MAX)
+\1    .setFullScreenIntent(fullScreenPi, true)
+\1    .addAction(new NotificationCompat.Action.Builder(android.R.drawable.ic_media_pause, "إيقاف الأذان", stopPi).build())
+\1    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+\1    .setOngoing(true).setOnlyAlertOnce(true).build();'''
 service, notification_count = notification_pattern.subn(notification_replacement, service, count=1)
 if notification_count == 0 and "setFullScreenIntent(fullScreenPi, true)" not in service:
-    raise SystemExit("Adhan notification builder replacement point not found.")
-if old_notification in service:
-    service = service.replace(old_notification, new_notification, 1)
-elif "setFullScreenIntent(fullScreenPi, true)" not in service:
     raise SystemExit("Adhan notification builder replacement point not found.")
 service_path.write_text(service, encoding="utf-8")
 
