@@ -148,7 +148,7 @@ if "stopAdhanFromSystem()" not in main:
         raise SystemExit("Could not locate MainActivity onResume insertion point.")
     main = main.replace(methods_anchor, methods, 1)
 
-dispatch_method = dedent("""\\
+dispatch_method = dedent("""\
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event != null && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
