@@ -1829,6 +1829,9 @@ jobs:
         run: |
           python3 scripts/fix-adhan-controls.py
 
+      - name: Add Adhan lock-screen full-screen stop interface
+        run: python3 scripts/fix-adhan-lockscreen.py
+
       - name: Apply native call, Qibla and custom mosque persistence fixes
         run: python3 scripts/fix-native-call-qibla-storage.py
 
