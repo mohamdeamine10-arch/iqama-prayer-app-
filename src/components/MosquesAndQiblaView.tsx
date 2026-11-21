@@ -401,7 +401,9 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
               جوامع الجمعة فقط
             </button>
 
-            <span className="text-[11px] text-[#D9CCA7]/50 mr-auto">
+            <span className="text-[11px] text-[#D9CCA7]/50 mr-auto text-left">
+              بحث المساجد: 30 كم
+              <span className="mx-1 opacity-60">•</span>
               نطاق الصامت: {autoSilentSettings.radiusMeters}م
             </span>
           </div>
