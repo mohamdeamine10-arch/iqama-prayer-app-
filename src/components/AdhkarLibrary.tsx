@@ -54,20 +54,21 @@ export const AdhkarLibrary: React.FC = () => {
     const handleBack = (event: Event) => {
       if (!isOpen) return;
       event.preventDefault();
-      setIsOpen(false);
+      closeAdhkar();
     };
     window.addEventListener('iqama:back', handleBack);
     return () => window.removeEventListener('iqama:back', handleBack);
   }, [isOpen]);
   const [favorites, setFavorites] = useState<string[]>(() => readStored('iqama_adhkar_favorites_v1', []));
-  const [progress, setProgress] = useState<Record<string, number>>(() => readStored('iqama_adhkar_progress_v2', {}));
+  const [progress, setProgress] = useState<Record<string, number>>({});
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const activeDoor = DOORS.find(d => d.id === doorId) || DOORS[0];
   const items = useMemo(() => favoritesOnly
     ? DOORS.flatMap(d => d.items).filter(item => favorites.includes(item.id))
     : activeDoor.items, [activeDoor, favoritesOnly, favorites]);
   const completed = items.filter(item => (progress[item.id] || 0) >= item.count).length;
-  const saveProgress = (next: Record<string, number>) => { setProgress(next); try { localStorage.setItem('iqama_adhkar_progress_v2', JSON.stringify(next)); } catch {} };
+  const saveProgress = (next: Record<string, number>) => setProgress(next);
+  const closeAdhkar = () => { setProgress({}); setIsOpen(false); };
   const toggleFavorite = (id: string) => {
     const next = favorites.includes(id) ? favorites.filter(x => x !== id) : [...favorites, id];
     setFavorites(next); try { localStorage.setItem('iqama_adhkar_favorites_v1', JSON.stringify(next)); } catch {}
@@ -96,7 +97,7 @@ export const AdhkarLibrary: React.FC = () => {
     {isOpen && <div className="fixed inset-0 z-[120] bg-[#07130F] text-[#FAF8F5] flex flex-col" dir="rtl">
       <header className="p-4 bg-[#0D221A] border-b border-[#1F4536] flex items-center justify-between gap-2">
         <div><h2 className="font-bold text-sm text-[#E5C358]">{favoritesOnly ? 'الأذكار المفضلة' : activeDoor.title}</h2><p className="text-[11px] text-[#D9CCA7]/70">{completed} من {items.length} مكتمل</p></div>
-        <div className="flex gap-2"><button onClick={reset} className="p-2 rounded-xl bg-[#143327] text-[#D9CCA7]" title="تصفير العدادات"><RotateCcw className="w-4 h-4"/></button><button onClick={() => setIsOpen(false)} className="p-2 rounded-xl bg-[#143327]"><X className="w-4 h-4"/></button></div>
+        <div className="flex gap-2"><button onClick={reset} className="p-2 rounded-xl bg-[#143327] text-[#D9CCA7]" title="تصفير العدادات"><RotateCcw className="w-4 h-4"/></button><button onClick={closeAdhkar} className="p-2 rounded-xl bg-[#143327]"><X className="w-4 h-4"/></button></div>
       </header>
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {items.length === 0 && <p className="text-center text-sm text-[#D9CCA7]/70 py-10">لم تضف أذكاراً إلى المفضلة بعد.</p>}
