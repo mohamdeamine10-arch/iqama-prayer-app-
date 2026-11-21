@@ -165,10 +165,13 @@ dispatch_method = dedent("""\\
 
 """)
 if "public boolean dispatchKeyEvent(KeyEvent event)" not in main:
-    key_anchor = "    @Override\\n    public boolean onKeyDown(int keyCode, KeyEvent event) {"
+    key_anchor = "    @Override\n    public boolean onKeyDown(int keyCode, KeyEvent event) {"
     if key_anchor not in main:
         raise SystemExit("Could not locate MainActivity onKeyDown insertion point.")
     main = main.replace(key_anchor, dispatch_method + key_anchor, 1)
+
+if len(re.findall(r"public boolean dispatchKeyEvent\\s*\\(KeyEvent event\\)", main)) != 1:
+    raise SystemExit("Hardware volume-key interception was not injected exactly once.")
 
 bridge_anchor = """        @JavascriptInterface
         public void showNotification(String title, String body) {"""
