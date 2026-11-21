@@ -167,7 +167,9 @@ dispatch_method = dedent("""\\
 if "public boolean dispatchKeyEvent(KeyEvent event)" not in main:
     key_anchor = "    @Override\n    public boolean onKeyDown(int keyCode, KeyEvent event) {"
     if key_anchor not in main:
-        raise SystemExit("Could not locate MainActivity onKeyDown insertion point.")
+        key_anchor = "@Override\\npublic boolean onKeyDown(int keyCode, KeyEvent event) {"
+    if key_anchor not in main:
+        raise SystemExit("Could not locate MainActivity onKeyDown insertion point after either supported indentation style.")
     main = main.replace(key_anchor, dispatch_method + key_anchor, 1)
 
 if len(re.findall(r"public boolean dispatchKeyEvent\s*\(KeyEvent event\)", main)) != 1:
