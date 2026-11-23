@@ -170,7 +170,6 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
     );
   } catch (error) {
     // Preserve curated entries, but expose the live-search failure instead of silently hiding it.
-    controllers.forEach((controller) => controller.abort());
     const fallback = mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 100);
     const describe = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
     const reasons = error instanceof AggregateError
