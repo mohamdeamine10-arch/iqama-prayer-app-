@@ -76,62 +76,65 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
     nwr(around:${radiusMeters},${userLat},${userLng})["amenity"="place_of_worship"]["religion"="muslim"];
     nwr(around:${radiusMeters},${userLat},${userLng})["building"="mosque"];
    );out center 300;`;
+  // Prefer independent, high-capacity public mirrors. The official endpoint remains last.
+  // These are best-effort public services; production-scale usage should use a hosted API key.
   const endpoints = [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass.private.coffee/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter', // VK Maps: high-capacity public instance
+    'https://overpass.private.coffee/api/interpreter',        // Private.coffee: multi-server instance
+    'https://overpass-api.de/api/interpreter',                // Official FOSSGIS fallback
   ];
 
   const requestEndpoint = async (endpoint: string): Promise<any> => {
-    const request = async (method: 'POST' | 'GET') => {
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 15000);
-      try {
-        const response = method === 'POST'
-          ? await fetch(endpoint, {
-              method: 'POST',
-              signal: controller.signal,
-              headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-              },
-              body: new URLSearchParams({ data: query }).toString(),
-            })
-          : await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, {
-              method: 'GET',
-              signal: controller.signal,
-              headers: { Accept: 'application/json' },
-            });
-
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status} ${response.statusText || ''}`.trim());
-        }
-        const payload = await response.json();
-        if (!payload || !Array.isArray(payload.elements)) {
-          throw new Error('Invalid response: elements array missing');
-        }
-        return payload;
-      } finally {
-        window.clearTimeout(timeout);
-      }
-    };
-
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 18000);
     try {
-      return await request('POST');
-    } catch (postError) {
-      // Some public mirrors or intermediaries reject POST; try the compatible GET form.
-      try {
-        return await request('GET');
-      } catch (getError) {
-        const describe = (error: unknown) => error instanceof Error ? error.message : String(error);
-        throw new Error(`POST: ${describe(postError)}; GET: ${describe(getError)}`);
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        },
+        body: new URLSearchParams({ data: query }).toString(),
+      });
+
+      if (!response.ok) {
+        const retryAfter = response.headers.get('Retry-After');
+        throw new Error(`HTTP ${response.status} ${response.statusText || ''}${retryAfter ? ` (Retry-After: ${retryAfter})` : ''}`.trim());
       }
+      const payload = await response.json();
+      if (!payload || !Array.isArray(payload.elements)) {
+        throw new Error('Invalid response: elements array missing');
+      }
+      return payload;
+    } finally {
+      window.clearTimeout(timeout);
     }
   };
 
+  const endpointErrors: string[] = [];
+  let data: any = null;
+
+  // Sequential failover avoids multiplying load across public servers.
+  for (let index = 0; index < endpoints.length; index++) {
+    const endpoint = endpoints[index];
+    try {
+      data = await requestEndpoint(endpoint);
+      break;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      endpointErrors.push(`${endpoint} — ${detail}`);
+      console.warn(`[MosqueSearch] Endpoint ${index + 1}/${endpoints.length} failed:`, detail);
+      if (index < endpoints.length - 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 700 * (index + 1)));
+      }
+    }
+  }
+
   try {
-    // Race independent Overpass instances; accept only a valid JSON response.
-    const data = await Promise.any(endpoints.map((endpoint) => requestEndpoint(endpoint)));
+    if (!data) {
+      throw new Error(endpointErrors.join(' | ') || 'All mosque search endpoints failed');
+    }
 
     const liveMosques: Mosque[] = (Array.isArray(data.elements) ? data.elements : [])
 
@@ -171,11 +174,9 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
   } catch (error) {
     // Preserve curated entries, but expose the live-search failure instead of silently hiding it.
     const fallback = mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 100);
-    const describe = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
-    const reasons = error instanceof AggregateError
-      ? error.errors.map((reason: unknown, index: number) => `${endpoints[index] || 'Overpass'} — ${describe(reason)}`)
-      : [describe(error)];
-    const detail = reasons.join(' | ');
+    const detail = endpointErrors.length
+      ? endpointErrors.join(' | ')
+      : error instanceof Error ? error.message : String(error);
     console.warn('[MosqueSearch] All OpenStreetMap endpoints failed:', detail);
     return Object.assign(fallback, { searchError: detail });
   }
