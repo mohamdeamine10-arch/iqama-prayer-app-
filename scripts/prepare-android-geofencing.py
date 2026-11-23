@@ -480,7 +480,7 @@ bridge_methods = {
         public void requestBackgroundLocationPermission() {
             Intent settings = new Intent("android.intent.action.MANAGE_APP_PERMISSION");
             settings.putExtra(Intent.EXTRA_PACKAGE_NAME, context.getPackageName());
-            settings.putExtra(Intent.EXTRA_PERMISSION_NAME, Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+            settings.putExtra("android.intent.extra.PERMISSION_NAME", Manifest.permission.ACCESS_BACKGROUND_LOCATION);
             settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try {
                 if (settings.resolveActivity(context.getPackageManager()) != null) {
