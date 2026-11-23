@@ -48,7 +48,9 @@ function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2:
   return Math.round(R * c);
 }
 
-export async function fetchNearbyMosques(userLat: number, userLng: number, cityId?: string): Promise<Mosque[]> {
+export type NearbyMosqueResults = Mosque[] & { searchError?: string };
+
+export async function fetchNearbyMosques(userLat: number, userLng: number, cityId?: string): Promise<NearbyMosqueResults> {
   const radiusMeters = 50000;
   const mappedCurated: Mosque[] = CURATED_MOSQUES
     .filter((m) => !cityId || m.cityId === cityId)
@@ -90,7 +92,9 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
           headers: { Accept: 'application/json' },
         });
         if (!response.ok) throw new Error(`Overpass HTTP ${response.status}`);
-        return await response.json();
+        const payload = await response.json();
+        if (!payload || !Array.isArray(payload.elements)) throw new Error('Invalid Overpass response: elements array missing');
+        return payload;
       } finally {
         window.clearTimeout(timeout);
       }
@@ -127,12 +131,16 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
         const key = `${mosque.lat.toFixed(5)},${mosque.lng.toFixed(5)}`;
         if (!unique.has(key)) unique.set(key, mosque);
       });
-    return [...unique.values()]
-      .sort((a, b) => a.distanceMeters - b.distanceMeters)
-      .slice(0, 100);
-  } catch {
-    // Keep the map usable even when every public Overpass mirror is unavailable.
+    return Object.assign(
+      [...unique.values()].sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 100),
+      { searchError: undefined }
+    );
+  } catch (error) {
+    // Preserve curated entries, but expose the live-search failure instead of silently hiding it.
     controllers.forEach((controller) => controller.abort());
-    return mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 100);
+    const fallback = mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 100);
+    const detail = error instanceof Error ? error.message : String(error);
+    console.warn('[MosqueSearch] OpenStreetMap lookup failed:', detail);
+    return Object.assign(fallback, { searchError: detail });
   }
 }
