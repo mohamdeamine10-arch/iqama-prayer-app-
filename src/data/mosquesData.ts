@@ -49,7 +49,7 @@ function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2:
 }
 
 export async function fetchNearbyMosques(userLat: number, userLng: number, cityId?: string): Promise<Mosque[]> {
-  // Keep curated entries only when they are genuinely near the current location.
+  const radiusMeters = 10000;
   const mappedCurated: Mosque[] = CURATED_MOSQUES
     .filter((m) => !cityId || m.cityId === cityId)
     .map((m, index) => {
@@ -66,72 +66,73 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
         hasParking: m.hasParking,
       };
     })
-    .filter((mosque) => mosque.distanceMeters <= 30000);
+    .filter((mosque) => mosque.distanceMeters <= radiusMeters);
 
-  // OSM data is inconsistently tagged: some mosques use religion=muslim,
-  // others use amenity=mosque or building=mosque. Query all common forms.
-  const radiusMeters = 30000;
-  const query = `[out:json][timeout:25];(
+  // OpenStreetMap tagging varies between operators; query common mosque tags.
+  const query = `[out:json][timeout:12];(
     nwr(around:${radiusMeters},${userLat},${userLng})["amenity"="mosque"];
     nwr(around:${radiusMeters},${userLat},${userLng})["amenity"="place_of_worship"]["religion"="muslim"];
     nwr(around:${radiusMeters},${userLat},${userLng})["building"="mosque"];
-   );out center 200;`;
+   );out center 300;`;
   const endpoints = [
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
   ];
+  const controllers = endpoints.map(() => new AbortController());
 
-  for (const endpoint of endpoints) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 26000);
-      let res: Response;
+  try {
+    // Race Overpass mirrors so a slow server does not block nearby results.
+    const data = await Promise.any(endpoints.map(async (endpoint, index) => {
+      const timeout = window.setTimeout(() => controllers[index].abort(), 12000);
       try {
-        res = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, { signal: controller.signal });
-      } finally {
-        clearTimeout(timeout);
-      }
-      if (!res.ok) continue;
-
-      const data = await res.json();
-      const liveMosques: Mosque[] = (data.elements || [])
-        .map((el: any) => {
-          const lat = typeof el.lat === 'number' ? el.lat : el.center?.lat;
-          const lng = typeof el.lon === 'number' ? el.lon : el.center?.lon;
-          if (typeof lat !== 'number' || typeof lng !== 'number') return null;
-          const distanceMeters = haversineDistanceMeters(userLat, userLng, lat, lng);
-          if (distanceMeters > radiusMeters) return null;
-          const rawName = el.tags?.['name:ar'] || el.tags?.name || el.tags?.['name:en'];
-          const name = typeof rawName === 'string' && rawName.trim() ? rawName.trim() : 'مسجد قريب';
-          return {
-            id: `osm-${el.type}-${el.id}`,
-            nameAr: name.includes('مسجد') || name.includes('جامع') ? name : `مسجد ${name}`,
-            distanceMeters,
-            lat,
-            lng,
-            addressAr: el.tags?.['addr:full'] || el.tags?.['addr:street'] || 'بالقرب من موقعك',
-            hasJumuah: true,
-            hasWomenSection: false,
-            hasParking: false,
-          } as Mosque;
-        })
-        .filter((item: Mosque | null): item is Mosque => item !== null);
-
-      const unique = new Map<string, Mosque>();
-      [...liveMosques, ...mappedCurated]
-        .sort((a, b) => a.distanceMeters - b.distanceMeters)
-        .forEach((mosque) => {
-          const key = `${mosque.lat.toFixed(5)},${mosque.lng.toFixed(5)}`;
-          if (!unique.has(key)) unique.set(key, mosque);
+        const response = await fetch(`${endpoint}?data=${encodeURIComponent(query)}`, {
+          signal: controllers[index].signal,
+          headers: { Accept: 'application/json' },
         });
-      return [...unique.values()]
-        .sort((a, b) => a.distanceMeters - b.distanceMeters)
-        .slice(0, 50);
-    } catch {
-      // Try the next Overpass instance before falling back to curated entries.
-    }
-  }
+        if (!response.ok) throw new Error(`Overpass HTTP ${response.status}`);
+        return await response.json();
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }));
 
-  // Never silently substitute a worldwide list for local results.
-  return mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 50);
+    controllers.forEach((controller) => controller.abort());
+    const liveMosques: Mosque[] = (Array.isArray(data.elements) ? data.elements : [])
+      .map((element: any) => {
+        const lat = typeof element.lat === 'number' ? element.lat : element.center?.lat;
+        const lng = typeof element.lon === 'number' ? element.lon : element.center?.lon;
+        if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+        const distanceMeters = haversineDistanceMeters(userLat, userLng, lat, lng);
+        if (distanceMeters > radiusMeters) return null;
+        const rawName = element.tags?.['name:ar'] || element.tags?.name || element.tags?.['name:en'];
+        const name = typeof rawName === 'string' && rawName.trim() ? rawName.trim() : 'مسجد قريب';
+        return {
+          id: `osm-${element.type}-${element.id}`,
+          nameAr: name.includes('مسجد') || name.includes('جامع') ? name : `مسجد ${name}`,
+          distanceMeters,
+          lat,
+          lng,
+          addressAr: element.tags?.['addr:full'] || element.tags?.['addr:street'] || 'بالقرب من موقعك',
+          hasJumuah: true,
+          hasWomenSection: false,
+          hasParking: false,
+        } as Mosque;
+      })
+      .filter((mosque: Mosque | null): mosque is Mosque => mosque !== null);
+
+    const unique = new Map<string, Mosque>();
+    [...liveMosques, ...mappedCurated]
+      .sort((a, b) => a.distanceMeters - b.distanceMeters)
+      .forEach((mosque) => {
+        const key = `${mosque.lat.toFixed(5)},${mosque.lng.toFixed(5)}`;
+        if (!unique.has(key)) unique.set(key, mosque);
+      });
+    return [...unique.values()]
+      .sort((a, b) => a.distanceMeters - b.distanceMeters)
+      .slice(0, 100);
+  } catch {
+    // Keep the map usable even when every public Overpass mirror is unavailable.
+    controllers.forEach((controller) => controller.abort());
+    return mappedCurated.sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, 100);
+  }
 }
