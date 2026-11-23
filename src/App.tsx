@@ -1266,7 +1266,7 @@ export default function App() {
           <div className="w-full max-w-sm rounded-3xl border border-[#D4AF37]/50 bg-[#0D221A] p-5 shadow-2xl">
             <div className="mx-auto mb-3 w-14 h-14 rounded-2xl bg-[#184232] border border-[#D4AF37]/40 flex items-center justify-center text-[#E5C358] text-3xl">📍</div>
             <h3 className="text-lg font-extrabold text-[#FAF8F5] text-center">السماح بالموقع في الخلفية</h3>
-            <p className="mt-2 text-sm leading-7 text-[#D9CCA7] text-center">حتى يكتشف إقامة دخولك إلى المسجد عندما تكون الشاشة مغلقة أو التطبيق في الخلفية، اختر إذن الموقع «السماح طوال الوقت» من معلومات التطبيق. لن يعمل الاكتشاف في الخلفية دون هذا الإذن.</p>
+            <p className="mt-2 text-sm leading-7 text-[#D9CCA7] text-center">حتى يكتشف إقامة دخولك إلى المسجد عندما تكون الشاشة مغلقة أو التطبيق في الخلفية، ستفتح صفحة إذن الموقع مباشرةً؛ اختر «السماح طوال الوقت» لتفعيل اكتشاف المساجد في الخلفية. لن يعمل الاكتشاف في الخلفية دون هذا الإذن.</p>
             <button onClick={() => { try { (window as any).AndroidNative?.requestBackgroundLocationPermission?.(); } catch {} }} className="mt-4 w-full rounded-xl bg-[#D4AF37] py-3 font-bold text-[#07130F]">السماح بالموقع طوال الوقت</button>
           </div>
         </div>
