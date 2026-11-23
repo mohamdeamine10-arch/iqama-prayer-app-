@@ -478,10 +478,20 @@ bridge_methods = {
 ''',
     "requestBackgroundLocationPermission": '''        @JavascriptInterface
         public void requestBackgroundLocationPermission() {
-            Intent settings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse("package:" + context.getPackageName()));
+            Intent settings = new Intent("android.intent.action.MANAGE_APP_PERMISSION");
+            settings.putExtra(Intent.EXTRA_PACKAGE_NAME, context.getPackageName());
+            settings.putExtra(Intent.EXTRA_PERMISSION_NAME, Manifest.permission.ACCESS_BACKGROUND_LOCATION);
             settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(settings);
+            try {
+                if (settings.resolveActivity(context.getPackageManager()) != null) {
+                    context.startActivity(settings);
+                    return;
+                }
+            } catch (Exception ignored) {}
+            Intent appSettings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:" + context.getPackageName()));
+            appSettings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(appSettings);
         }
 ''',
 }
