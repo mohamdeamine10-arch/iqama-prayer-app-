@@ -67,6 +67,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
   // Mosques state
   const [mosques, setMosques] = useState<Mosque[]>([]);
   const [isLoadingMosques, setIsLoadingMosques] = useState<boolean>(true);
+  const [mosqueSearchError, setMosqueSearchError] = useState<string | null>(null);
   const [filterJumuahOnly, setFilterJumuahOnly] = useState<boolean>(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   // Use the live device GPS for distances and geofencing; prayer-time coordinates remain independent.
@@ -109,8 +110,12 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
       const data = await fetchNearbyMosques(latitude, longitude);
       if (requestId !== mosqueRequestRef.current) return;
       setMosques(data);
+      setMosqueSearchError(data.searchError ?? null);
       lastMosqueFetchRef.current = { lat: latitude, lng: longitude, timestamp: Date.now() };
-    } catch {
+    } catch (error) {
+      if (requestId === mosqueRequestRef.current) {
+        setMosqueSearchError(error instanceof Error ? error.message : 'تعذر إكمال البحث عن المساجد');
+      }
       // Keep the last successful nearby list if a refresh temporarily fails.
     } finally {
       if (requestId === mosqueRequestRef.current) setIsLoadingMosques(false);
@@ -416,7 +421,15 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
             </div>
           ) : filteredMosques.length === 0 ? (
             <div className="p-8 text-center rounded-2xl bg-[#0D221A] border border-[#1F4536] text-xs text-[#D9CCA7]/70">
-              لم يتم العثور على مساجد في النطاق المباشر. يمكنك إضافة مسجد حيك بالنقر على زر &quot;إضافة مسجد&quot;.
+              {mosqueSearchError ? (
+                <>
+                  <p className="font-bold text-amber-300">تعذّر الاتصال بخدمة البحث عن المساجد.</p>
+                  <p className="mt-2">تحقق من اتصال الإنترنت ثم اضغط زر التحديث. لم يتم اعتبار هذه الحالة نتيجة بحث فارغة.</p>
+                  <p className="mt-2 text-[10px] opacity-60 break-words" dir="ltr">{mosqueSearchError}</p>
+                </>
+              ) : (
+                <>لم يتم العثور على مساجد مسجلة في OpenStreetMap ضمن نطاق 50 كم. يمكنك إضافة مسجد حيك بالنقر على زر &quot;إضافة مسجد&quot;.</>
+              )}
             </div>
           ) : (
             <div className="space-y-2.5">
