@@ -1853,14 +1853,16 @@ jobs:
           retention-days: 30
 
       - name: Publish APK to GitHub Releases
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-v1.0.7]'))
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-v1.0.8]'))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          RELEASE_NOTES="نسخة APK الأحدث. Commit: ${GITHUB_SHA}"
-          if gh release view v1.0.7 >/dev/null 2>&1; then
-            gh release upload v1.0.7 iqama-prayer-app.apk --clobber
-            gh release edit v1.0.7 --title "تطبيق إقامة للأندرويد (APK) - الإصدار 1.0.7" --notes "$RELEASE_NOTES"
-          else
-            gh release create v1.0.7 iqama-prayer-app.apk --target "$GITHUB_SHA" --title "تطبيق إقامة للأندرويد (APK)" --notes "$RELEASE_NOTES"
+          set -euo pipefail
+          test -s iqama-prayer-app.apk
+          APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
+          RELEASE_NOTES="إصدار إقامة v1.0.8. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
+          if gh release view v1.0.8 >/dev/null 2>&1; then
+            echo "Release v1.0.8 already exists; refusing to overwrite it."
+            exit 1
           fi
+          gh release create v1.0.8 iqama-prayer-app.apk --target "$GITHUB_SHA" --title "تطبيق إقامة للأندرويد - الإصدار 1.0.8" --notes "$RELEASE_NOTES"
