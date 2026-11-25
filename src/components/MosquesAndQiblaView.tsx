@@ -407,7 +407,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
             </button>
 
             <span className="text-[11px] text-[#D9CCA7]/50 mr-auto text-left">
-              بحث المساجد: 50 كم
+              بحث المساجد: 10 كم
               <span className="mx-1 opacity-60">•</span>
               نطاق الصامت: {autoSilentSettings.radiusMeters}م
             </span>
@@ -428,7 +428,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
                   <p className="mt-2 text-[10px] opacity-60 break-words" dir="ltr">{mosqueSearchError}</p>
                 </>
               ) : (
-                <>لم يتم العثور على مساجد مسجلة في OpenStreetMap ضمن نطاق 50 كم. يمكنك إضافة مسجد حيك بالنقر على زر &quot;إضافة مسجد&quot;.</>
+                <>لم يتم العثور على مساجد مسجلة في OpenStreetMap ضمن نطاق 10 كم. يمكنك إضافة مسجد حيك بالنقر على زر &quot;إضافة مسجد&quot;.</>
               )}
             </div>
           ) : (
