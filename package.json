@@ -24,7 +24,8 @@
     "tslib": "^2.8.1",
     "@capacitor/app": "^6.0.0",
     "@capacitor/splash-screen": "^6.0.0",
-    "@capacitor/core": "^6.0.0"
+    "@capacitor/core": "^6.0.0",
+    "maplibre-gl": "^6.19.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

@@ -3,7 +3,6 @@ import {
   Compass,
   Navigation,
   MapPin,
-  ExternalLink,
   RefreshCw,
   CheckCircle2,
   ShieldAlert,
@@ -20,6 +19,7 @@ import { fetchNearbyMosques } from '../data/mosquesData';
 import { triggerHaptic } from '../utils/audioNotification';
 import { evaluateMosqueGeofence, GeofenceEvaluation } from '../utils/silentModeService';
 import { AddMosqueModal } from './AddMosqueModal';
+import { MosqueMap } from './MosqueMap';
 
 interface MosquesAndQiblaViewProps {
   userLat: number;
@@ -413,6 +413,8 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
             </span>
           </div>
 
+          <MosqueMap mosques={combinedMosques} currentLat={distanceOriginLat} currentLng={distanceOriginLng} showUserLocation={hasLiveLocation} />
+
           {/* Mosques List */}
           {isLoadingMosques ? (
             <div className="text-center py-12 text-xs text-[#D9CCA7]/70 flex flex-col items-center gap-2">
@@ -440,10 +442,6 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
                   : mosque.distanceMeters < 1000
                     ? `${mosque.distanceMeters} م`
                     : `${(mosque.distanceMeters / 1000).toFixed(1)} كم`;
-
-                const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                  `${mosque.lat},${mosque.lng}`
-                )}`;
 
                 return (
                   <div
@@ -528,16 +526,6 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
-
-                        <a
-                          href={googleMapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-1 text-[11px] font-medium text-[#FAF8F5] bg-[#143327] hover:bg-[#1A4232] border border-[#235340] px-2.5 py-1 rounded-lg transition-colors active:scale-95"
-                        >
-                          <span>خرائط</span>
-                          <ExternalLink className="w-3 h-3 text-[#D4AF37]" />
-                        </a>
                       </div>
                     </div>
                   </div>
