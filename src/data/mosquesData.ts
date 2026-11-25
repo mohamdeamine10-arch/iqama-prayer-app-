@@ -84,19 +84,28 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
     'https://overpass-api.de/api/interpreter',                // Official FOSSGIS fallback
   ];
 
-  const requestEndpoint = async (endpoint: string): Promise<any> => {
+  const requestEndpoint = async (endpoint: string, method: 'GET' | 'POST'): Promise<any> => {
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 18000);
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-        },
-        body: new URLSearchParams({ data: query }).toString(),
-      });
+      const requestUrl = method === 'GET'
+        ? `${endpoint}?data=${encodeURIComponent(query)}`
+        : endpoint;
+      const response = await fetch(requestUrl, method === 'GET'
+        ? {
+            method: 'GET',
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+          }
+        : {
+            method: 'POST',
+            signal: controller.signal,
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            },
+            body: new URLSearchParams({ data: query }).toString(),
+          });
 
       if (!response.ok) {
         const retryAfter = response.headers.get('Retry-After');
@@ -104,7 +113,11 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
       }
       const payload = await response.json();
       if (!payload || !Array.isArray(payload.elements)) {
-        throw new Error('Invalid response: elements array missing');
+        const remark = typeof payload?.remark === 'string' ? payload.remark : '';
+        throw new Error(remark || 'Invalid response: elements array missing');
+      }
+      if (payload.remark) {
+        throw new Error(String(payload.remark));
       }
       return payload;
     } finally {
@@ -115,19 +128,22 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
   const endpointErrors: string[] = [];
   let data: any = null;
 
-  // Sequential failover avoids multiplying load across public servers.
-  for (let index = 0; index < endpoints.length; index++) {
+  // Try GET first to avoid POST preflight issues in restrictive mobile networks.
+  // Fall back to POST for servers or intermediaries that reject GET requests.
+  for (let index = 0; index < endpoints.length && !data; index++) {
     const endpoint = endpoints[index];
-    try {
-      data = await requestEndpoint(endpoint);
-      break;
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      endpointErrors.push(`${endpoint} — ${detail}`);
-      console.warn(`[MosqueSearch] Endpoint ${index + 1}/${endpoints.length} failed:`, detail);
-      if (index < endpoints.length - 1) {
-        await new Promise((resolve) => window.setTimeout(resolve, 700 * (index + 1)));
+    for (const method of ['GET', 'POST'] as const) {
+      try {
+        data = await requestEndpoint(endpoint, method);
+        break;
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        endpointErrors.push(`${endpoint} [${method}] — ${detail}`);
+        console.warn(`[MosqueSearch] Endpoint ${index + 1}/${endpoints.length} ${method} failed:`, detail);
       }
+    }
+    if (!data && index < endpoints.length - 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 700 * (index + 1)));
     }
   }
 
