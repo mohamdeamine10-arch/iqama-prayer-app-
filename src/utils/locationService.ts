@@ -66,7 +66,34 @@ export interface PreciseDevicePosition {
  */
 export function getPreciseDevicePosition(timeoutMs = 35000): Promise<PreciseDevicePosition> {
   const native = typeof window !== 'undefined' ? (window as any).AndroidNative : null;
-  if (native?.requestPreciseGpsLocation) {
+
+  const getBrowserPosition = (browserTimeoutMs: number): Promise<PreciseDevicePosition> => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      return Promise.reject(new Error('خدمة تحديد الموقع غير متاحة في WebView.'));
+    }
+    return new Promise((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(
+        (position) => resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        }),
+        (error) => reject(new Error(
+          error.code === 1
+            ? 'إذن الموقع غير مسموح لـ WebView. تحقق من صلاحية الموقع للتطبيق.'
+            : error.code === 3
+              ? 'انتهت مهلة تحديد الموقع. جرّب في مكان مفتوح.'
+              : 'تعذر الحصول على الموقع من مزود Android المدمج.'
+        )),
+        { enableHighAccuracy: true, timeout: browserTimeoutMs, maximumAge: 10000 }
+      );
+    });
+  };
+
+  const getNativePosition = (nativeTimeoutMs: number): Promise<PreciseDevicePosition> => {
+    if (!native?.requestPreciseGpsLocation) {
+      return Promise.reject(new Error('مستقبل GPS الأصلي غير متاح.'));
+    }
     return new Promise((resolve, reject) => {
       let settled = false;
       const finish = (error?: Error, position?: PreciseDevicePosition) => {
@@ -82,11 +109,11 @@ export function getPreciseDevicePosition(timeoutMs = 35000): Promise<PreciseDevi
         const detail = (event as CustomEvent).detail || {};
         if (detail.error) {
           const messages: Record<string, string> = {
-            'fine-location-permission-denied': 'اسمح للتطبيق باستخدام الموقع الدقيق من إعدادات أندرويد.',
-            'gps-provider-disabled': 'فعّل خدمة GPS (الموقع) في الهاتف ثم أعد المحاولة.',
-            'gps-timeout': 'لم يلتقط الهاتف إشارة الأقمار الصناعية خلال المهلة. حاول في مكان مكشوف.',
+            'fine-location-permission-denied': 'صلاحية الموقع الدقيق غير ممنوحة لمستقبل GPS الأصلي.',
+            'gps-provider-disabled': 'مزود الأقمار الصناعية GPS متوقف.',
+            'gps-timeout': 'لم تصل قراءة من الأقمار الصناعية خلال المهلة.',
           };
-          finish(new Error(messages[detail.error] || 'خدمة GPS غير متاحة حالياً.'));
+          finish(new Error(messages[detail.error] || String(detail.error)));
           return;
         }
         const latitude = Number(detail.latitude);
@@ -98,27 +125,26 @@ export function getPreciseDevicePosition(timeoutMs = 35000): Promise<PreciseDevi
         }
         finish(undefined, { latitude, longitude, accuracy });
       };
-      const timeout = window.setTimeout(() => finish(new Error('انتهت مهلة GPS. حاول مجدداً في مكان مفتوح.')), timeoutMs);
+      const timeout = window.setTimeout(() => finish(new Error('انتهت مهلة مستقبل GPS الأصلي.')), nativeTimeoutMs);
       window.addEventListener('iqama:precise-gps-result', onResult);
       try { native.requestPreciseGpsLocation(); }
-      catch { finish(new Error('تعذر تشغيل مستقبِل GPS في أندرويد.')); }
+      catch { finish(new Error('تعذر تشغيل مستقبل GPS الأصلي.')); }
+    });
+  };
+
+  // Android's native GPS provider is preferred. If it cannot produce a fix,
+  // fall back to WebView geolocation, which can use Android's fused location provider.
+  if (native?.requestPreciseGpsLocation) {
+    const nativeTimeout = Math.min(12000, Math.max(5000, Math.floor(timeoutMs * 0.4)));
+    return getNativePosition(nativeTimeout).catch((nativeError) => {
+      console.warn('Native GPS unavailable; trying Android WebView geolocation:', nativeError);
+      return getBrowserPosition(Math.max(10000, timeoutMs - nativeTimeout)).catch((browserError) => {
+        throw new Error(`تعذر تحديد الموقع. GPS: ${nativeError.message} WebView: ${browserError instanceof Error ? browserError.message : String(browserError)}`);
+      });
     });
   }
 
-  if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    return Promise.reject(new Error('خدمة GPS غير متاحة على هذا الجهاز.'));
-  }
-  return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(
-      (position) => resolve({
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        accuracy: position.coords.accuracy,
-      }),
-      (error) => reject(new Error(error.code === 1 ? 'إذن الموقع غير مسموح.' : error.code === 3 ? 'انتهت مهلة GPS.' : 'تعذر الحصول على موقع GPS.')),
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 }
-    );
-  });
+  return getBrowserPosition(timeoutMs);
 }
 
 /**
