@@ -16,7 +16,7 @@ export const MosqueMap: React.FC<MosqueMapProps> = ({ mosques, currentLat, curre
 
   useEffect(() => {
     if (!containerRef.current) return;
-    const map = new MapLibreMap({ container: containerRef.current, style: MAP_STYLE, center: [currentLng, currentLat], zoom: 14, attributionControl: true, cooperativeGestures: true });
+    const map = new MapLibreMap({ container: containerRef.current, style: MAP_STYLE, center: [currentLng, currentLat], zoom: 14, attributionControl: {}, cooperativeGestures: true });
     mapRef.current = map;
     map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
     map.on('load', () => { setMapError(null); map.resize(); });
