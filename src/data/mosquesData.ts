@@ -51,7 +51,7 @@ function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2:
 export type NearbyMosqueResults = Mosque[] & { searchError?: string };
 
 export async function fetchNearbyMosques(userLat: number, userLng: number, cityId?: string): Promise<NearbyMosqueResults> {
-  const radiusMeters = 50000;
+  const radiusMeters = 10000;
   const mappedCurated: Mosque[] = CURATED_MOSQUES
     .filter((m) => !cityId || m.cityId === cityId)
     .map((m, index) => {
