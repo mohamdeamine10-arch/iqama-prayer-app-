@@ -71,22 +71,24 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
     .filter((mosque) => mosque.distanceMeters <= radiusMeters);
 
   // OpenStreetMap tagging varies between operators; query common mosque tags.
-  const query = `[out:json][timeout:12];(
+  const query = `[out:json][timeout:18];(
     nwr(around:${radiusMeters},${userLat},${userLng})["amenity"="mosque"];
     nwr(around:${radiusMeters},${userLat},${userLng})["amenity"="place_of_worship"]["religion"="muslim"];
     nwr(around:${radiusMeters},${userLat},${userLng})["building"="mosque"];
    );out center 300;`;
-  // Prefer independent, high-capacity public mirrors. The official endpoint remains last.
-  // These are best-effort public services; production-scale usage should use a hosted API key.
+  // Prefer the Africa regional extract for Algeria, then try independent global mirrors.
+  // The regional server documents open CORS and no API key; it has no availability guarantee.
+  // Keep requests sequential and cache results in the caller to respect the public service.
   const endpoints = [
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter', // VK Maps: high-capacity public instance
-    'https://overpass.private.coffee/api/interpreter',        // Private.coffee: multi-server instance
+    'https://ovp.dresel.systems/api-af/interpreter',           // Africa regional extract
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter', // VK Maps public instance
+    'https://overpass.private.coffee/api/interpreter',        // Private.coffee multi-server instance
     'https://overpass-api.de/api/interpreter',                // Official FOSSGIS fallback
   ];
 
   const requestEndpoint = async (endpoint: string, method: 'GET' | 'POST'): Promise<any> => {
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 12000);
+    const timeout = window.setTimeout(() => controller.abort(), 18000);
     try {
       const requestUrl = method === 'GET'
         ? `${endpoint}?data=${encodeURIComponent(query)}`
@@ -127,6 +129,7 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
 
   const endpointErrors: string[] = [];
   let data: any = null;
+  let emptyResponse: any = null;
 
   // Try GET first to avoid POST preflight issues in restrictive mobile networks.
   // Fall back to POST for servers or intermediaries that reject GET requests.
@@ -134,7 +137,13 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
     const endpoint = endpoints[index];
     for (const method of ['GET', 'POST'] as const) {
       try {
-        data = await requestEndpoint(endpoint, method);
+        const payload = await requestEndpoint(endpoint, method);
+        if (payload.elements.length > 0) {
+          data = payload;
+          break;
+        }
+        // An empty regional extract is valid, but another mirror may have broader coverage.
+        emptyResponse = payload;
         break;
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
@@ -148,6 +157,9 @@ export async function fetchNearbyMosques(userLat: number, userLng: number, cityI
   }
 
   try {
+    // If every reachable endpoint returned a valid empty result, report "no mapped mosques"
+    // rather than a network failure. Preserve real errors only when no endpoint answered.
+    if (!data && emptyResponse) data = emptyResponse;
     if (!data) {
       throw new Error(endpointErrors.join(' | ') || 'All mosque search endpoints failed');
     }
