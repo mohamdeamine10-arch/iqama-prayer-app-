@@ -1853,16 +1853,16 @@ jobs:
           retention-days: 30
 
       - name: Publish APK to GitHub Releases
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-v1.0.11-test]'))
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-v1.0.12-test]'))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           test -s iqama-prayer-app.apk
           APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
-          RELEASE_NOTES="نسخة اختبارية لتحسين البحث عن المساجد ومصادر Overpass — إقامة v1.0.11-test. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
-          if gh release view v1.0.11-test >/dev/null 2>&1; then
-            echo "Release v1.0.11-test already exists; refusing to overwrite it."
+          RELEASE_NOTES="نسخة اختبارية لتحسين البحث عن المساجد ومصادر Overpass — إقامة v1.0.12-test. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
+          if gh release view v1.0.12-test >/dev/null 2>&1; then
+            echo "Release v1.0.12-test already exists; refusing to overwrite it."
             exit 1
           fi
-          gh release create v1.0.11-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.11-test" --notes "$RELEASE_NOTES"
+          gh release create v1.0.12-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.12-test" --notes "$RELEASE_NOTES"
