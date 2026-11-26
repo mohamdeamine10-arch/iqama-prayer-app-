@@ -393,6 +393,7 @@ jobs:
                           <action android:name="android.intent.action.BOOT_COMPLETED" />
                           <action android:name="android.intent.action.TIME_SET" />
                           <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                          <action android:name="android.intent.action.DATE_CHANGED" />
                       </intent-filter>
                   </receiver>
               <receiver
@@ -1297,7 +1298,8 @@ jobs:
                   String action = intent.getAction();
                   if (!Intent.ACTION_BOOT_COMPLETED.equals(action)
                       && !Intent.ACTION_TIME_CHANGED.equals(action)
-                      && !Intent.ACTION_TIMEZONE_CHANGED.equals(action)) return;
+                      && !Intent.ACTION_TIMEZONE_CHANGED.equals(action)
+                      && !Intent.ACTION_DATE_CHANGED.equals(action)) return;
                   try {
                       String saved = context.getSharedPreferences("iqama_alarm_schedule", Context.MODE_PRIVATE)
                           .getString("alarms", "[]");
@@ -1325,6 +1327,46 @@ jobs:
                           else
                               manager.set(AlarmManager.RTC_WAKEUP, when, pi);
                       }
+
+                      // Widget transition alarms are separate from prayer notifications.
+                      // Rebuild them after reboot, date changes, or clock/time-zone changes.
+                      String widgetJson = context.getSharedPreferences("iqama_widget", Context.MODE_PRIVATE)
+                          .getString("widget_data", "{}");
+                      JSONObject widget = new JSONObject(widgetJson);
+                      JSONArray prayerSchedule = widget.optJSONArray("prayerSchedule");
+                      if (prayerSchedule != null) {
+                          for (int i = 0; i < prayerSchedule.length(); i++) {
+                              JSONObject prayer = prayerSchedule.optJSONObject(i);
+                              if (prayer == null) continue;
+                              long[] transitions = new long[] {
+                                  prayer.optLong("timeMs", 0L), prayer.optLong("iqamaMs", 0L)
+                              };
+                              for (long trigger : transitions) {
+                                  if (trigger <= System.currentTimeMillis()) continue;
+                                  Intent refresh = new Intent(context, WidgetTransitionReceiver.class);
+                                  refresh.setAction("com.iqama.prayertimes.WIDGET_TRANSITION");
+                                  refresh.putExtra("triggerAt", trigger);
+                                  int requestCode = (int)(trigger / 60000L);
+                                  int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                                  if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+                                  PendingIntent pi = PendingIntent.getBroadcast(context, requestCode, refresh, flags);
+                                  try {
+                                      if (Build.VERSION.SDK_INT >= 23 && exact)
+                                          manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
+                                      else if (Build.VERSION.SDK_INT >= 23)
+                                          manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
+                                      else
+                                          manager.set(AlarmManager.RTC_WAKEUP, trigger, pi);
+                                  } catch (SecurityException denied) {
+                                      if (Build.VERSION.SDK_INT >= 23)
+                                          manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi);
+                                      else
+                                          manager.set(AlarmManager.RTC_WAKEUP, trigger, pi);
+                                  }
+                              }
+                          }
+                      }
+                      IqamaWidgetProvider.updateAll(context);
                   } catch (Exception ignored) {}
               }
           }
