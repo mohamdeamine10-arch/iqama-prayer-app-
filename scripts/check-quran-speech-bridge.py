@@ -5,6 +5,7 @@ component = Path("src/components/QuranEnhancements.tsx").read_text(encoding="utf
 location_service = Path("src/utils/locationService.ts").read_text(encoding="utf-8")
 mosque_modal = Path("src/components/AddMosqueModal.tsx").read_text(encoding="utf-8")
 mosque_view = Path("src/components/MosquesAndQiblaView.tsx").read_text(encoding="utf-8")
+mosque_map = Path("src/components/MosqueMap.tsx").read_text(encoding="utf-8")
 adhan_controls = Path("scripts/fix-adhan-controls.py").read_text(encoding="utf-8")
 
 required_workflow = {
@@ -75,9 +76,13 @@ missing += [f"mosque modal: {label}" for label, token in required_mosque_modal.i
 required_mosque_view = {
     "nearby search requires live GPS": "if (liveUserLat === null || liveUserLng === null)",
     "nearby search uses exact live GPS": "void loadMosques(liveUserLat, liveUserLng)",
-    "map uses exact stored coordinates": "`${mosque.lat},${mosque.lng}`",
 }
 missing += [f"mosque view: {label}" for label, token in required_mosque_view.items() if token not in mosque_view]
+
+required_mosque_map = {
+    "map markers use exact stored longitude and latitude": "setLngLat([mosque.lng, mosque.lat])",
+}
+missing += [f"mosque map: {label}" for label, token in required_mosque_map.items() if token not in mosque_map]
 
 required_adhan_controls = {
     "asynchronous MediaPlayer start callback": "Could not locate asynchronous MediaPlayer start callback.",
