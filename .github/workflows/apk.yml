@@ -1335,18 +1335,28 @@ jobs:
                       JSONObject widget = new JSONObject(widgetJson);
                       JSONArray prayerSchedule = widget.optJSONArray("prayerSchedule");
                       if (prayerSchedule != null) {
+                          // Clear stale transition alarms and restore the current rolling schedule.
+                          for (int alarmId = 8400; alarmId < 8540; alarmId++) {
+                              Intent oldRefresh = new Intent(context, WidgetTransitionReceiver.class);
+                              oldRefresh.setAction("com.iqama.prayertimes.WIDGET_TRANSITION");
+                              int oldFlags = PendingIntent.FLAG_NO_CREATE;
+                              if (Build.VERSION.SDK_INT >= 23) oldFlags |= PendingIntent.FLAG_IMMUTABLE;
+                              PendingIntent oldPi = PendingIntent.getBroadcast(context, alarmId, oldRefresh, oldFlags);
+                              if (oldPi != null) { manager.cancel(oldPi); oldPi.cancel(); }
+                          }
                           for (int i = 0; i < prayerSchedule.length(); i++) {
                               JSONObject prayer = prayerSchedule.optJSONObject(i);
                               if (prayer == null) continue;
                               long[] transitions = new long[] {
                                   prayer.optLong("timeMs", 0L), prayer.optLong("iqamaMs", 0L)
                               };
-                              for (long trigger : transitions) {
+                              for (int j = 0; j < transitions.length; j++) {
+                                  long trigger = transitions[j];
                                   if (trigger <= System.currentTimeMillis()) continue;
                                   Intent refresh = new Intent(context, WidgetTransitionReceiver.class);
                                   refresh.setAction("com.iqama.prayertimes.WIDGET_TRANSITION");
                                   refresh.putExtra("triggerAt", trigger);
-                                  int requestCode = (int)(trigger / 60000L);
+                                  int requestCode = 8400 + i * 2 + j;
                                   int flags = PendingIntent.FLAG_UPDATE_CURRENT;
                                   if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
                                   PendingIntent pi = PendingIntent.getBroadcast(context, requestCode, refresh, flags);
@@ -1437,28 +1447,43 @@ jobs:
                               if (!scheduleSignature.equals(previousSignature)) {
                                   android.app.AlarmManager alarmManager = (android.app.AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
                                   if (alarmManager != null) {
-                                      for (int i = 0; i < schedule.length(); i++) {
-                                      org.json.JSONObject prayer = schedule.optJSONObject(i);
-                                      if (prayer == null) continue;
-                                      long[] transitions = new long[]{prayer.optLong("timeMs"), prayer.optLong("iqamaMs")};
-                                      for (int j = 0; j < transitions.length; j++) {
-                                          long trigger = transitions[j];
-                                          if (trigger <= System.currentTimeMillis()) continue;
-                                          android.content.Intent refresh = new android.content.Intent(context, WidgetTransitionReceiver.class);
-                                          refresh.setAction("com.iqama.prayertimes.WIDGET_TRANSITION");
-                                          refresh.putExtra("triggerAt", trigger);
-                                          int requestCode = (int)(trigger / 60000L);
-                                          int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
-                                          if (Build.VERSION.SDK_INT >= 23) flags |= android.app.PendingIntent.FLAG_IMMUTABLE;
-                                          android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(context, requestCode, refresh, flags);
-                                          if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms())) {
-                                              alarmManager.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
-                                          } else if (Build.VERSION.SDK_INT >= 23) {
-                                              alarmManager.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
-                                          } else {
-                                              alarmManager.set(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
-                                          }
+                                      // Remove the previous widget transition set before rebuilding it.
+                                      // Stable IDs by schedule index prevent PendingIntent identity collisions.
+                                      for (int alarmId = 8400; alarmId < 8540; alarmId++) {
+                                          android.content.Intent oldRefresh = new android.content.Intent(context, WidgetTransitionReceiver.class);
+                                          oldRefresh.setAction("com.iqama.prayertimes.WIDGET_TRANSITION");
+                                          int oldFlags = android.app.PendingIntent.FLAG_NO_CREATE;
+                                          if (Build.VERSION.SDK_INT >= 23) oldFlags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+                                          android.app.PendingIntent oldPi = android.app.PendingIntent.getBroadcast(context, alarmId, oldRefresh, oldFlags);
+                                          if (oldPi != null) { alarmManager.cancel(oldPi); oldPi.cancel(); }
                                       }
+                                      for (int i = 0; i < schedule.length(); i++) {
+                                          org.json.JSONObject prayer = schedule.optJSONObject(i);
+                                          if (prayer == null) continue;
+                                          long[] transitions = new long[]{prayer.optLong("timeMs"), prayer.optLong("iqamaMs")};
+                                          for (int j = 0; j < transitions.length; j++) {
+                                              long trigger = transitions[j];
+                                              if (trigger <= System.currentTimeMillis()) continue;
+                                              android.content.Intent refresh = new android.content.Intent(context, WidgetTransitionReceiver.class);
+                                              refresh.setAction("com.iqama.prayertimes.WIDGET_TRANSITION");
+                                              refresh.putExtra("triggerAt", trigger);
+                                              int requestCode = 8400 + i * 2 + j;
+                                              int flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+                                              if (Build.VERSION.SDK_INT >= 23) flags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+                                              android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(context, requestCode, refresh, flags);
+                                              try {
+                                                  if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms())) {
+                                                      alarmManager.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
+                                                  } else if (Build.VERSION.SDK_INT >= 23) {
+                                                      alarmManager.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
+                                                  } else {
+                                                      alarmManager.set(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
+                                                  }
+                                              } catch (SecurityException denied) {
+                                                  if (Build.VERSION.SDK_INT >= 23) alarmManager.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
+                                                  else alarmManager.set(android.app.AlarmManager.RTC_WAKEUP, trigger, pi);
+                                              }
+                                          }
                                       }
                                   }
                                   schedulePrefs.edit().putString("widget_schedule_signature", scheduleSignature).apply();
@@ -1899,18 +1924,19 @@ jobs:
           path: iqama-prayer-app.apk
           if-no-files-found: error
           retention-days: 30
+        continue-on-error: true
 
       - name: Publish APK to GitHub Releases
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-v1.0.16-test]'))
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-v1.0.17-test]'))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           test -s iqama-prayer-app.apk
           APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
-          RELEASE_NOTES="نسخة اختبارية لتحسين البحث عن المساجد ومصادر Overpass — إقامة v1.0.16-test. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
-          if gh release view v1.0.16-test >/dev/null 2>&1; then
-            echo "Release v1.0.16-test already exists; refusing to overwrite it."
+          RELEASE_NOTES="نسخة اختبارية لإصلاح انتقال ودجة الصلاة تلقائياً بين الصلوات والإقامات، وتحسين جدولة تنبيهات الودجة واستعادتها بعد إعادة التشغيل أو تغيير الوقت. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
+          if gh release view v1.0.17-test >/dev/null 2>&1; then
+            echo "Release v1.0.17-test already exists; refusing to overwrite it."
             exit 1
           fi
-          gh release create v1.0.16-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.16-test" --notes "$RELEASE_NOTES"
+          gh release create v1.0.17-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.17-test" --notes "$RELEASE_NOTES"
