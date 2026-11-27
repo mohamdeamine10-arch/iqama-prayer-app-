@@ -550,7 +550,30 @@ export default function App() {
         setToastMessage('يلزم السماح باستخدام الموقع الدقيق أثناء استعمال التطبيق لتفعيل اكتشاف المساجد تلقائياً. اختر الموقع الدقيق وليس التقريبي.');
         setTimeout(() => setToastMessage(null), 4000);
       } else if (typeof result === 'string' && result.startsWith('REGISTERING:')) {
-        setShowBackgroundLocationPrompt(false);
+        // REGISTERING only means the async Play Services request was started.
+        // Confirm the final native result before declaring background geofencing ready.
+        const verifyNativeRegistration = (attempt = 0) => {
+          window.setTimeout(() => {
+            try {
+              if (!native.getMosqueGeofenceStatus) return;
+              const status = JSON.parse(native.getMosqueGeofenceStatus());
+              if (status.status === 'REGISTERED' && Number(status.registeredCount) > 0) {
+                setShowBackgroundLocationPrompt(false);
+                return;
+              }
+              if (status.status === 'FAILED') {
+                console.warn('Native mosque geofence registration failed:', status.lastError || 'Unknown error');
+                setToastMessage('تعذر تسجيل مواقع المساجد في الخلفية. تحقق من أذونات الموقع وخدمات Google.');
+                window.setTimeout(() => setToastMessage(null), 5000);
+                return;
+              }
+              if (attempt < 3) verifyNativeRegistration(attempt + 1);
+            } catch (statusError) {
+              console.warn('Could not verify native mosque geofence registration:', statusError);
+            }
+          }, attempt === 0 ? 1000 : 1500);
+        };
+        verifyNativeRegistration();
       } else if (typeof result === 'string' && result.startsWith('ERROR:')) {
         console.warn('Native mosque geofence registration failed:', result);
       }
