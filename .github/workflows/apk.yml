@@ -1,5 +1,6 @@
 # Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
+# Release trigger marker: v1.0.19-test
 name: Build Android APK
 
 on:
