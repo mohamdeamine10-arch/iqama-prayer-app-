@@ -115,6 +115,9 @@ public final class MosqueGeofenceManager {
                 GeofencingClient client = LocationServices.getGeofencingClient(context);
                 client.removeGeofences(geofencePendingIntent(context));
                 prefs.edit().putString(CONFIG, config.toString())
+                    .putString("registration_status", "DISABLED")
+                    .putInt("registered_count", 0)
+                    .remove("last_error")
                     .putStringSet("inside_ids", new java.util.HashSet<>())
                     .putBoolean("manual_silent_dismissed", false).apply();
                 MosqueGeofenceReceiver.refreshSilentState(context);
@@ -125,6 +128,9 @@ public final class MosqueGeofenceManager {
                 GeofencingClient client = LocationServices.getGeofencingClient(context);
                 client.removeGeofences(geofencePendingIntent(context));
                 prefs.edit().putString(CONFIG, config.toString())
+                    .putString("registration_status", "NO_GEOFENCES")
+                    .putInt("registered_count", 0)
+                    .remove("last_error")
                     .putStringSet("inside_ids", new java.util.HashSet<>())
                     .putBoolean("manual_silent_dismissed", false).apply();
                 MosqueGeofenceReceiver.refreshSilentState(context);
@@ -179,7 +185,11 @@ public final class MosqueGeofenceManager {
                         .build());
                 }
             }
-            prefs.edit().putString(CONFIG, config.toString()).apply();
+            prefs.edit().putString(CONFIG, config.toString())
+                .putString("registration_status", "REGISTERING")
+                .putInt("requested_count", fences.size())
+                .putInt("registered_count", 0)
+                .remove("last_error").apply();
             GeofencingClient client = LocationServices.getGeofencingClient(context);
             PendingIntent pi = geofencePendingIntent(context);
             client.removeGeofences(pi).addOnCompleteListener(task -> {
@@ -209,10 +219,16 @@ public final class MosqueGeofenceManager {
                 client.addGeofences(request, pi).addOnCompleteListener(addTask -> {
                     if (!addTask.isSuccessful()) {
                         Exception error = addTask.getException();
-                        prefs.edit().putString("last_error", error == null ? "Geofence registration failed" :
-                            error.getClass().getSimpleName() + ": " + error.getMessage()).apply();
+                        prefs.edit().putString("registration_status", "FAILED")
+                            .putInt("registered_count", 0)
+                            .putString("last_error", error == null ? "Geofence registration failed" :
+                                error.getClass().getSimpleName() + ": " + error.getMessage())
+                            .putLong("registration_updated_at", System.currentTimeMillis()).apply();
                     } else {
-                        prefs.edit().remove("last_error").apply();
+                        prefs.edit().putString("registration_status", "REGISTERED")
+                            .putInt("registered_count", fences.size())
+                            .remove("last_error")
+                            .putLong("registration_updated_at", System.currentTimeMillis()).apply();
                     }
                     if (pending != null) pending.finish();
                 });
