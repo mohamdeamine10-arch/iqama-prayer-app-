@@ -21,6 +21,75 @@ import { evaluateMosqueGeofence, GeofenceEvaluation } from '../utils/silentModeS
 import { AddMosqueModal } from './AddMosqueModal';
 import { MosqueMap } from './MosqueMap';
 
+// Collapse duplicate OpenStreetMap nodes/ways for presentation only.
+// The raw mosque array remains untouched because geofencing uses it independently.
+const normalizeMosqueName = (value: string): string => value
+  .toLocaleLowerCase()
+  .replace(/[ًٌٍَُِّْـ]/g, '')
+  .replace(/[أإآ]/g, 'ا')
+  .replace(/ى/g, 'ي')
+  .replace(/ة/g, 'ه')
+  .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+  .trim()
+  .replace(/\\s+/g, ' ');
+
+const mosqueNameSimilarity = (left: string, right: string): number => {
+  const a = new Set(normalizeMosqueName(left).split(' ').filter((word) => word.length > 2 && !['مسجد', 'جامع', 'المسجد', 'الجامع'].includes(word)));
+  const b = new Set(normalizeMosqueName(right).split(' ').filter((word) => word.length > 2 && !['مسجد', 'جامع', 'المسجد', 'الجامع'].includes(word)));
+  if (a.size === 0 || b.size === 0) return 0;
+  const overlap = [...a].filter((word) => b.has(word)).length;
+  return overlap / Math.max(a.size, b.size);
+};
+
+const distanceBetweenMosques = (a: Mosque, b: Mosque): number => {
+  const radians = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * radians;
+  const dLng = (b.lng - a.lng) * radians;
+  const value = Math.sin(dLat / 2) ** 2
+    + Math.cos(a.lat * radians) * Math.cos(b.lat * radians) * Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+};
+
+const isUsefulMosqueName = (name: string): boolean => {
+  const normalized = normalizeMosqueName(name);
+  return !!normalized && normalized !== 'مسجد قريب' && normalized !== 'جامع قريب';
+};
+
+const deduplicateMosquesForDisplay = (items: Mosque[]): Mosque[] => {
+  const result: Mosque[] = [];
+  for (const candidate of [...items].sort((a, b) => a.distanceMeters - b.distanceMeters)) {
+    const duplicateIndex = result.findIndex((existing) => {
+      // User-created entries are kept distinct unless their coordinates practically match.
+      const distance = distanceBetweenMosques(existing, candidate);
+      if (distance <= 12) return true;
+      if (distance > 40 || !isUsefulMosqueName(existing.nameAr) || !isUsefulMosqueName(candidate.nameAr)) return false;
+      return mosqueNameSimilarity(existing.nameAr, candidate.nameAr) >= 0.6;
+    });
+    if (duplicateIndex < 0) {
+      result.push(candidate);
+      continue;
+    }
+
+    const existing = result[duplicateIndex];
+    const existingUseful = isUsefulMosqueName(existing.nameAr);
+    const candidateUseful = isUsefulMosqueName(candidate.nameAr);
+    const existingArabic = /[\\u0600-\\u06FF]/.test(existing.nameAr);
+    const candidateArabic = /[\\u0600-\\u06FF]/.test(candidate.nameAr);
+    const preferred = (!existingUseful && candidateUseful)
+      || (existingUseful === candidateUseful && !existingArabic && candidateArabic)
+      ? candidate
+      : existing;
+    result[duplicateIndex] = {
+      ...preferred,
+      distanceMeters: Math.min(existing.distanceMeters, candidate.distanceMeters),
+      hasJumuah: existing.hasJumuah || candidate.hasJumuah,
+      hasWomenSection: existing.hasWomenSection || candidate.hasWomenSection,
+      hasParking: existing.hasParking || candidate.hasParking,
+    };
+  }
+  return result.sort((a, b) => a.distanceMeters - b.distanceMeters);
+};
+
 interface MosquesAndQiblaViewProps {
   userLat: number;
   userLng: number;
@@ -315,9 +384,11 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
       : mosque.distanceMeters,
   })).sort((a, b) => a.distanceMeters - b.distanceMeters);
 
+  // Deduplicate only the visible list and map. Never pass this reduced set to geofencing.
+  const displayMosques = deduplicateMosquesForDisplay(combinedMosques);
   const filteredMosques = filterJumuahOnly
-    ? combinedMosques.filter((m) => m.hasJumuah)
-    : combinedMosques;
+    ? displayMosques.filter((m) => m.hasJumuah)
+    : displayMosques;
 
   return (
     <div className="max-w-md mx-auto px-4 py-4 space-y-4">
@@ -413,7 +484,7 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
             </span>
           </div>
 
-          <MosqueMap mosques={combinedMosques} currentLat={distanceOriginLat} currentLng={distanceOriginLng} showUserLocation={hasLiveLocation} />
+          <MosqueMap mosques={displayMosques} currentLat={distanceOriginLat} currentLng={distanceOriginLng} showUserLocation={hasLiveLocation} />
 
           {/* Mosques List */}
           {isLoadingMosques ? (
