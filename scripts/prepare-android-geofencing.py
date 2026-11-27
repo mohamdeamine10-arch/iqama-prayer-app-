@@ -194,7 +194,10 @@ public final class MosqueGeofenceManager {
             PendingIntent pi = geofencePendingIntent(context);
             client.removeGeofences(pi).addOnCompleteListener(task -> {
                 if (fences.isEmpty()) {
-                    prefs.edit().putStringSet("inside_ids", new java.util.HashSet<>()).apply();
+                    prefs.edit().putString("registration_status", "NO_VALID_GEOFENCES")
+                        .putInt("registered_count", 0)
+                        .putLong("registration_updated_at", System.currentTimeMillis())
+                        .putStringSet("inside_ids", new java.util.HashSet<>()).apply();
                     MosqueGeofenceReceiver.refreshSilentState(context);
                     if (pending != null) pending.finish();
                     return;
