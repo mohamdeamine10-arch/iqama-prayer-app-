@@ -302,7 +302,7 @@ export const QuranView: React.FC = () => {
       const response = await fetch('https://mp3quran.net/api/v3/ayat_timing/reads');
       if (!response.ok) throw new Error('reads');
       const reads = await response.json();
-      const aliases = reciterAliases[reciterName] || [reciterName];
+      const aliases = reciterAliases[selectedReciter] || [selectedReciter];
       const read = (Array.isArray(reads) ? reads : []).find((item: any) =>
         aliases.some(alias => String(item.name || '').includes(alias)) &&
         (selectedReciter !== 'المنشاوي تجويد' || /مجود|تجويد/i.test(String(item.rewaya || '') + ' ' + String(item.name || '')))
