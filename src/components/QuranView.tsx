@@ -114,7 +114,9 @@ export const QuranView: React.FC = () => {
   const [currentAyahPlaying, setCurrentAyahPlaying] = useState<number | null>(null);
   const [actionAyah, setActionAyah] = useState<Ayah | null>(null);
   const [tafsirText, setTafsirText] = useState<string | null>(null);
-  const [selectedReciter, setSelectedReciter] = useState('مشاري العفاسي');
+  const [selectedReciter, setSelectedReciter] = useState(() => { try { return localStorage.getItem('iqama_quran_reciter') || 'مشاري العفاسي'; } catch { return 'مشاري العفاسي'; } });
+  const [audioPosition, setAudioPosition] = useState<{ surahNumber: number; ayahNumber: number | null; currentTime: number; reciter: string } | null>(() => { try { const raw = localStorage.getItem('iqama_quran_audio_position'); return raw ? JSON.parse(raw) : null; } catch { return null; } });
+  const audioTimingsRef = useRef<Array<{ ayah: number; start_time: number; end_time: number }>>([]);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const verseAudioEnd = useRef<number | null>(null);
   const reciterOptions = ['ياسين الجزائري','مشاري العفاسي','الدوسري','سعد الغامدي','سعود الشريم','عبدالرحمن السديس','المنشاوي – تلاوة عادية'];
@@ -263,7 +265,18 @@ export const QuranView: React.FC = () => {
     }
   };
 
+  const persistAudioPosition = (currentTime?: number) => {
+    if (!selectedSurah || !audioRef.current || !Number.isFinite(audioRef.current.currentTime)) return;
+    const seconds = currentTime ?? audioRef.current.currentTime;
+    if (seconds <= 0) return;
+    const timing = audioTimingsRef.current.find(item => seconds * 1000 >= Number(item.start_time) && seconds * 1000 < Number(item.end_time));
+    const position = { surahNumber: selectedSurah.number, ayahNumber: timing?.ayah ?? currentAyahPlaying, currentTime: seconds, reciter: selectedReciter };
+    setAudioPosition(position);
+    try { localStorage.setItem('iqama_quran_audio_position', JSON.stringify(position)); } catch {}
+  };
+
   const stopAudio = () => {
+    persistAudioPosition();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -298,7 +311,9 @@ export const QuranView: React.FC = () => {
       const timingResponse = await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${selectedSurah.number}&read=${read.id}`);
       if (!timingResponse.ok) throw new Error('timing');
       const timings = await timingResponse.json();
-      const timing = (Array.isArray(timings) ? timings : []).find((item: any) => Number(item.ayah) === ayah.numberInSurah);
+      const allTimings = (Array.isArray(timings) ? timings : []) as Array<{ ayah: number; start_time: number; end_time: number }>;
+      audioTimingsRef.current = allTimings;
+      const timing = allTimings.find((item) => Number(item.ayah) === ayah.numberInSurah);
       if (!timing) { window.alert('توقيت هذه الآية غير متوفر لهذا القارئ.'); return; }
       const folder = String(read.folder_url || '').replace(/^http:/, 'https:');
       const file = folder + String(selectedSurah.number).padStart(3, '0') + '.mp3';
@@ -310,9 +325,14 @@ export const QuranView: React.FC = () => {
         audioRef.current.play().then(() => setIsPlayingAudio(true)).catch(() => setIsPlayingAudio(false));
       };
       audioRef.current.ontimeupdate = () => {
-        if (audioRef.current && verseAudioEnd.current !== null && audioRef.current.currentTime >= verseAudioEnd.current) stopAudio();
+        if (!audioRef.current) return;
+        persistAudioPosition();
+        if (verseAudioEnd.current !== null && audioRef.current.currentTime >= verseAudioEnd.current) stopAudio();
       };
       setCurrentAyahPlaying(ayah.numberInSurah);
+      const initialPosition = { surahNumber: selectedSurah.number, ayahNumber: ayah.numberInSurah, currentTime: Number(timing.start_time || 0) / 1000, reciter: selectedReciter };
+      setAudioPosition(initialPosition);
+      try { localStorage.setItem('iqama_quran_audio_position', JSON.stringify(initialPosition)); } catch {}
     } catch { window.alert('تعذر تحميل تلاوة الآية. تحقق من الإنترنت وحاول مجدداً.'); }
   };
   const reciterAliases: Record<string, string[]> = {
@@ -353,6 +373,57 @@ export const QuranView: React.FC = () => {
     );
   };
 
+  const resumeAudioPosition = async () => {
+    if (!audioPosition) return;
+    const surah = SURAH_LIST.find(item => item.number === audioPosition.surahNumber);
+    if (!surah) return;
+    setSelectedReciter(audioPosition.reciter || selectedReciter);
+    try { localStorage.setItem('iqama_quran_reciter', audioPosition.reciter || selectedReciter); } catch {}
+    await openSurah(surah);
+    try {
+      const read = await findSelectedRead();
+      if (!read?.folder_url) throw new Error('reciter-unavailable');
+      const folderBase = String(read.folder_url).replace(/^http:/, 'https:');
+      const folder = folderBase.endsWith('/') ? folderBase : folderBase + '/';
+      const streamUrl = folder + String(surah.number).padStart(3, '0') + '.mp3';
+      const response = await fetch('https://mp3quran.net/api/v3/ayat_timing/reads');
+      if (response.ok) {
+        const payload = await response.json();
+        const reads = Array.isArray(payload) ? payload : (payload.reads || payload.data || []);
+        const aliases = reciterAliases[audioPosition.reciter] || [audioPosition.reciter];
+        const timingRead = reads.find((item: any) => aliases.some(alias => String(item.name || '').includes(alias)) && item.id);
+        if (timingRead) {
+          const timingResponse = await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${surah.number}&read=${timingRead.id}`);
+          if (timingResponse.ok) { const data = await timingResponse.json(); audioTimingsRef.current = Array.isArray(data) ? data : []; }
+        }
+      }
+      if (!audioRef.current) audioRef.current = new Audio(streamUrl);
+      else { audioRef.current.pause(); audioRef.current.src = streamUrl; }
+      audioRef.current.onended = () => { setIsPlayingAudio(false); setCurrentAyahPlaying(null); };
+      audioRef.current.ontimeupdate = () => {
+        if (!audioRef.current) return;
+        const seconds = audioRef.current.currentTime;
+        const timing = audioTimingsRef.current.find(item => seconds * 1000 >= Number(item.start_time) && seconds * 1000 < Number(item.end_time));
+        if (timing) setCurrentAyahPlaying(Number(timing.ayah));
+        persistAudioPosition(seconds);
+      };
+      audioRef.current.onloadedmetadata = async () => {
+        if (!audioRef.current) return;
+        audioRef.current.currentTime = Math.max(0, audioPosition.currentTime || 0);
+        try { await audioRef.current.play(); setIsPlayingAudio(true); } catch { setIsPlayingAudio(false); }
+      };
+      audioRef.current.load();
+      if (audioRef.current.readyState >= 1) {
+        audioRef.current.currentTime = Math.max(0, audioPosition.currentTime || 0);
+        await audioRef.current.play();
+        setIsPlayingAudio(true);
+      }
+      setCurrentAyahPlaying(audioPosition.ayahNumber);
+    } catch {
+      window.alert('تعذر استئناف التلاوة. بقي موضع الاستماع محفوظاً؛ تحقق من الاتصال ثم أعد المحاولة.');
+    }
+  };
+
   const toggleSurahAudio = async () => {
     if (!selectedSurah) return;
     if (isPlayingAudio) { stopAudio(); return; }
@@ -366,8 +437,27 @@ export const QuranView: React.FC = () => {
       const folder = folderBase.endsWith('/') ? folderBase : folderBase + '/';
       const pad3 = (n: number) => String(n).padStart(3, '0');
       const streamUrl = folder + pad3(selectedSurah.number) + '.mp3';
+      audioTimingsRef.current = [];
+      const timingResponse = await fetch('https://mp3quran.net/api/v3/ayat_timing/reads');
+      if (timingResponse.ok) {
+        const payload = await timingResponse.json();
+        const reads = Array.isArray(payload) ? payload : (payload.reads || payload.data || []);
+        const aliases = reciterAliases[selectedReciter] || [selectedReciter];
+        const timingRead = reads.find((item: any) => aliases.some(alias => String(item.name || '').includes(alias)) && item.id);
+        if (timingRead) {
+          const response = await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${selectedSurah.number}&read=${timingRead.id}`);
+          if (response.ok) { const data = await response.json(); audioTimingsRef.current = Array.isArray(data) ? data : []; }
+        }
+      }
       if (!audioRef.current) audioRef.current = new Audio(streamUrl);
       else { audioRef.current.pause(); audioRef.current.src = streamUrl; }
+      audioRef.current.ontimeupdate = () => {
+        if (!audioRef.current) return;
+        const seconds = audioRef.current.currentTime;
+        const timing = audioTimingsRef.current.find(item => seconds * 1000 >= Number(item.start_time) && seconds * 1000 < Number(item.end_time));
+        if (timing) setCurrentAyahPlaying(Number(timing.ayah));
+        persistAudioPosition(seconds);
+      };
       const playSurahAndContinue = async (surah: SurahSummary): Promise<void> => {
         await openSurah(surah);
         if (!audioRef.current) return;
@@ -535,7 +625,7 @@ export const QuranView: React.FC = () => {
 
           <div className="px-3 py-2 rounded-xl bg-[#0D221A] border border-[#1F4536] flex items-center gap-2">
             <label htmlFor="quran-reciter" className="text-xs text-[#D9CCA7] shrink-0">القارئ:</label>
-            <select id="quran-reciter" value={selectedReciter} onChange={event => { setSelectedReciter(event.target.value); stopAudio(); }} className="flex-1 min-w-0 bg-[#081812] border border-[#D4AF37]/40 rounded-lg px-2 py-2 text-xs text-[#FAF8F5]">
+            <select id="quran-reciter" value={selectedReciter} onChange={event => { persistAudioPosition(); setSelectedReciter(event.target.value); try { localStorage.setItem('iqama_quran_reciter', event.target.value); } catch {} stopAudio(); }} className="flex-1 min-w-0 bg-[#081812] border border-[#D4AF37]/40 rounded-lg px-2 py-2 text-xs text-[#FAF8F5]">
               {reciterOptions.map(name => <option key={name} value={name}>{name}</option>)}
             </select>
           </div>
@@ -685,6 +775,12 @@ export const QuranView: React.FC = () => {
           </div>
 
           {/* Continue reading from the last automatically saved ayah */}
+          {audioPosition && (
+            <button onClick={() => void resumeAudioPosition()} className="w-full p-3 rounded-2xl bg-gradient-to-r from-[#173D2F] to-[#112A20] border border-[#D4AF37]/70 flex items-center justify-between text-right">
+              <span><span className="block text-xs font-bold text-[#FAF8F5]">متابعة الاستماع</span><span className="block text-[11px] text-[#D9CCA7]/80">سورة {SURAH_LIST.find(s => s.number === audioPosition.surahNumber)?.nameAr} · الآية {audioPosition.ayahNumber ?? 'موضع محفوظ'} · {audioPosition.reciter}</span></span>
+              <span className="text-xs font-bold text-[#D4AF37]">استئناف ▶</span>
+            </button>
+          )}
           {lastReadPosition && (
             <button onClick={resumeLastRead} className="w-full p-3 rounded-2xl bg-gradient-to-r from-[#173D2F] to-[#112A20] border border-[#D4AF37]/50 flex items-center justify-between text-right">
               <span><span className="block text-xs font-bold text-[#FAF8F5]">استكمال القراءة</span><span className="block text-[11px] text-[#D9CCA7]/80">سورة {SURAH_LIST.find(s => s.number === lastReadPosition.surahNumber)?.nameAr} · الآية {lastReadPosition.ayahNumber}</span></span>
