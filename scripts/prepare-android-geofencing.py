@@ -180,7 +180,7 @@ public final class MosqueGeofenceManager {
                         .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER |
                             Geofence.GEOFENCE_TRANSITION_EXIT | Geofence.GEOFENCE_TRANSITION_DWELL)
                         .setLoiteringDelay(60000)
-                        .setNotificationResponsiveness(30000)
+                        .setNotificationResponsiveness(10000)
                         .setExpirationDuration(Geofence.NEVER_EXPIRE)
                         .build());
                 }
@@ -276,18 +276,47 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
             return;
         }
         GeofencingEvent event = GeofencingEvent.fromIntent(intent);
-        if (event == null || event.hasError()) return;
+        if (event == null) {
+            recordEventError(prefs, "NULL_EVENT", "GeofencingEvent.fromIntent returned null");
+            return;
+        }
+        if (event.hasError()) {
+            recordEventError(prefs, "GEOFENCE_ERROR", "code=" + event.getErrorCode());
+            return;
+        }
         Set<String> inside = new HashSet<>(prefs.getStringSet("inside_ids", new HashSet<>()));
-        if (event.getTriggeringGeofences() == null) return;
+        if (event.getTriggeringGeofences() == null) {
+            recordEventError(prefs, "EMPTY_TRIGGER", "No triggering geofences");
+            return;
+        }
         int transition = event.getGeofenceTransition();
         if (transition == Geofence.GEOFENCE_TRANSITION_ENTER || transition == Geofence.GEOFENCE_TRANSITION_DWELL) {
             for (Geofence fence : event.getTriggeringGeofences()) inside.add(fence.getRequestId());
         } else if (transition == Geofence.GEOFENCE_TRANSITION_EXIT) {
             for (Geofence fence : event.getTriggeringGeofences()) inside.remove(fence.getRequestId());
-        } else return;
+        } else {
+            recordEventError(prefs, "UNKNOWN_TRANSITION", "transition=" + transition);
+            return;
+        }
+        StringBuilder triggered = new StringBuilder();
+        for (Geofence fence : event.getTriggeringGeofences()) {
+            if (triggered.length() > 0) triggered.append(",");
+            triggered.append(fence.getRequestId());
+        }
         prefs.edit().putStringSet("inside_ids", inside)
+            .putLong("last_event_at", System.currentTimeMillis())
+            .putInt("last_transition", transition)
+            .putString("last_triggered_ids", triggered.toString())
+            .putInt("last_inside_count", inside.size())
+            .remove("last_event_error")
             .putBoolean("awaiting_geofence_after_boot", false).apply();
         refreshSilentState(context);
+    }
+
+    private static void recordEventError(SharedPreferences prefs, String code, String detail) {
+        prefs.edit().putLong("last_event_at", System.currentTimeMillis())
+            .putString("last_event_error", code + ": " + detail).apply();
+        android.util.Log.w("MosqueGeofence", code + ": " + detail);
     }
 
     public static void refreshSilentState(Context context) {
@@ -336,7 +365,10 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
             } else if (!shouldSilence && !awaitingInitialGeofence) {
                 prefs.edit().putBoolean("manual_silent_dismissed", false).apply();
             }
-        } catch (Exception ignored) {}
+        } catch (Exception error) {
+            android.util.Log.e("MosqueGeofence", "Unable to evaluate silent-mode state", error);
+            prefs.edit().putString("last_state_error", error.getClass().getSimpleName() + ": " + error.getMessage()).apply();
+        }
         setRingerSilent(context, shouldSilence);
     }
 
@@ -395,28 +427,58 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
             AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
             NotificationManager notifications = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (audio == null) return;
-            if (Build.VERSION.SDK_INT >= 23 && notifications != null && !notifications.isNotificationPolicyAccessGranted()) {
-                context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE).edit().putBoolean("last_silent_error_dnd", true).apply();
+            SharedPreferences state = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
+            boolean hasDndAccess = Build.VERSION.SDK_INT < 23 || notifications == null || notifications.isNotificationPolicyAccessGranted();
+            if (enable && !hasDndAccess) {
+                state.edit().putBoolean("last_silent_error_dnd", true)
+                    .putString("last_silent_error", "Notification Policy Access is not granted")
+                    .putLong("last_audio_attempt_at", System.currentTimeMillis()).apply();
+                android.util.Log.w("MosqueGeofence", "Cannot enable silent mode: Notification Policy Access missing");
                 return;
             }
-            SharedPreferences state = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
+            state.edit().putBoolean("last_silent_error_dnd", false).apply();
             if (enable) {
                 if (!state.getBoolean("silent_active", false)) {
                     state.edit().putInt("previous_ringer_mode", audio.getRingerMode()).apply();
                 }
                 audio.setRingerMode(AudioManager.RINGER_MODE_SILENT);
                 boolean applied = audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT;
-                state.edit().putBoolean("silent_active", applied).putBoolean("last_silent_error_dnd", false).apply();
-                if (!applied) return;
+                state.edit().putBoolean("silent_active", applied)
+                    .putBoolean("last_silent_error_dnd", false)
+                    .putString("last_audio_action", applied ? "SILENT_APPLIED" : "SILENT_NOT_APPLIED")
+                    .putInt("last_audio_mode_after", audio.getRingerMode())
+                    .putLong("last_audio_attempt_at", System.currentTimeMillis())
+                    .apply();
+                if (!applied) {
+                    state.edit().putString("last_silent_error", "Ringer mode did not change to SILENT").apply();
+                    android.util.Log.w("MosqueGeofence", "Ringer mode request was not applied");
+                    return;
+                }
             } else if (state.getBoolean("silent_active", false)) {
                 // Restore only if the phone is still in the silent mode set by this feature.
                 // If the user changed the ringer mode manually, preserve that newer choice.
                 if (audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT) {
                     audio.setRingerMode(state.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
                 }
-                state.edit().putBoolean("silent_active", false).apply();
+                state.edit().putBoolean("silent_active", false)
+                    .putString("last_audio_action", "RESTORE_ATTEMPTED")
+                    .putInt("last_audio_mode_after", audio.getRingerMode())
+                    .putLong("last_audio_attempt_at", System.currentTimeMillis())
+                    .apply();
             }
-        } catch (Exception ignored) {}
+        } catch (SecurityException error) {
+            SharedPreferences state = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
+            state.edit().putString("last_audio_action", "SECURITY_EXCEPTION")
+                .putString("last_silent_error", error.getClass().getSimpleName() + ": " + error.getMessage())
+                .putLong("last_audio_attempt_at", System.currentTimeMillis()).apply();
+            android.util.Log.e("MosqueGeofence", "Audio policy access rejected by Android", error);
+        } catch (Exception error) {
+            SharedPreferences state = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
+            state.edit().putString("last_audio_action", "AUDIO_EXCEPTION")
+                .putString("last_silent_error", error.getClass().getSimpleName() + ": " + error.getMessage())
+                .putLong("last_audio_attempt_at", System.currentTimeMillis()).apply();
+            android.util.Log.e("MosqueGeofence", "Unable to change ringer mode", error);
+        }
     }
 }
 '''
