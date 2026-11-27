@@ -29,9 +29,9 @@ const normalizeMosqueName = (value: string): string => value
   .replace(/[أإآ]/g, 'ا')
   .replace(/ى/g, 'ي')
   .replace(/ة/g, 'ه')
-  .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ')
   .trim()
-  .replace(/\\s+/g, ' ');
+  .replace(/\s+/g, ' ');
 
 const mosqueNameSimilarity = (left: string, right: string): number => {
   const a = new Set(normalizeMosqueName(left).split(' ').filter((word) => word.length > 2 && !['مسجد', 'جامع', 'المسجد', 'الجامع'].includes(word)));
@@ -73,8 +73,8 @@ const deduplicateMosquesForDisplay = (items: Mosque[]): Mosque[] => {
     const existing = result[duplicateIndex];
     const existingUseful = isUsefulMosqueName(existing.nameAr);
     const candidateUseful = isUsefulMosqueName(candidate.nameAr);
-    const existingArabic = /[\\u0600-\\u06FF]/.test(existing.nameAr);
-    const candidateArabic = /[\\u0600-\\u06FF]/.test(candidate.nameAr);
+    const existingArabic = /[\u0600-\u06FF]/.test(existing.nameAr);
+    const candidateArabic = /[\u0600-\u06FF]/.test(candidate.nameAr);
     const preferred = (!existingUseful && candidateUseful)
       || (existingUseful === candidateUseful && !existingArabic && candidateArabic)
       ? candidate
