@@ -302,7 +302,7 @@ export const QuranView: React.FC = () => {
       const response = await fetch('https://mp3quran.net/api/v3/ayat_timing/reads');
       if (!response.ok) throw new Error('reads');
       const reads = await response.json();
-      const aliases = reciterAliases[selectedReciter] || [selectedReciter];
+      const aliases = reciterAliases[reciterName] || [reciterName];
       const read = (Array.isArray(reads) ? reads : []).find((item: any) =>
         aliases.some(alias => String(item.name || '').includes(alias)) &&
         (selectedReciter !== 'المنشاوي تجويد' || /مجود|تجويد/i.test(String(item.rewaya || '') + ' ' + String(item.name || '')))
@@ -344,9 +344,9 @@ export const QuranView: React.FC = () => {
     'عبدالرحمن السديس': ['عبدالرحمن السديس', 'عبد الرحمن السديس', 'السديس'],
     'المنشاوي – تلاوة عادية': ['محمد صديق المنشاوي', 'المنشاوي']
   };
-  const findSelectedRead = async () => {
+  const findSelectedRead = async (reciterName: string = selectedReciter) => {
     // Minshawi's ordinary full-surah recitation is listed in the general reciter catalog.
-    if (selectedReciter === 'المنشاوي – تلاوة عادية') {
+    if (reciterName === 'المنشاوي – تلاوة عادية') {
       const response = await fetch('https://mp3quran.net/api/v3/reciters?language=ar');
       if (!response.ok) throw new Error('تعذر تحميل قائمة القراء');
       const payload = await response.json();
@@ -381,7 +381,7 @@ export const QuranView: React.FC = () => {
     try { localStorage.setItem('iqama_quran_reciter', audioPosition.reciter || selectedReciter); } catch {}
     await openSurah(surah);
     try {
-      const read = await findSelectedRead();
+      const read = await findSelectedRead(audioPosition.reciter || selectedReciter);
       if (!read?.folder_url) throw new Error('reciter-unavailable');
       const folderBase = String(read.folder_url).replace(/^http:/, 'https:');
       const folder = folderBase.endsWith('/') ? folderBase : folderBase + '/';
@@ -413,11 +413,6 @@ export const QuranView: React.FC = () => {
         try { await audioRef.current.play(); setIsPlayingAudio(true); } catch { setIsPlayingAudio(false); }
       };
       audioRef.current.load();
-      if (audioRef.current.readyState >= 1) {
-        audioRef.current.currentTime = Math.max(0, audioPosition.currentTime || 0);
-        await audioRef.current.play();
-        setIsPlayingAudio(true);
-      }
       setCurrentAyahPlaying(audioPosition.ayahNumber);
     } catch {
       window.alert('تعذر استئناف التلاوة. بقي موضع الاستماع محفوظاً؛ تحقق من الاتصال ثم أعد المحاولة.');
