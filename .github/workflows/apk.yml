@@ -1885,8 +1885,14 @@ jobs:
           ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../iqama-prayer-app.apk
 
+      - name: Verify APK output before upload
+        run: |
+          set -euo pipefail
+          test -s iqama-prayer-app.apk
+          ls -lh iqama-prayer-app.apk
+          sha256sum iqama-prayer-app.apk
+
       - name: Upload final APK artifact
-        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: iqama-prayer-app-final-apk
