@@ -447,6 +447,22 @@ bridge_methods = {
             return MosqueGeofenceManager.sync(context, configJson);
         }
 ''',
+    "getMosqueGeofenceStatus": '''        @JavascriptInterface
+        public String getMosqueGeofenceStatus() {
+            android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_mosque_geofences", Context.MODE_PRIVATE);
+            org.json.JSONObject status = new org.json.JSONObject();
+            try {
+                status.put("status", prefs.getString("registration_status", "NOT_REGISTERED"));
+                status.put("registeredCount", prefs.getInt("registered_count", 0));
+                status.put("requestedCount", prefs.getInt("requested_count", 0));
+                status.put("lastError", prefs.getString("last_error", ""));
+                status.put("updatedAt", prefs.getLong("registration_updated_at", 0));
+                status.put("hasFineLocation", ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED);
+                status.put("hasBackgroundLocation", Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED);
+            } catch (Exception ignored) {}
+            return status.toString();
+        }
+''',
     "dismissMosqueSilent": '''        @JavascriptInterface
         public void dismissMosqueSilent() {
             MosqueGeofenceReceiver.dismissMosqueSilent(context);
@@ -507,6 +523,7 @@ for method_name, method_source in bridge_methods.items():
 main.write_text(source, encoding="utf-8")
 required_bridge_methods = (
     "syncMosqueGeofences",
+    "getMosqueGeofenceStatus",
     "dismissMosqueSilent",
     "isMosqueSilentDismissed",
     "clearMosqueSilentDismissal",
@@ -538,7 +555,8 @@ if ("manual_silent_dismissed" not in receiver_source or
         "awaiting_geofence_after_boot" not in receiver_source or
         'getBoolean("silent_active", false)' not in source):
     raise SystemExit("Generated native receiver is missing persisted manual-dismiss handling")
-if ("dismissMosqueSilent()" not in source or
+if ("getMosqueGeofenceStatus()" not in source or
+        "dismissMosqueSilent()" not in source or
         "isMosqueSilentDismissed()" not in source or
         "clearMosqueSilentDismissal()" not in source or
         "isRingerSilentByMosque()" not in source):
