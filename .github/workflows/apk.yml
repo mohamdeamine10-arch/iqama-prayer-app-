@@ -1,3 +1,4 @@
+# Release trigger: [publish-v1.0.21-test]
 # Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
 # Release trigger marker: v1.0.21-test — universal geofence/audio diagnostics
