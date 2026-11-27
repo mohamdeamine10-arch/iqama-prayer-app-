@@ -460,11 +460,17 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
                 if (audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT) {
                     audio.setRingerMode(state.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
                 }
-                state.edit().putBoolean("silent_active", false)
-                    .putString("last_audio_action", "RESTORE_ATTEMPTED")
-                    .putInt("last_audio_mode_after", audio.getRingerMode())
+                int restoredMode = audio.getRingerMode();
+                boolean restored = restoredMode != AudioManager.RINGER_MODE_SILENT;
+                state.edit().putBoolean("silent_active", !restored)
+                    .putString("last_audio_action", restored ? "RESTORED" : "RESTORE_NOT_APPLIED")
+                    .putInt("last_audio_mode_after", restoredMode)
                     .putLong("last_audio_attempt_at", System.currentTimeMillis())
                     .apply();
+                if (!restored) {
+                    state.edit().putString("last_silent_error", "Ringer mode remained SILENT after restore request").apply();
+                    android.util.Log.w("MosqueGeofence", "Ringer mode restore request was not applied");
+                }
             }
         } catch (SecurityException error) {
             SharedPreferences state = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
