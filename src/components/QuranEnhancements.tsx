@@ -13,6 +13,36 @@ export interface QuranWordMatch {
 
 export interface QuranSearchAyah extends Ayah { surahNumber: number; page?: number; }
 
+type QuranSearchIndex = {
+  corpus: QuranSearchAyah[];
+  ngrams: Map<string, number[]>;
+  tokens: Map<string, number[]>;
+};
+
+let sharedQuranSearchIndex: QuranSearchIndex | null = null;
+
+function getQuranSearchIndex(corpus: QuranSearchAyah[]): QuranSearchIndex {
+  if (sharedQuranSearchIndex?.corpus === corpus) return sharedQuranSearchIndex;
+  const ngrams = new Map<string, number[]>();
+  const tokens = new Map<string, number[]>();
+  corpus.forEach((ayah, ayahIndex) => {
+    const words = normalizeQuranArabic(ayah.textAr).split(/\s+/).filter(Boolean);
+    for (const word of new Set(words)) {
+      const entries = tokens.get(word) || [];
+      entries.push(ayahIndex);
+      tokens.set(word, entries);
+    }
+    for (let i = 0; i <= words.length - 3; i += 1) {
+      const key = words.slice(i, i + 3).join(' ');
+      const entries = ngrams.get(key) || [];
+      entries.push(ayahIndex);
+      ngrams.set(key, entries);
+    }
+  });
+  sharedQuranSearchIndex = { corpus, ngrams, tokens };
+  return sharedQuranSearchIndex;
+}
+
 const DB_NAME = 'iqama-quran-offline-v1';
 const STORE_NAME = 'mushaf-pages';
 const COORDINATES_STORE_NAME = 'mushaf-page-coordinates';
@@ -574,7 +604,26 @@ export const QuranVoiceLocator: React.FC<{
         if (phrase.length >= 3) querySegments.push(phrase);
       }
     }
-    for (const ayah of searchAyahsRef.current) {
+
+    // Search only Ayahs containing spoken three-word phrases, not all 6,236 Ayahs.
+    const index = getQuranSearchIndex(searchAyahsRef.current);
+    const candidateIndexes = new Set<number>();
+    for (const phrase of querySegments) {
+      for (let offset = 0; offset <= phrase.length - 3; offset += 1) {
+        const key = phrase.slice(offset, offset + 3).join(' ');
+        for (const ayahIndex of index.ngrams.get(key) || []) candidateIndexes.add(ayahIndex);
+      }
+    }
+    // If speech recognition mishears a word, narrow candidates by recognized tokens.
+    if (!candidateIndexes.size) {
+      for (const word of queryWords) {
+        for (const ayahIndex of index.tokens.get(word) || []) candidateIndexes.add(ayahIndex);
+      }
+    }
+
+    for (const ayahIndex of candidateIndexes) {
+      const ayah = searchAyahsRef.current[ayahIndex];
+      if (!ayah) continue;
       const words = normalizeQuranArabic(ayah.textAr).split(/\s+/).filter(Boolean);
       let best = 0, bestStart = 0, bestEnd = 0;
       for (const phrase of querySegments) {
