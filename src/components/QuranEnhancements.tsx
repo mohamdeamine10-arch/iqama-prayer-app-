@@ -542,6 +542,7 @@ export const QuranVoiceLocator: React.FC<{
   const [matches, setMatches] = useState<QuranWordMatch[]>([]);
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef('');
+  const lastPartialTranscriptRef = useRef('');
   const timerRef = useRef<number | null>(null);
   const activeRef = useRef(false);
   const searchAyahsRef = useRef<QuranSearchAyah[]>([]);
@@ -572,7 +573,7 @@ export const QuranVoiceLocator: React.FC<{
     timerRef.current = null;
   };
 
-  const locateTranscript = (transcript: string) => {
+  const locateTranscript = (transcript: string, allowAutoSelect = true) => {
     const queryWords = normalizeQuranArabic(transcript).split(/\s+/).filter(Boolean).slice(0, 20);
     if (queryWords.length < 3) {
       setStatus('اقرأ ثلاث كلمات متتالية على الأقل حتى أستطيع تحديد الموضع بدقة.');
@@ -651,10 +652,14 @@ export const QuranVoiceLocator: React.FC<{
     setMatches(found);
     onMatchesRef.current(found);
     if (!found.length) setStatus('لم أجد تطابقاً موثوقاً في كامل القرآن. جرّب قراءة كلمات أوضح.');
-    else if (found.length === 1 || (ranked[0].score >= 0.96 && (!ranked[1] || ranked[0].score - ranked[1].score >= 0.12))) {
+    else if (allowAutoSelect && (found.length === 1 || (ranked[0].score >= 0.96 && (!ranked[1] || ranked[0].score - ranked[1].score >= 0.12)))) {
       setStatus(`تم تحديد الموضع: السورة ${found[0].surahNumber}، الآية ${found[0].ayahNumber}، الصفحة ${found[0].page ?? 'غير محددة'}.`);
       onSelectRef.current(found[0]);
-    } else setStatus(`وجدت ${found.length} مواضع محتملة في كامل القرآن. اختر الموضع الصحيح.`);
+    } else {
+      setStatus(allowAutoSelect
+        ? `وجدت ${found.length} مواضع محتملة في كامل القرآن. اختر الموضع الصحيح.`
+        : `التقطت كلماتك ووجدت ${found.length} مواضع محتملة؛ أكمل القراءة لتأكيد الموضع.`);
+    }
   };
 
   const stopListening = () => {
@@ -725,7 +730,16 @@ export const QuranVoiceLocator: React.FC<{
           return;
         }
         if (detail.status === 'partial') {
-          if (detail.transcript?.trim()) setStatus('تم التقاط صوتك، جارٍ تحديد موضع القراءة…');
+          const partialText = String(detail.transcript || '').trim();
+          const normalizedPartial = normalizeQuranArabic(partialText);
+          if (partialText && normalizedPartial !== lastPartialTranscriptRef.current) {
+            lastPartialTranscriptRef.current = normalizedPartial;
+            if (normalizedPartial.split(/\\s+/).filter(Boolean).length >= 3) {
+              locateTranscript(partialText, false);
+            } else {
+              setStatus('تم التقاط صوتك، اقرأ بضع كلمات أخرى لتحديد الموضع…');
+            }
+          }
           return;
         }
         if (detail.status !== 'result' && detail.status !== 'error') return;
