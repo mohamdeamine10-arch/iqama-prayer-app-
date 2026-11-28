@@ -95,7 +95,9 @@ function openQuranPageDb(): Promise<IDBDatabase> {
   return pending;
 }
 
-export async function loadFullQuranCorpus(): Promise<QuranSearchAyah[]> {
+let fullQuranCorpusPromise: Promise<QuranSearchAyah[]> | null = null;
+
+async function loadFullQuranCorpusInternal(): Promise<QuranSearchAyah[]> {
   const db = await openQuranPageDb();
   const cached = await new Promise<QuranSearchAyah[] | null>((resolve, reject) => {
     const request = db.transaction(QURAN_CORPUS_STORE_NAME, 'readonly').objectStore(QURAN_CORPUS_STORE_NAME).get('uthmani-full');
@@ -122,6 +124,17 @@ export async function loadFullQuranCorpus(): Promise<QuranSearchAyah[]> {
     tx.onabort = () => reject(tx.error || new Error('تم إلغاء حفظ فهرس القرآن.'));
   });
   return corpus;
+}
+
+
+export function loadFullQuranCorpus(): Promise<QuranSearchAyah[]> {
+  if (!fullQuranCorpusPromise) {
+    fullQuranCorpusPromise = loadFullQuranCorpusInternal().catch((error) => {
+      fullQuranCorpusPromise = null;
+      throw error;
+    });
+  }
+  return fullQuranCorpusPromise;
 }
 
 export async function getCachedMushafPage(page: number): Promise<Blob | null> {
