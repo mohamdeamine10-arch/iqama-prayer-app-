@@ -5,6 +5,13 @@ import type { QuranWordMatch } from './QuranEnhancements';
 import { SURAH_LIST, PRELOADED_SURAHS } from '../data/quranData';
 import { SurahSummary, Ayah } from '../types';
 
+const QURAN_READER_THEMES = [
+  { id: 'white', name: 'أبيض', background: '#FFFFFF', foreground: '#202020', border: '#D8D8D8', accent: '#8A6515' },
+  { id: 'cream', name: 'أصفر فاتح', background: '#FFF4CC', foreground: '#302817', border: '#E8D9A5', accent: '#8A6515' },
+  { id: 'black', name: 'أسود', background: '#171717', foreground: '#F4F1E8', border: '#454545', accent: '#E5C358' },
+  { id: 'sage', name: 'أخضر هادئ', background: '#E8F0E8', foreground: '#243328', border: '#C8D5C8', accent: '#496B4D' },
+] as const;
+
 export const QuranView: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedSurah, setSelectedSurah] = useState<SurahSummary | null>(null);
@@ -12,8 +19,25 @@ export const QuranView: React.FC = () => {
   const [followingSurahs, setFollowingSurahs] = useState<Array<{ surah: SurahSummary; ayahs: Ayah[] }>>([]);
   const nextSurahLoadingRef = useRef(false);
   const [isLoadingAyahs, setIsLoadingAyahs] = useState(false);
-  const [fontSize, setFontSize] = useState<number>(22); // px
+  const [fontSize, setFontSize] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('iqama_quran_font_size'));
+      return Number.isFinite(saved) && saved >= 18 && saved <= 34 ? saved : 22;
+    } catch { return 22; }
+  });
+  const [readerThemeId, setReaderThemeId] = useState<string>(() => {
+    try { return localStorage.getItem('iqama_quran_reader_theme') || 'black'; } catch { return 'black'; }
+  });
+  const readerTheme = QURAN_READER_THEMES.find(theme => theme.id === readerThemeId) || QURAN_READER_THEMES[2];
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    try { localStorage.setItem('iqama_quran_font_size', String(fontSize)); } catch {}
+  }, [fontSize]);
+
+  useEffect(() => {
+    try { localStorage.setItem('iqama_quran_reader_theme', readerTheme.id); } catch {}
+  }, [readerTheme.id]);
   const [showReaderControls, setShowReaderControls] = useState(false);
   const [currentMushafPage, setCurrentMushafPage] = useState<number | null>(null);
   const [voiceMatches, setVoiceMatches] = useState<QuranWordMatch[]>([]);
@@ -501,7 +525,7 @@ export const QuranView: React.FC = () => {
   }, []);
 
   return (
-    <div ref={readerScrollRef} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] bg-[#07130F] text-[#FAF8F5] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} const box = e.currentTarget.getBoundingClientRect(); const visible = Array.from(e.currentTarget.querySelectorAll('[data-ayah-number]')) as HTMLElement[]; const current = visible.find(node => { const r = node.getBoundingClientRect(); return r.bottom > box.top + 8 && r.top < box.bottom; }); if (current && selectedSurah) {
+    <div ref={readerScrollRef} style={isFullscreen && selectedSurah ? { backgroundColor: readerTheme.background, color: readerTheme.foreground } : undefined} className={isFullscreen && selectedSurah ? "fixed inset-0 z-[150] overflow-y-auto px-3 py-3" : "max-w-md mx-auto px-4 py-4 space-y-4 min-w-0"} onScroll={(e) => { if (isFullscreen) { const top = e.currentTarget.scrollTop; setSavedScrollTop(top); try { localStorage.setItem('iqama_quran_scroll_top', String(top)); } catch {} const box = e.currentTarget.getBoundingClientRect(); const visible = Array.from(e.currentTarget.querySelectorAll('[data-ayah-number]')) as HTMLElement[]; const current = visible.find(node => { const r = node.getBoundingClientRect(); return r.bottom > box.top + 8 && r.top < box.bottom; }); if (current && selectedSurah) {
           saveReadingPosition(selectedSurah.number, Number(current.dataset.ayahNumber));
           const page = Number(current.dataset.page);
           if (Number.isInteger(page) && page >= 1 && page <= 604) setCurrentMushafPage(page);
@@ -583,13 +607,33 @@ export const QuranView: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setFontSize((s) => (s >= 28 ? 18 : s + 2))}
-                className="p-2 rounded-lg text-[#D9CCA7]/60 hover:text-white"
-                title="تغيير حجم الخط"
+                onClick={() => setFontSize((size) => size >= 34 ? 18 : size + 2)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF37]/30 px-2 py-1 text-xs text-[#D9CCA7]"
+                title="تكبير حجم خط المصحف"
+                aria-label={`حجم الخط الحالي ${fontSize} بكسل، اضغط للتكبير`}
               >
                 <Type className="w-4 h-4" />
+                <span>{fontSize}</span>
               </button>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#D4AF37]/30 bg-[#0D221A] p-2" aria-label="اختيار خلفية المصحف">
+            <span className="text-xs font-bold text-[#D9CCA7]">خلفية المصحف:</span>
+            {QURAN_READER_THEMES.map(theme => (
+              <button
+                key={theme.id}
+                type="button"
+                onClick={() => setReaderThemeId(theme.id)}
+                aria-pressed={readerTheme.id === theme.id}
+                aria-label={`خلفية ${theme.name}`}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${readerTheme.id === theme.id ? 'border-[#D4AF37] ring-1 ring-[#D4AF37]' : 'border-[#496052]'}`}
+              >
+                <span className="h-4 w-4 rounded-full border border-black/20" style={{ backgroundColor: theme.background }} />
+                <span className="text-[#FAF8F5]">{theme.name}</span>
+                {readerTheme.id === theme.id && <Check className="h-3 w-3 text-[#E5C358]" />}
+              </button>
+            ))}
           </div>
 
           {/* Audio Player Strip */}
@@ -656,14 +700,17 @@ export const QuranView: React.FC = () => {
           {/* Basmala Banner (except Surah At-Tawba) */}
           {selectedSurah.number !== 9 && (
             <div className="text-center py-4 px-2">
-              <div className="font-amiri text-2xl text-[#E5C358]">
+              <div className="font-amiri text-2xl" style={{ color: readerTheme.accent }}>
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
               </div>
             </div>
           )}
 
           {/* Verses Container */}
-          <div className={isFullscreen ? "px-2 py-4 text-[#FAF8F5]" : "p-5 rounded-3xl bg-[#0D221A] border border-[#1F4536] text-[#FAF8F5] space-y-4"}>
+          <div
+            className={isFullscreen ? "px-2 py-4 space-y-4" : "p-5 rounded-3xl border space-y-4"}
+            style={{ backgroundColor: readerTheme.background, color: readerTheme.foreground, borderColor: readerTheme.border }}
+          >
             {isLoadingAyahs ? (
               <div className="text-center py-12 text-xs text-[#D9CCA7]/60">
                 جاري تحميل آيات السورة الكريمة...
@@ -710,7 +757,8 @@ export const QuranView: React.FC = () => {
                         const isVoiceMatch = voiceMatches.some((match) => match.surahNumber === selectedSurah.number && match.ayahNumber === ayah.numberInSurah && wordIndex >= match.startWord && wordIndex <= match.endWord);
                         return <span key={partIndex} className={isVoiceMatch ? 'rounded-sm bg-[#F5D76E] text-[#172015] ring-2 ring-[#D4AF37]/70' : undefined}>{part}</span>;
                       })} </span>
-                      <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans font-bold tabular-nums align-middle">
+                      <span className="inline-flex items-center justify-center min-w-7 min-h-7 px-1 mx-1 rounded-full border text-xs font-sans font-bold tabular-nums align-middle"
+                        style={{ borderColor: readerTheme.accent, color: readerTheme.accent }}>
                         {ayah.numberInSurah}
                       </span>
                       {savedStopPosition?.surahNumber === selectedSurah.number && savedStopPosition?.ayahNumber === ayah.numberInSurah && <span className="inline-flex items-center mx-0.5 text-[#D4AF37] text-sm font-bold" title="موضع التوقف المحفوظ" aria-label="موضع التوقف المحفوظ">🔖</span>}{' '}
@@ -739,7 +787,7 @@ export const QuranView: React.FC = () => {
                     }
                     return <React.Fragment key={ayah.number}>
                       <span data-ayah-number={ayah.numberInSurah} data-next-surah={surah.number}>{text} </span>
-                      <span className="inline-flex items-center justify-center w-7 h-7 mx-1 rounded-full border border-[#D4AF37]/50 text-xs text-[#D4AF37] font-sans align-middle">{ayah.numberInSurah}</span>{' '}
+                      <span className="inline-flex items-center justify-center min-w-7 min-h-7 px-1 mx-1 rounded-full border text-xs font-sans align-middle" style={{ borderColor: readerTheme.accent, color: readerTheme.accent }}>{ayah.numberInSurah}</span>{' '}
                     </React.Fragment>;
                   })}
                 </div>
