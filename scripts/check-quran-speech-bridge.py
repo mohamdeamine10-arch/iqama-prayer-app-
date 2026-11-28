@@ -22,6 +22,7 @@ required_workflow = {
     "stop lifecycle guard": "public void onStop()",
     "permission denial event": "microphone-permission-denied",
     "native partial transcript feedback": 'sendQuranSpeechEvent(quranPartialTranscript, "", "partial")',
+    "single recognition result for faster response": "RecognizerIntent.EXTRA_MAX_RESULTS, 1",
     "fixed five-second native capture": "final int requestedSeconds = 5",
     "satellite-only GPS provider": "LocationManager.GPS_PROVIDER",
     "native precise GPS bridge": "public void requestPreciseGpsLocation()",
