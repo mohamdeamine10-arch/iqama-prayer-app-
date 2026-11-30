@@ -979,49 +979,47 @@ jobs:
                   public boolean isRingerSilentByMosque() {
                       AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
                       android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
-                      return am != null &&
-                          prefs.getBoolean("silent_active", false) &&
-                          am.getRingerMode() == AudioManager.RINGER_MODE_SILENT;
+                      int appliedMode = prefs.getInt("applied_ringer_mode", AudioManager.RINGER_MODE_SILENT);
+                      return am != null && prefs.getBoolean("silent_active", false) && am.getRingerMode() == appliedMode;
                   }
 
                   @JavascriptInterface
                   public String setRingerSilent(boolean enable) {
+                      return setRingerModeByMosque(enable, "silent");
+                  }
+
+                  @JavascriptInterface
+                  public String setRingerModeByMosque(boolean enable, String requestedMode) {
                       try {
                           AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
                           NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
                           if (am == null) return "ERROR";
-
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && !nm.isNotificationPolicyAccessGranted()) {
-                               return "NEEDS_DND_PERMISSION";
-                           }
-
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && !nm.isNotificationPolicyAccessGranted()) return "NEEDS_DND_PERMISSION";
+                          android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
                           if (enable) {
-                              android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
+                              int targetMode = "vibrate".equalsIgnoreCase(requestedMode) ? AudioManager.RINGER_MODE_VIBRATE : AudioManager.RINGER_MODE_SILENT;
                               if (!prefs.getBoolean("silent_active", false)) {
-                                  prefs.edit().putInt("previous_ringer_mode", am.getRingerMode()).putBoolean("silent_active", true).apply();
+                                  prefs.edit().putInt("previous_ringer_mode", am.getRingerMode()).apply();
                               }
-                              am.setRingerMode(AudioManager.RINGER_MODE_SILENT);
-                              if (am.getRingerMode() != AudioManager.RINGER_MODE_SILENT) {
+                              am.setRingerMode(targetMode);
+                              if (am.getRingerMode() != targetMode) {
                                   prefs.edit().putBoolean("silent_active", false).apply();
                                   return "ERROR:RINGER_MODE_NOT_APPLIED";
                               }
-                              runOnUiThread(() -> Toast.makeText(context, "تم تحويل الهاتف إلى وضع الاهتزاز والصامت", Toast.LENGTH_SHORT).show());
-                              return "OK";
-                          } else {
-                              android.content.SharedPreferences prefs = context.getSharedPreferences("iqama_audio_state", Context.MODE_PRIVATE);
-                              if (prefs.getBoolean("silent_active", false)) {
-                                  // Do not overwrite a ringer mode the user changed manually.
-                                  if (am.getRingerMode() == AudioManager.RINGER_MODE_SILENT) {
-                                      am.setRingerMode(prefs.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
-                                  }
-                                  prefs.edit().putBoolean("silent_active", false).apply();
-                              }
-                              runOnUiThread(() -> Toast.makeText(context, "تمت استعادة وضع الصوت العام للهاتف", Toast.LENGTH_SHORT).show());
+                              prefs.edit().putBoolean("silent_active", true).putInt("applied_ringer_mode", targetMode).apply();
+                              runOnUiThread(() -> Toast.makeText(context, targetMode == AudioManager.RINGER_MODE_VIBRATE ? "تم كتم الرنين مع تفعيل الاهتزاز" : "تم تفعيل الصامت دون اهتزاز", Toast.LENGTH_SHORT).show());
                               return "OK";
                           }
+                          if (prefs.getBoolean("silent_active", false)) {
+                              int appliedMode = prefs.getInt("applied_ringer_mode", AudioManager.RINGER_MODE_SILENT);
+                              if (am.getRingerMode() == appliedMode) am.setRingerMode(prefs.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
+                              prefs.edit().putBoolean("silent_active", false).remove("applied_ringer_mode").apply();
+                          }
+                          runOnUiThread(() -> Toast.makeText(context, "تمت استعادة وضع الصوت السابق للهاتف", Toast.LENGTH_SHORT).show());
+                          return "OK";
                       } catch (Exception e) {
-                           return "ERROR: " + e.getMessage();
-                       }
+                          return "ERROR: " + e.getMessage();
+                      }
                   }
 
                   @JavascriptInterface
