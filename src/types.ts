@@ -94,6 +94,7 @@ export interface AutoSilentSettings {
   radiusMeters: number; // e.g. 100m
   durationMinutes: number; // minutes phone stays silent from Adhan time (e.g. 35m)
   onlyDuringPrayerTimes: boolean;
+  mode: 'silent' | 'vibrate';
 }
 
 export interface CustomMosque {
