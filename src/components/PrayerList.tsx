@@ -112,7 +112,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
             <div
               key={prayer.id}
               onClick={() => onPrayerClick && onPrayerClick(prayer)}
-              className={`flex items-center justify-between gap-2 p-3.5 transition-colors cursor-pointer ${
+              className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3.5 transition-colors cursor-pointer ${
                 isNext
                   ? 'bg-gradient-to-r from-[#173D2F] to-[#112B21] border-r-4 border-r-[#D4AF37]'
                   : isCurrent
@@ -121,7 +121,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
               }`}
             >
               {/* Left Zone: Icon & Name & Iqama */}
-              <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 basis-[min(100%,14rem)]">
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                     isNext
@@ -133,7 +133,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                 </div>
 
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span
                       className={`text-base font-bold truncate ${
                         isNext ? 'text-[#FAF8F5]' : isCurrent ? 'text-emerald-300' : 'text-[#FAF8F5]/90'
@@ -161,9 +161,9 @@ export const PrayerList: React.FC<PrayerListProps> = ({
               </div>
 
               {/* Right Zone: Time & Alarm Toggle - strictly shrink-0 & non-breaking */}
-              <div className="flex items-center gap-3 shrink-0" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-end gap-2 sm:gap-3 min-w-0 max-w-full sm:shrink-0 ml-auto" onClick={(e) => e.stopPropagation()}>
                 <span
-                  className={`text-lg font-bold ${
+                  className={`text-base sm:text-lg font-bold min-w-0 ${
                     isNext
                       ? 'text-[#E5C358]'
                       : isCurrent
