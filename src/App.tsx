@@ -700,7 +700,7 @@ export default function App() {
       if (alreadySilencedNatively) {
         ringerSilentByMosqueRef.current = true;
         setSystemRingerSilent(true);
-      } else if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
+      } else if (native?.setRingerModeByMosque && !ringerSilentByMosqueRef.current) {
         try {
           const result = typeof native.setRingerModeByMosque === 'function'
             ? native.setRingerModeByMosque(true, preferences.autoSilent.mode)
@@ -735,7 +735,7 @@ export default function App() {
       (typeof native.isRingerSilentByMosque === 'function' && native.isRingerSilentByMosque() === true)
     )) {
       try {
-        const result = native.setRingerSilent(false);
+        const result = typeof native.setRingerModeByMosque === 'function' ? native.setRingerModeByMosque(false, preferences.autoSilent.mode) : 'UNSUPPORTED_RINGER_MODE';
         if (result === 'OK') {
           ringerSilentByMosqueRef.current = false;
           setSystemRingerSilent(false);
