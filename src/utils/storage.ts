@@ -45,6 +45,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
     radiusMeters: 100, // 100 meters geofence around mosque
     durationMinutes: 35, // 35 min silent window after prayer starts
     onlyDuringPrayerTimes: true,
+    mode: 'silent',
   },
   customMosques: [],
   prayerLogs: {},
