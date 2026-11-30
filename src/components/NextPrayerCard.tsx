@@ -86,9 +86,9 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
       </div>
 
       {/* Main Focus: Digital Live Clock & Next Prayer Countdown */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         {/* Left Column: Prayer Details */}
-        <div className="flex-1 min-w-0">
+        <div className="w-full sm:flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs uppercase tracking-wider text-[#D9CCA7]/90 font-medium">
               الصلاة القادمة
@@ -96,7 +96,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
           </div>
 
-          <h2 className="text-3xl font-extrabold tracking-tight text-[#FAF8F5] mb-1 truncate">
+          <h2 className="text-3xl font-extrabold tracking-tight text-[#FAF8F5] mb-1 break-words">
             {nextPrayer.nameAr}
           </h2>
 
@@ -122,8 +122,8 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
         </div>
 
         {/* Right Column: Circular Progress Ring & Live Seconds Clock */}
-        <div className="relative flex items-center justify-center shrink-0">
-          <svg className="w-32 h-32 -rotate-90" viewBox="0 0 160 160">
+        <div className="relative flex items-center justify-center shrink-0 self-center sm:self-auto">
+          <svg className="w-28 h-28 sm:w-32 sm:h-32 -rotate-90" viewBox="0 0 160 160">
             {/* Background ring */}
             <circle
               cx="80"
@@ -161,8 +161,8 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
       </div>
 
       {/* Bottom Action Ribbon */}
-      <div className="mt-4 pt-3 border-t border-[#214D3D]/50 flex items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <div className="mt-4 pt-3 border-t border-[#214D3D]/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
           {/* Sound Preview Button */}
           <button
             onClick={isPlayingAudio ? onStopAudio : onPlayAdhanPreview}
