@@ -536,6 +536,7 @@ export default function App() {
     const config = {
       enabled: preferences.autoSilent.enabled,
       onlyDuringPrayerTimes: true,
+      ringerMode: preferences.autoSilent.mode,
       durationMinutes: preferences.autoSilent.durationMinutes,
       mosques: Array.from(uniquePlaces.values()).slice(0, 90),
       prayerWindows,
@@ -584,6 +585,7 @@ export default function App() {
     preferences.autoSilent.enabled,
     preferences.autoSilent.durationMinutes,
     preferences.autoSilent.radiusMeters,
+    preferences.autoSilent.mode,
     preferences.customMosques,
     mosquesList,
     mosqueDataReady,
@@ -644,7 +646,9 @@ export default function App() {
       if (typeof native.dismissMosqueSilent === 'function') {
         native.dismissMosqueSilent();
       }
-      const result = native.setRingerSilent(false);
+      const result = typeof native.setRingerModeByMosque === 'function'
+          ? native.setRingerModeByMosque(false, preferences.autoSilent.mode)
+          : 'UNSUPPORTED_RINGER_MODE';
       if (result === 'OK') {
         ringerSilentByMosqueRef.current = false;
         manualSilentDismissedRef.current = true;
@@ -698,7 +702,9 @@ export default function App() {
         setSystemRingerSilent(true);
       } else if (native?.setRingerSilent && !ringerSilentByMosqueRef.current) {
         try {
-          const result = native.setRingerSilent(true);
+          const result = typeof native.setRingerModeByMosque === 'function'
+            ? native.setRingerModeByMosque(true, preferences.autoSilent.mode)
+            : 'UNSUPPORTED_RINGER_MODE';
           if (result === 'OK' && !ringerSilentByMosqueRef.current) {
             const verifiedSilent = typeof native.isRingerSilentByMosque === 'function' && native.isRingerSilentByMosque() === true;
             ringerSilentByMosqueRef.current = verifiedSilent;
@@ -715,7 +721,10 @@ export default function App() {
               '🕌 تم تفعيل الصامت داخل المسجد',
               `أنت الآن في ${stableGeofenceStatus.closestMosque?.nameAr || 'المسجد'}. تم حفظ وضع الرنين السابق وسيُستعاد عند الخروج.`
             );
-          } else if (result === 'NEEDS_DND_PERMISSION' && !dndPromptedRef.current) {
+          } else if (result === 'UNSUPPORTED_RINGER_MODE') {
+          setToastMessage('يلزم تحديث مكوّن Android لدعم نمط الصامت المختار.');
+          setTimeout(() => setToastMessage(null), 4000);
+        } else if (result === 'NEEDS_DND_PERMISSION' && !dndPromptedRef.current) {
             dndPromptedRef.current = true;
             setShowDndPermissionPrompt(true);
           }
