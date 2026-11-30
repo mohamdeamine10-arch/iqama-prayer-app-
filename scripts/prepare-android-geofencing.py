@@ -322,8 +322,10 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
     public static void refreshSilentState(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         boolean shouldSilence = false;
+        String requestedMode = "silent";
         try {
             JSONObject config = new JSONObject(prefs.getString("config_json", "{}"));
+            requestedMode = config.optString("ringerMode", "silent");
             if (!config.optBoolean("enabled", false)) {
                 setRingerSilent(context, false, config.optString("ringerMode", "silent"));
                 return;
@@ -369,13 +371,13 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
             android.util.Log.e("MosqueGeofence", "Unable to evaluate silent-mode state", error);
             prefs.edit().putString("last_state_error", error.getClass().getSimpleName() + ": " + error.getMessage()).apply();
         }
-        setRingerSilent(context, shouldSilence, new JSONObject(prefs.getString("config_json", "{}")).optString("ringerMode", "silent"));
+        setRingerSilent(context, shouldSilence, requestedMode);
     }
 
     public static void dismissMosqueSilent(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         prefs.edit().putBoolean("manual_silent_dismissed", true).apply();
-        setRingerSilent(context, false);
+        setRingerSilent(context, false, "silent");
     }
 
     public static boolean isMosqueSilentDismissed(Context context) {
