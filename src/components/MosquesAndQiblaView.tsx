@@ -742,6 +742,32 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
               </div>
             </div>
 
+            {/* Automatic ringer mode */}
+            <div className="space-y-2 pt-2 border-t border-[#17382B]">
+              <span className="text-[#FAF8F5] block font-semibold">طريقة كتم الهاتف:</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onUpdateAutoSilentSettings({ ...autoSilentSettings, mode: 'silent' })}
+                  aria-pressed={autoSilentSettings.mode === 'silent'}
+                  className={`rounded-xl border px-3 py-3 text-center transition-all ${autoSilentSettings.mode === 'silent' ? 'bg-[#D4AF37] text-[#07130F] border-[#D4AF37] font-bold' : 'bg-[#081812] border-[#1A3D2F] text-[#D9CCA7]/80'}`}
+                >
+                  <span className="block">صامت فقط</span>
+                  <span className="block text-[10px] mt-1 opacity-75">من دون اهتزاز</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateAutoSilentSettings({ ...autoSilentSettings, mode: 'vibrate' })}
+                  aria-pressed={autoSilentSettings.mode === 'vibrate'}
+                  className={`rounded-xl border px-3 py-3 text-center transition-all ${autoSilentSettings.mode === 'vibrate' ? 'bg-[#D4AF37] text-[#07130F] border-[#D4AF37] font-bold' : 'bg-[#081812] border-[#1A3D2F] text-[#D9CCA7]/80'}`}
+                >
+                  <span className="block">صامت + اهتزاز</span>
+                  <span className="block text-[10px] mt-1 opacity-75">كتم الرنين مع الاهتزاز</span>
+                </button>
+              </div>
+              <span className="text-[10px] text-[#D9CCA7]/60 block">يُحفظ اختيارك ويُطبّق تلقائياً عند دخول نطاق المسجد خلال وقت الصلاة.</span>
+            </div>
+
             {/* Duration */}
             <div className="space-y-1.5 pt-2 border-t border-[#17382B]">
               <div className="flex items-center justify-between">
