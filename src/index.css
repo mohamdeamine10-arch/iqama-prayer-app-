@@ -59,8 +59,8 @@
 
 /* Keep Arabic and Latin text readable when Android's system font size is enlarged. */
 html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
+  -webkit-text-size-adjust: auto;
+  text-size-adjust: auto;
 }
 
 #root,
@@ -96,4 +96,18 @@ html {
 #root .inline-flex > *,
 #root .grid > * {
   min-width: 0;
+}
+
+
+/* Accessibility: keep Arabic/Latin content readable with Android font scaling. */
+#root { overflow-wrap: anywhere; }
+#root main, #root header, #root section, #root article { min-width: 0; }
+#root .flex { min-width: 0; }
+#root button, #root [role="button"] { line-height: 1.45; }
+#root h1, #root h2, #root h3, #root h4, #root p { line-height: 1.5; }
+#root .tabular-nums, #root .font-mono { font-variant-numeric: tabular-nums; }
+@media (max-width: 380px) {
+  #root .text-3xl { font-size: 1.55rem; line-height: 1.35; }
+  #root .text-2xl { font-size: 1.3rem; line-height: 1.4; }
+  #root .text-xl { font-size: 1.15rem; line-height: 1.4; }
 }
