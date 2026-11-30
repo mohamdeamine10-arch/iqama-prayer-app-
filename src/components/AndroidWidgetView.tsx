@@ -116,7 +116,7 @@ export const AndroidWidgetView: React.FC<AndroidWidgetViewProps> = ({
         <div className="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#D4AF37_1px,transparent_1px)] [background-size:16px_16px]" />
 
         {/* Status Chip */}
-        <div className="relative z-10 mb-4 flex items-center gap-2">
+        <div className="relative z-10 mb-4 flex flex-wrap items-center justify-center gap-2 max-w-full text-center">
           {isSilentActive ? (
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-[11px]">
               <VolumeX className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
@@ -216,20 +216,20 @@ export const AndroidWidgetView: React.FC<AndroidWidgetViewProps> = ({
             <div className="absolute inset-1.5 rounded-xl border border-[#D4AF37]/20 pointer-events-none" />
 
             {/* Central Content Inside the Square */}
-            <div className="relative z-10 flex flex-col items-center justify-center text-center p-2 leading-tight">
+            <div className="relative z-10 flex flex-col items-center justify-center text-center p-2 sm:p-3 leading-snug w-full min-w-0 max-w-full break-words">
               {/* Prayer Name */}
               <span className="text-[11px] text-[#D9CCA7]/80 font-medium">الصلاة القادمة</span>
-              <h4 className="text-2xl font-extrabold text-[#FAF8F5] my-0.5 tracking-tight font-serif">
+              <h4 className="text-xl sm:text-2xl font-extrabold text-[#FAF8F5] my-0.5 tracking-tight font-serif max-w-full break-words">
                 {nextPrayer.nameAr}
               </h4>
 
               {/* Time */}
-              <div className="font-mono text-xs font-bold text-[#D4AF37] tabular-nums">
+              <div className="font-mono text-xs font-bold text-[#D4AF37] tabular-nums max-w-full break-words">
                 {nextPrayer.timeFormatted}
               </div>
 
               {/* Countdown Pill */}
-              <div className="mt-1.5 px-2.5 py-0.5 rounded-lg bg-[#071812]/90 border border-[#214D3D] text-[11px] font-mono font-bold text-emerald-400 tabular-nums">
+              <div className="mt-1.5 px-2.5 py-1 rounded-lg bg-[#071812]/90 border border-[#214D3D] text-[11px] font-mono font-bold text-emerald-400 tabular-nums max-w-full break-words">
                 {countdown.text}
               </div>
 
