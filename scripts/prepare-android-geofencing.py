@@ -325,7 +325,7 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
         try {
             JSONObject config = new JSONObject(prefs.getString("config_json", "{}"));
             if (!config.optBoolean("enabled", false)) {
-                setRingerSilent(context, false);
+                setRingerSilent(context, false, config.optString("ringerMode", "silent"));
                 return;
             }
             Set<String> inside = prefs.getStringSet("inside_ids", new HashSet<>());
@@ -369,7 +369,7 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
             android.util.Log.e("MosqueGeofence", "Unable to evaluate silent-mode state", error);
             prefs.edit().putString("last_state_error", error.getClass().getSimpleName() + ": " + error.getMessage()).apply();
         }
-        setRingerSilent(context, shouldSilence);
+        setRingerSilent(context, shouldSilence, new JSONObject(prefs.getString("config_json", "{}")).optString("ringerMode", "silent"));
     }
 
     public static void dismissMosqueSilent(Context context) {
@@ -422,7 +422,7 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
         else alarm.set(AlarmManager.RTC_WAKEUP, at, pi);
     }
 
-    private static void setRingerSilent(Context context, boolean enable) {
+    private static void setRingerSilent(Context context, boolean enable, String requestedMode) {
         try {
             AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
             NotificationManager notifications = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -441,11 +441,14 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
                 if (!state.getBoolean("silent_active", false)) {
                     state.edit().putInt("previous_ringer_mode", audio.getRingerMode()).apply();
                 }
-                audio.setRingerMode(AudioManager.RINGER_MODE_SILENT);
-                boolean applied = audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT;
+                int targetMode = "vibrate".equalsIgnoreCase(requestedMode)
+                    ? AudioManager.RINGER_MODE_VIBRATE : AudioManager.RINGER_MODE_SILENT;
+                audio.setRingerMode(targetMode);
+                boolean applied = audio.getRingerMode() == targetMode;
                 state.edit().putBoolean("silent_active", applied)
                     .putBoolean("last_silent_error_dnd", false)
-                    .putString("last_audio_action", applied ? "SILENT_APPLIED" : "SILENT_NOT_APPLIED")
+                    .putInt("applied_ringer_mode", targetMode)
+                    .putString("last_audio_action", applied ? (targetMode == AudioManager.RINGER_MODE_VIBRATE ? "VIBRATE_APPLIED" : "SILENT_APPLIED") : "SILENT_NOT_APPLIED")
                     .putInt("last_audio_mode_after", audio.getRingerMode())
                     .putLong("last_audio_attempt_at", System.currentTimeMillis())
                     .apply();
@@ -457,12 +460,14 @@ public class MosqueGeofenceReceiver extends BroadcastReceiver {
             } else if (state.getBoolean("silent_active", false)) {
                 // Restore only if the phone is still in the silent mode set by this feature.
                 // If the user changed the ringer mode manually, preserve that newer choice.
-                if (audio.getRingerMode() == AudioManager.RINGER_MODE_SILENT) {
+                int appliedMode = state.getInt("applied_ringer_mode", AudioManager.RINGER_MODE_SILENT);
+                if (audio.getRingerMode() == appliedMode) {
                     audio.setRingerMode(state.getInt("previous_ringer_mode", AudioManager.RINGER_MODE_NORMAL));
                 }
                 int restoredMode = audio.getRingerMode();
-                boolean restored = restoredMode != AudioManager.RINGER_MODE_SILENT;
+                boolean restored = restoredMode != appliedMode;
                 state.edit().putBoolean("silent_active", !restored)
+                    .remove("applied_ringer_mode")
                     .putString("last_audio_action", restored ? "RESTORED" : "RESTORE_NOT_APPLIED")
                     .putInt("last_audio_mode_after", restoredMode)
                     .putLong("last_audio_attempt_at", System.currentTimeMillis())
