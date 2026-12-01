@@ -110,30 +110,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <span className="text-xs text-[#D9CCA7]/60">إقامة v1.2</span>
       </div>
 
-      {/* Download Project ZIP for GitHub */}
-      <a
-        href="/iqama-prayer-app.zip"
-        download="iqama-prayer-app.zip"
-        className="p-3.5 rounded-2xl bg-gradient-to-r from-[#143629] to-[#0D221A] border border-[#D4AF37]/50 flex items-center justify-between cursor-pointer hover:border-[#D4AF37] transition-all shadow-md group"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#D4AF37] text-[#07130F] flex items-center justify-center shrink-0 font-extrabold shadow-sm">
-            ZIP
-          </div>
-          <div>
-            <span className="text-xs font-bold text-[#FAF8F5] block">
-              تحميل المشروع كاملاً (ZIP) لـ GitHub
-            </span>
-            <span className="text-[11px] text-[#D9CCA7]/80">
-              يحتوي على جميع الأكواد البرمجية وملفات الأذان الصوتية جاهزاً للرفع
-            </span>
-          </div>
-        </div>
-        <span className="px-3 py-1.5 rounded-xl bg-[#D4AF37] text-[#07130F] text-xs font-extrabold shrink-0 group-hover:bg-[#E5C358] transition-colors">
-          تحميل ↓
-        </span>
-      </a>
-
       {/* APK Packaging Banner */}
       <div
         onClick={onOpenApkModal}
