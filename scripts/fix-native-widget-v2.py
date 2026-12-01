@@ -77,6 +77,20 @@ if 'widget_iqama_time' not in x:
     x = x[:prayer_view.end()] + iqama_view + x[prayer_view.end():]
 # Make remaining actions share available width and keep RTL alignment.
 x = x.replace('android:orientation="horizontal">\n                  <TextView\n                      android:id="@+id/widget_status"', 'android:orientation="horizontal"\n                  android:layoutDirection="rtl">\n                  <TextView\n                      android:id="@+id/widget_status"', 1)
+# Native RemoteViews use sp units, so Android fontScale is honored. Permit
+# prayer labels to wrap and let dense clock fields shrink within their cells
+# on very large accessibility text settings instead of clipping.
+for view_id in ("widget_fajr_name", "widget_dhuhr_name", "widget_asr_name", "widget_maghrib_name", "widget_isha_name"):
+    pattern = r'(<TextView\\s+android:id="@\\+id/' + view_id + r'"[\\s\\S]*?)\\s+android:maxLines="1"'
+    x, _ = re.subn(pattern, r'\\1 android:breakStrategy="simple"', x, count=1)
+for view_id in ("widget_clock", "widget_prayer_name", "widget_prayer_time", "widget_countdown"):
+    pattern = r'(<(?:TextClock|TextView|Chronometer)\\s+android:id="@\\+id/' + view_id + r'"[\\s\\S]*?)(\\s*/>)'
+    def add_auto_size(match):
+        attrs = match.group(1)
+        if "android:autoSizeTextType" in attrs:
+            return match.group(0)
+        return attrs + ' android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="32sp" android:autoSizeStepGranularity="1sp"' + match.group(2)
+    x, _ = re.subn(pattern, add_auto_size, x, count=1)
 layout.write_text(x, encoding="utf-8")
 
 provider = Path("android/app/src/main/java/com/iqama/prayertimes/IqamaWidgetProvider.java")
