@@ -1185,7 +1185,7 @@ export default function App() {
     }
     setPreferences((prev) => ({
       ...prev,
-      adhanSound: prev.adhanSound === 'silent' ? 'bukhari' : 'silent',
+      adhanSound: prev.adhanSound === 'silent' ? 'qatami' : 'silent',
     }));
   };
 
