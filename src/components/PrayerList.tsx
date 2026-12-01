@@ -97,7 +97,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between px-1 text-xs text-[#D9CCA7]/80">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#D9CCA7]/80">
         <span className="font-semibold text-[#FAF8F5]">الصلوات الخمس والشروق</span>
         <span>الأذان · الإقامة</span>
       </div>
@@ -135,7 +135,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span
-                      className={`text-base font-bold truncate ${
+                      className={`text-base font-bold whitespace-normal break-words ${
                         isNext ? 'text-[#FAF8F5]' : isCurrent ? 'text-emerald-300' : 'text-[#FAF8F5]/90'
                       }`}
                     >
@@ -145,7 +145,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                   </div>
 
                   {prayer.isPrayer ? (
-                    <div className="text-[11px] text-[#D9CCA7]/70 flex items-center gap-1.5 mt-0.5 whitespace-nowrap truncate">
+                    <div className="text-[11px] text-[#D9CCA7]/70 flex items-center gap-1.5 mt-0.5 whitespace-normal break-words">
                       <span>الإقامة بعد {prayer.iqamaMinutes} دقيقة</span>
                       <span aria-hidden="true" className="text-[#D9CCA7]/40">·</span>
                       <span className="text-[#FAF8F5]/80 font-mono">
@@ -153,7 +153,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                       </span>
                     </div>
                   ) : (
-                    <div className="text-[11px] text-[#D9CCA7]/60 mt-0.5 truncate">
+                    <div className="text-[11px] text-[#D9CCA7]/60 mt-0.5 whitespace-normal break-words">
                       وقت خروج صلاة الفجر
                     </div>
                   )}
