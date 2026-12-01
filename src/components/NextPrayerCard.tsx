@@ -76,7 +76,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
       {/* The live clock stays on the left and the next prayer stays opposite it. */}
       <div className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-center gap-1 py-5 sm:gap-4 sm:py-7" dir="ltr">
         <div className="flex min-w-0 items-center justify-center">
-          <div className="relative aspect-square w-full max-w-[25.3rem]">
+          <div className="relative aspect-square w-full max-w-[22rem]">
             <svg className="h-full w-full -rotate-90" viewBox="0 0 240 240" aria-hidden="true">
               <circle cx="120" cy="120" r={radius} fill="none" stroke="#194B37" strokeWidth="9" />
               <circle
