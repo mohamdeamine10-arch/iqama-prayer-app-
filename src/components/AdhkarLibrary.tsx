@@ -112,6 +112,5 @@ export const AdhkarLibrary: React.FC = () => {
         </article>; })}
       </div>
     </div>}
-    <SmartTasbihModal isOpen={isTasbihOpen} onClose={() => setIsTasbihOpen(false)} />
   </section>;
 };
