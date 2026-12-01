@@ -43,7 +43,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
   const strokeDashoffset = circumference * (1 - safeProgress);
 
   const renderFormattedTime = (formatted: string) => {
-    const parts = formatted.trim().split(/[\\s\\u00A0]+/);
+    const parts = formatted.trim().split(/[\s\u00A0]+/);
     return (
       <span className="inline-flex items-baseline gap-1 whitespace-nowrap" dir="ltr">
         <span className="font-mono font-bold tracking-tight tabular-nums">{parts[0]}</span>
