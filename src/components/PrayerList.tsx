@@ -112,7 +112,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
             <div
               key={prayer.id}
               onClick={() => onPrayerClick && onPrayerClick(prayer)}
-              className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3.5 transition-colors cursor-pointer ${
+              className={`flex flex-nowrap items-center justify-between gap-2 px-2.5 py-3 transition-colors cursor-pointer ${
                 isNext
                   ? 'bg-gradient-to-r from-[#173D2F] to-[#112B21] border-r-4 border-r-[#D4AF37]'
                   : isCurrent
@@ -121,7 +121,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
               }`}
             >
               {/* Left Zone: Icon & Name & Iqama */}
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 basis-[min(100%,14rem)]">
+              <div className="flex min-w-0 flex-[1_1_0%] items-center gap-2">
                 <div
                   className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                     isNext
@@ -133,9 +133,9 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                 </div>
 
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-nowrap items-center gap-1.5 min-w-0">
                     <span
-                      className={`text-base font-bold whitespace-normal break-words ${
+                      className={`text-sm sm:text-base font-bold whitespace-nowrap ${
                         isNext ? 'text-[#FAF8F5]' : isCurrent ? 'text-emerald-300' : 'text-[#FAF8F5]/90'
                       }`}
                     >
@@ -145,7 +145,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                   </div>
 
                   {prayer.isPrayer ? (
-                    <div className="text-[11px] text-[#D9CCA7]/70 flex items-center gap-1.5 mt-0.5 whitespace-normal break-words">
+                    <div className="text-[10px] sm:text-[11px] text-[#D9CCA7]/70 flex flex-nowrap items-center gap-1 mt-0.5 whitespace-nowrap">
                       <span>الإقامة بعد {prayer.iqamaMinutes} دقيقة</span>
                       <span aria-hidden="true" className="text-[#D9CCA7]/40">·</span>
                       <span className="text-[#FAF8F5]/80 font-mono">
@@ -153,7 +153,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                       </span>
                     </div>
                   ) : (
-                    <div className="text-[11px] text-[#D9CCA7]/60 mt-0.5 whitespace-normal break-words">
+                    <div className="text-[10px] text-[#D9CCA7]/60 mt-0.5 whitespace-nowrap">
                       وقت خروج صلاة الفجر
                     </div>
                   )}
@@ -161,9 +161,9 @@ export const PrayerList: React.FC<PrayerListProps> = ({
               </div>
 
               {/* Right Zone: Time & Alarm Toggle - strictly shrink-0 & non-breaking */}
-              <div className="flex items-center justify-end gap-2 sm:gap-3 min-w-0 max-w-full sm:shrink-0 ml-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3" onClick={(e) => e.stopPropagation()}>
                 <span
-                  className={`text-base sm:text-lg font-bold min-w-0 ${
+                  className={`text-sm sm:text-lg font-bold whitespace-nowrap ${
                     isNext
                       ? 'text-[#E5C358]'
                       : isCurrent
@@ -177,7 +177,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                 {prayer.isPrayer ? (
                   <button
                     onClick={() => onToggleAlarm(prayer.id)}
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95 shrink-0 ${
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95 shrink-0 ${
                       isAlarmOn
                         ? 'text-[#D4AF37] bg-[#173A2E] hover:bg-[#1E4A3B]'
                         : 'text-[#D9CCA7]/30 hover:text-[#D9CCA7]/60 hover:bg-[#122A21]'
