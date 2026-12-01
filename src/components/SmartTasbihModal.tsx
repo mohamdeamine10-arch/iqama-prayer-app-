@@ -16,12 +16,35 @@ const AZKAR_LIST = [
   { id: 'tahlil', title: 'التهليل والتوحيد', target: 100, text: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ' },
 ];
 
+const TASBIH_COUNTS_KEY = 'iqama_tasbih_counts_v1';
+const TASBIH_SELECTED_KEY = 'iqama_tasbih_selected_v1';
+const TASBIH_TOTAL_KEY = 'iqama_tasbih_total';
+
+const readTasbihCounts = (): Record<string, number> => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(TASBIH_COUNTS_KEY) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const readSelectedZikr = (): number => {
+  try {
+    const value = Number(localStorage.getItem(TASBIH_SELECTED_KEY) || 0);
+    return Number.isInteger(value) && value >= 0 && value < AZKAR_LIST.length ? value : 0;
+  } catch {
+    return 0;
+  }
+};
+
 export const SmartTasbihModal: React.FC<SmartTasbihModalProps> = ({ isOpen, onClose }) => {
-  const [selectedZikrIndex, setSelectedZikrIndex] = useState(0);
-  const [count, setCount] = useState<number>(0);
+  const [selectedZikrIndex, setSelectedZikrIndex] = useState(readSelectedZikr);
+  const [counts, setCounts] = useState<Record<string, number>>(readTasbihCounts);
   const [totalCompleted, setTotalCompleted] = useState<number>(() => {
     try {
-      return parseInt(localStorage.getItem('iqama_tasbih_total') || '0', 10);
+      const value = Number.parseInt(localStorage.getItem(TASBIH_TOTAL_KEY) || '0', 10);
+      return Number.isFinite(value) && value >= 0 ? value : 0;
     } catch {
       return 0;
     }
@@ -30,29 +53,37 @@ export const SmartTasbihModal: React.FC<SmartTasbihModalProps> = ({ isOpen, onCl
   if (!isOpen) return null;
 
   const currentZikr = AZKAR_LIST[selectedZikrIndex];
+  const count = counts[currentZikr.id] || 0;
   const progressRatio = currentZikr.target > 0 ? Math.min(1, count / currentZikr.target) : 0;
 
   const handleTap = () => {
     triggerHaptic('tap');
     const nextCount = count + 1;
-    setCount(nextCount);
-
+    const nextCounts = { ...counts, [currentZikr.id]: nextCount };
+    setCounts(nextCounts);
     const newTotal = totalCompleted + 1;
     setTotalCompleted(newTotal);
     try {
-      localStorage.setItem('iqama_tasbih_total', newTotal.toString());
+      localStorage.setItem(TASBIH_COUNTS_KEY, JSON.stringify(nextCounts));
+      localStorage.setItem(TASBIH_TOTAL_KEY, newTotal.toString());
     } catch {
-      // ignore
+      // Keep the counter working if storage is unavailable.
     }
 
     if (currentZikr.target > 0 && nextCount % currentZikr.target === 0) {
-      triggerHaptic('alarm'); // celebration pulse
+      triggerHaptic('alarm');
     }
   };
 
   const handleReset = () => {
     triggerHaptic('tap');
-    setCount(0);
+    const nextCounts = { ...counts, [currentZikr.id]: 0 };
+    setCounts(nextCounts);
+    try {
+      localStorage.setItem(TASBIH_COUNTS_KEY, JSON.stringify(nextCounts));
+    } catch {
+      // Keep the counter working if storage is unavailable.
+    }
   };
 
   return (
@@ -84,7 +115,11 @@ export const SmartTasbihModal: React.FC<SmartTasbihModalProps> = ({ isOpen, onCl
               key={z.id}
               onClick={() => {
                 setSelectedZikrIndex(idx);
-                setCount(0);
+                try {
+                  localStorage.setItem(TASBIH_SELECTED_KEY, idx.toString());
+                } catch {
+                  // Keep selection working if storage is unavailable.
+                }
                 triggerHaptic('tap');
               }}
               className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all ${
