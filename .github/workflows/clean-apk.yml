@@ -1,0 +1,71 @@
+name: Clean Android APK Build
+
+on:
+  push:
+    branches:
+      - fix/adhan-volume-mosque-gps
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies and build web app
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Prepare Capacitor Android project
+        run: |
+          npm install @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.iqama.prayertimes",
+            "appName": "إقامة",
+            "webDir": "dist",
+            "plugins": {
+              "SplashScreen": {
+                "launchShowDuration": 0,
+                "launchAutoHide": true,
+                "launchFadeOutDuration": 0,
+                "backgroundColor": "#07130F",
+                "androidSplashResourceName": "splash",
+                "androidScaleType": "CENTER_INSIDE",
+                "showSpinner": false
+              }
+            }
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../iqama-prayer-app.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iqama-prayer-app-apk
+          path: iqama-prayer-app.apk
+          if-no-files-found: error
+          retention-days: 14
