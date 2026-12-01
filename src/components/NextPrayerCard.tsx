@@ -85,132 +85,74 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
         <div className="text-[#D9CCA7]/80 text-[11px]">{gregorianDateString}</div>
       </div>
 
-      {/* Main Focus: Digital Live Clock & Next Prayer Countdown */}
-      <div className="grid grid-cols-1 min-[390px]:grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 min-[390px]:gap-2">
-        {/* Left Column: Prayer Details */}
-        <div className="w-full min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs uppercase tracking-wider text-[#D9CCA7]/90 font-medium">
-              الصلاة القادمة
-            </span>
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
+      {/* Balanced prayer information and live clock */}
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-[minmax(0,1fr)_9rem] items-center gap-4 min-[480px]:gap-5">
+        <div className="min-w-0 flex flex-col items-start text-right">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-xs tracking-wide text-[#D9CCA7]/90 font-medium">الصلاة القادمة</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
           </div>
-
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#FAF8F5] mb-1 break-words">
-            {nextPrayer.nameAr}
-          </h2>
-
-          <div className="flex items-baseline gap-2 mb-3 flex-wrap">
-            <span className="text-xl sm:text-2xl font-bold text-[#E5C358]">
-              {renderFormattedTime(nextPrayer.timeFormatted, true)}
-            </span>
-            <span className="text-xs text-[#D9CCA7]/70 whitespace-normal">
-              (الإقامة {renderFormattedTime(nextPrayer.iqamaFormatted, false)})
-            </span>
+          <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight text-[#FAF8F5] mb-2">{nextPrayer.nameAr}</h2>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
+            <span className="text-2xl sm:text-3xl font-bold text-[#E5C358]">{renderFormattedTime(nextPrayer.timeFormatted, true)}</span>
+            <span className="text-xs text-[#D9CCA7]/75">(الإقامة {renderFormattedTime(nextPrayer.iqamaFormatted, false)})</span>
           </div>
-
-          {/* Countdown Pill Container */}
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#081812]/80 border border-[#235342]">
-            <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
-            <div className="flex items-center gap-1 text-xs">
-              <span className="text-[#D9CCA7]/80">متبقي:</span>
-              <span className="font-mono font-bold text-emerald-400 tabular-nums">
-                {countdown.text}
-              </span>
-            </div>
+          <div className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#081812]/80 border border-[#235342] px-3 py-2">
+            <Clock className="w-4 h-4 text-[#D4AF37] shrink-0" />
+            <span className="text-xs text-[#D9CCA7]/80">متبقي</span>
+            <span className="font-mono text-sm font-bold text-emerald-400 tabular-nums" dir="ltr">{countdown.text}</span>
           </div>
         </div>
 
-        {/* Right Column: Circular Progress Ring & Live Seconds Clock */}
-        <div className="relative flex items-center justify-center shrink-0 self-center mx-auto min-[390px]:mx-0">
-          <svg className="w-28 h-28 min-[390px]:w-26 min-[390px]:h-26 sm:w-32 sm:h-32 -rotate-90" viewBox="0 0 160 160">
-            {/* Background ring */}
-            <circle
-              cx="80"
-              cy="80"
-              r={radius}
-              className="stroke-[#183D2F]"
-              strokeWidth="7"
-              fill="transparent"
-            />
-            {/* Progress ring */}
-            <circle
-              cx="80"
-              cy="80"
-              r={radius}
-              className="stroke-[#D4AF37] transition-all duration-1000 ease-out"
-              strokeWidth="7"
-              strokeDasharray={circumference}
-              strokeDashoffset={strokeDashoffset}
-              strokeLinecap="round"
-              fill="transparent"
-            />
+        <div className="relative flex items-center justify-center justify-self-center">
+          <svg className="w-32 h-32 sm:w-36 sm:h-36 -rotate-90" viewBox="0 0 160 160" aria-hidden="true">
+            <circle cx="80" cy="80" r={radius} className="stroke-[#183D2F]" strokeWidth="7" fill="transparent" />
+            <circle cx="80" cy="80" r={radius} className="stroke-[#D4AF37] transition-all duration-1000 ease-out" strokeWidth="7" strokeDasharray={circumference} strokeDashoffset={strokeDashoffset} strokeLinecap="round" fill="transparent" />
           </svg>
-
-          {/* Centered Live Time */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[10px] text-[#D9CCA7]/70">الوقت الآن</span>
-            <span className="text-lg font-bold font-mono text-[#FAF8F5] tabular-nums tracking-tight">
-              {timeString}
-            </span>
-            <span className="text-[10px] text-[#E5C358]">
-              {Math.round(progressRatio * 100)}% انقضى
-            </span>
+            <span className="text-[11px] text-[#D9CCA7]/70">الوقت الآن</span>
+            <span className="text-lg sm:text-xl font-bold font-mono text-[#FAF8F5] tabular-nums tracking-tight" dir="ltr">{timeString}</span>
+            <span className="text-[11px] text-[#E5C358]">{Math.round(progressRatio * 100)}% انقضى</span>
           </div>
         </div>
       </div>
 
-      {/* Bottom Action Ribbon */}
-      <div className="mt-3 pt-3 border-t border-[#214D3D]/50 grid grid-cols-2 gap-2 text-xs">
-        <div className="col-span-1 flex flex-wrap items-center justify-center gap-1.5 min-w-0 max-w-full">
-          {/* Sound Preview Button */}
+      {/* Consistent two-button row; the selected muezzin is a separate full-width control */}
+      <div className="mt-5 pt-4 border-t border-[#214D3D]/50 space-y-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             onClick={isPlayingAudio ? onStopAudio : onPlayAdhanPreview}
-            className={`flex flex-1 items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-medium transition-all min-w-0 ${
-              isPlayingAudio
-                ? 'bg-[#D4AF37] text-[#07130F] font-bold shadow-md shadow-[#D4AF37]/30'
-                : 'bg-[#15382B] text-[#E5C358] hover:bg-[#1C473A] border border-[#2A5D4B]'
+            className={`min-w-0 min-h-12 flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs sm:text-sm font-semibold transition-all ${
+              isPlayingAudio ? 'bg-[#D4AF37] text-[#07130F] shadow-md shadow-[#D4AF37]/20' : 'bg-[#15382B] text-[#E5C358] border border-[#2A5D4B]'
             }`}
             aria-label={isPlayingAudio ? 'إيقاف صوت الأذان' : 'الاستماع لصوت الأذان'}
           >
-            {isPlayingAudio ? (
-              <>
-                <VolumeX className="w-4 h-4 animate-pulse shrink-0" />
-                <span>إيقاف الأذان</span>
-              </>
-            ) : (
-              <>
-                <Volume2 className="w-4 h-4 shrink-0" />
-                <span>سماع الأذان</span>
-              </>
-            )}
+            {isPlayingAudio ? <VolumeX className="w-4 h-4 shrink-0" /> : <Volume2 className="w-4 h-4 shrink-0" />}
+            <span className="truncate">{isPlayingAudio ? 'إيقاف الأذان' : 'سماع الأذان'}</span>
           </button>
 
-          {/* Active Muezzin Name Chip (Click to change) */}
-          {activeMuezzinName && (
-            <button
-              onClick={onOpenAdhanSelector}
-              className="px-2.5 py-2 rounded-xl bg-[#091A13] border border-[#214D3D] hover:border-[#D4AF37]/50 text-[11px] text-[#D9CCA7] whitespace-normal break-words max-w-full transition-colors"
-              title={`المؤذن الحالي: ${activeMuezzinName} (انقر للتغيير)`}
-            >
-              {activeMuezzinName}
-            </button>
-          )}
+          <button
+            onClick={onToggleAlarm}
+            className={`min-w-0 min-h-12 flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs sm:text-sm font-semibold transition-all ${
+              isPrayerAlarmActive ? 'bg-[#15382B] text-emerald-400 border border-emerald-500/30' : 'bg-[#0E2017] text-[#D9CCA7]/70 border border-[#214D3D]'
+            }`}
+            aria-label={isPrayerAlarmActive ? 'التنبيه مفعّل لهذه الصلاة' : 'التنبيه ملغى لهذه الصلاة'}
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span className="truncate">{isPrayerAlarmActive ? 'التنبيه مفعّل' : 'تنبيه صامت'}</span>
+          </button>
         </div>
 
-        {/* Individual Alarm Toggle */}
-        <button
-          onClick={onToggleAlarm}
-          className={`col-span-1 justify-self-stretch justify-center flex items-center gap-1.5 px-2 py-2 rounded-xl font-medium transition-all ${
-            isPrayerAlarmActive
-              ? 'bg-[#15382B] text-emerald-400 border border-emerald-500/30'
-              : 'bg-[#0E2017] text-[#D9CCA7]/60 border border-[#214D3D]'
-          }`}
-          aria-label={isPrayerAlarmActive ? 'التنبيه مفعّل لهذه الصلاة' : 'التنبيه ملغى لهذه الصلاة'}
-        >
-          <CheckCircle2 className={`w-3.5 h-3.5 ${isPrayerAlarmActive ? 'text-emerald-400' : 'text-[#D9CCA7]/40'}`} />
-          <span>{isPrayerAlarmActive ? 'التنبيه مفعّل' : 'تنبيه صامت'}</span>
-        </button>
+        {activeMuezzinName && (
+          <button
+            onClick={onOpenAdhanSelector}
+            className="w-full min-h-10 flex items-center justify-center gap-2 rounded-xl px-3 py-2 bg-[#091A13] border border-[#214D3D] text-xs text-[#D9CCA7] transition-colors hover:border-[#D4AF37]/50"
+            title={`المؤذن الحالي: ${activeMuezzinName} (انقر للتغيير)`}
+          >
+            <span className="text-[#D4AF37]">المؤذن:</span>
+            <span className="font-semibold">{activeMuezzinName}</span>
+          </button>
+        )}
       </div>
     </div>
   );
