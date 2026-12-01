@@ -85,19 +85,19 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
         <div className="text-[#D9CCA7]/80 text-[11px]">{gregorianDateString}</div>
       </div>
 
-      {/* Balanced prayer information and live clock */}
-      <div className="grid grid-cols-1 min-[480px]:grid-cols-[minmax(0,1fr)_9rem] items-center gap-4 min-[480px]:gap-5">
+      {/* Fixed side-by-side layout: next prayer opposite the live clock */}
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem] sm:grid-cols-[minmax(0,1fr)_9rem] items-center gap-2.5 sm:gap-5">
         <div className="min-w-0 flex flex-col items-start text-right">
           <div className="flex items-center gap-2 mb-2">
             <span className="text-xs tracking-wide text-[#D9CCA7]/90 font-medium">الصلاة القادمة</span>
             <span className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold leading-tight text-[#FAF8F5] mb-2">{nextPrayer.nameAr}</h2>
+          <h2 className="text-2xl sm:text-4xl font-extrabold leading-tight text-[#FAF8F5] mb-2">{nextPrayer.nameAr}</h2>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-4">
-            <span className="text-2xl sm:text-3xl font-bold text-[#E5C358]">{renderFormattedTime(nextPrayer.timeFormatted, true)}</span>
+            <span className="text-xl sm:text-3xl font-bold text-[#E5C358]">{renderFormattedTime(nextPrayer.timeFormatted, true)}</span>
             <span className="text-xs text-[#D9CCA7]/75">(الإقامة {renderFormattedTime(nextPrayer.iqamaFormatted, false)})</span>
           </div>
-          <div className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#081812]/80 border border-[#235342] px-3 py-2">
+          <div className="max-w-full flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-xl bg-[#081812]/80 border border-[#235342] px-2 py-2">
             <Clock className="w-4 h-4 text-[#D4AF37] shrink-0" />
             <span className="text-xs text-[#D9CCA7]/80">متبقي</span>
             <span className="font-mono text-sm font-bold text-emerald-400 tabular-nums" dir="ltr">{countdown.text}</span>
@@ -105,20 +105,20 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
         </div>
 
         <div className="relative flex items-center justify-center justify-self-center">
-          <svg className="w-32 h-32 sm:w-36 sm:h-36 -rotate-90" viewBox="0 0 160 160" aria-hidden="true">
+          <svg className="w-28 h-28 sm:w-36 sm:h-36 -rotate-90" viewBox="0 0 160 160" aria-hidden="true">
             <circle cx="80" cy="80" r={radius} className="stroke-[#183D2F]" strokeWidth="7" fill="transparent" />
             <circle cx="80" cy="80" r={radius} className="stroke-[#D4AF37] transition-all duration-1000 ease-out" strokeWidth="7" strokeDasharray={circumference} strokeDashoffset={strokeDashoffset} strokeLinecap="round" fill="transparent" />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="text-[11px] text-[#D9CCA7]/70">الوقت الآن</span>
-            <span className="text-lg sm:text-xl font-bold font-mono text-[#FAF8F5] tabular-nums tracking-tight" dir="ltr">{timeString}</span>
+            <span className="text-sm sm:text-xl font-bold font-mono text-[#FAF8F5] tabular-nums tracking-tight" dir="ltr">{timeString}</span>
             <span className="text-[11px] text-[#E5C358]">{Math.round(progressRatio * 100)}% انقضى</span>
           </div>
         </div>
       </div>
 
       {/* Consistent two-button row; the selected muezzin is a separate full-width control */}
-      <div className="mt-5 pt-4 border-t border-[#214D3D]/50 space-y-2.5">
+      <div className="mt-4 pt-4 border-t border-[#214D3D]/50 space-y-2.5">
         <div className="grid grid-cols-2 gap-2.5">
           <button
             onClick={isPlayingAudio ? onStopAudio : onPlayAdhanPreview}
