@@ -218,8 +218,8 @@ export const AndroidWidgetView: React.FC<AndroidWidgetViewProps> = ({
             {/* Central Content Inside the Square */}
             <div className="relative z-10 flex flex-col items-center justify-center text-center p-2 sm:p-3 leading-snug w-full min-w-0 max-w-full break-words">
               {/* Prayer Name */}
-              <span className="text-[11px] text-[#D9CCA7]/80 font-medium">الصلاة القادمة</span>
-              <h4 className="text-xl sm:text-2xl font-extrabold text-[#FAF8F5] my-0.5 tracking-tight font-serif max-w-full break-words">
+              <span className="text-xs text-[#D9CCA7]/80 font-medium">الصلاة القادمة</span>
+              <h4 className="text-lg sm:text-2xl font-extrabold text-[#FAF8F5] my-0.5 tracking-tight font-serif max-w-full break-words">
                 {nextPrayer.nameAr}
               </h4>
 
@@ -234,7 +234,7 @@ export const AndroidWidgetView: React.FC<AndroidWidgetViewProps> = ({
               </div>
 
               {/* Hijri Date */}
-              <span className="text-[10px] text-[#D9CCA7]/60 mt-1.5 truncate max-w-[130px]">
+              <span className="text-xs text-[#D9CCA7]/60 mt-1.5 whitespace-normal break-words max-w-full">
                 {hijriDate.day} {hijriDate.monthNameAr} {hijriDate.year} هـ
               </span>
             </div>
