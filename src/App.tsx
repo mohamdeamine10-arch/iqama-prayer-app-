@@ -1354,6 +1354,7 @@ export default function App() {
           <div className="px-3 sm:px-4 py-3 sm:py-4 space-y-3 sm:space-y-4 animate-in fade-in duration-200">
             {/* Hero Next Prayer Card with Countdown & Progress Ring */}
             <NextPrayerCard
+              cityName={customCoordsName || currentCity.nameAr}
               currentTime={currentTime}
               hijriDate={hijriDate}
               gregorianDateString={gregorianDate.formatted}
