@@ -65,25 +65,6 @@ npx cap open android`;
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
-          {/* Direct Download Project ZIP for GitHub */}
-          <a
-            href="/iqama-prayer-app.zip"
-            download="iqama-prayer-app.zip"
-            className="p-3.5 rounded-2xl bg-gradient-to-r from-[#173D2E] to-[#0E261D] border border-[#D4AF37] flex items-center justify-between cursor-pointer hover:brightness-110 transition-all shadow-lg"
-          >
-            <div>
-              <span className="text-xs font-extrabold text-[#E5C358] block">
-                📦 تحميل المشروع كاملاً بصيغة ZIP (جاهز لـ GitHub)
-              </span>
-              <span className="text-[11px] text-[#FAF8F5]/80 mt-0.5 block">
-                يحتوي على كافة ملفات الكود المصدري والأصوات والإعدادات
-              </span>
-            </div>
-            <span className="px-3.5 py-2 rounded-xl bg-[#D4AF37] text-[#07130F] font-extrabold text-xs shrink-0">
-              تحميل ZIP ↓
-            </span>
-          </a>
-
           {/* Important Technical Honesty Note */}
           <div className="p-3.5 rounded-2xl bg-[#14261D] border border-amber-500/40 text-amber-200">
             <div className="flex items-center gap-1.5 font-bold mb-1 text-amber-300">
