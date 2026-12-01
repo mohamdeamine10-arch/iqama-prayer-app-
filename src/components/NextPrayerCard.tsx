@@ -104,7 +104,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col items-end text-right" dir="rtl">
+        <div className="flex w-full min-w-0 flex-col items-start text-right" dir="rtl">
           <span className="mb-2 text-[clamp(0.85rem,3.5vw,1.25rem)] font-semibold text-[#E8DDBD]">
             الصلاة القادمة
           </span>
