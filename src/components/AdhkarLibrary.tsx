@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { getAdhkarByCategory } from '../data/adhkarData';
 import { BookOpen, Sun, Moon, Heart, RotateCcw, X } from 'lucide-react';
 import { triggerHaptic } from '../utils/audioNotification';
-import { SmartTasbihModal } from './SmartTasbihModal';
 
 type DoorId = 'morning' | 'evening' | 'after_prayer' | 'sleep' | 'wake' | 'mosque' | 'home' | 'travel';
 type Item = { id: string; title: string; text: string; count: number; source: string; note?: string };
@@ -51,7 +50,6 @@ const readStored = <T,>(key: string, fallback: T): T => {
 export const AdhkarLibrary: React.FC = () => {
   const [doorId, setDoorId] = useState<DoorId>('morning');
   const [isOpen, setIsOpen] = useState(false);
-  const [isTasbihOpen, setIsTasbihOpen] = useState(false);
   React.useEffect(() => {
     const handleBack = (event: Event) => {
       if (!isOpen) return;
@@ -89,7 +87,6 @@ export const AdhkarLibrary: React.FC = () => {
     <div className="flex items-center justify-between gap-2 mb-3">
       <div className="flex items-center gap-2"><BookOpen className="w-5 h-5 text-[#D4AF37]"/><div><h3 className="text-sm font-bold text-[#FAF8F5]">حصن المسلم</h3><p className="text-[11px] text-[#D9CCA7]/75">أبواب الأذكار مع المصادر والعداد والمفضلة</p></div></div>
       <div className="flex items-center gap-2">
-        <button onClick={() => setIsTasbihOpen(true)} className="px-3 py-2 rounded-xl bg-[#143327] border border-[#D4AF37]/50 text-[#E5C358] text-xs font-bold flex items-center gap-1.5"><span aria-hidden="true">📿</span> المسبحة</button>
         <button onClick={() => { setFavoritesOnly(true); setIsOpen(true); }} className="px-3 py-2 rounded-xl border border-[#D4AF37]/40 text-[#E5C358] text-xs flex items-center gap-1"><Heart className="w-3.5 h-3.5"/> المفضلة</button>
       </div>
     </div>
