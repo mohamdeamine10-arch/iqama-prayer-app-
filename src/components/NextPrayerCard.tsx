@@ -162,7 +162,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
 
       {/* Bottom Action Ribbon */}
       <div className="mt-3 pt-3 border-t border-[#214D3D]/50 grid grid-cols-2 gap-2 text-xs">
-        <div className="col-span-2 flex flex-wrap items-center justify-center gap-2 min-w-0 max-w-full">
+        <div className="col-span-1 flex flex-wrap items-center justify-center gap-1.5 min-w-0 max-w-full">
           {/* Sound Preview Button */}
           <button
             onClick={isPlayingAudio ? onStopAudio : onPlayAdhanPreview}
@@ -201,7 +201,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
         {/* Individual Alarm Toggle */}
         <button
           onClick={onToggleAlarm}
-          className={`col-span-2 justify-self-center flex items-center gap-1.5 px-4 py-2 rounded-xl font-medium transition-all ${
+          className={`col-span-1 justify-self-stretch justify-center flex items-center gap-1.5 px-2 py-2 rounded-xl font-medium transition-all ${
             isPrayerAlarmActive
               ? 'bg-[#15382B] text-emerald-400 border border-emerald-500/30'
               : 'bg-[#0E2017] text-[#D9CCA7]/60 border border-[#214D3D]'
