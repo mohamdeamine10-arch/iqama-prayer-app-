@@ -74,9 +74,9 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
       </div>
 
       {/* The live clock stays on the left and the next prayer stays opposite it. */}
-      <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-center gap-1 py-5 sm:gap-4 sm:py-7" dir="ltr">
+      <div className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-center gap-1 py-5 sm:gap-4 sm:py-7" dir="ltr">
         <div className="flex min-w-0 items-center justify-center">
-          <div className="relative aspect-square w-full max-w-[22rem]">
+          <div className="relative aspect-square w-full max-w-[25.3rem]">
             <svg className="h-full w-full -rotate-90" viewBox="0 0 240 240" aria-hidden="true">
               <circle cx="120" cy="120" r={radius} fill="none" stroke="#194B37" strokeWidth="9" />
               <circle
@@ -93,11 +93,11 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center px-1 text-center" dir="rtl">
-              <span className="mb-2 text-[clamp(1rem,4vw,1.5rem)] font-bold text-[#E8DDBD]">الوقت الآن</span>
-              <span className="whitespace-nowrap font-mono text-[clamp(1.7rem,7vw,3.1rem)] font-semibold leading-none tracking-tight text-white tabular-nums" dir="ltr">
+              <span className="mb-2 text-[clamp(1.15rem,4.6vw,1.725rem)] font-bold text-[#E8DDBD]">الوقت الآن</span>
+              <span className="whitespace-nowrap font-mono text-[clamp(1.955rem,8.05vw,3.565rem)] font-semibold leading-none tracking-tight text-white tabular-nums" dir="ltr">
                 {timeString}
               </span>
-              <span className="mt-3 text-[clamp(0.9rem,3.7vw,1.3rem)] font-bold text-[#E5BD35]">
+              <span className="mt-3 text-[clamp(1.035rem,4.25vw,1.495rem)] font-bold text-[#E5BD35]">
                 انقضى {Math.round(safeProgress * 100)}%
               </span>
             </div>
