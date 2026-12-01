@@ -93,11 +93,11 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center px-1 text-center" dir="rtl">
-              <span className="mb-2 text-[clamp(0.85rem,3.5vw,1.3rem)] font-bold text-[#E8DDBD]">الوقت الآن</span>
-              <span className="whitespace-nowrap font-mono text-[clamp(1.45rem,6.2vw,2.65rem)] font-semibold leading-none tracking-tight text-white tabular-nums" dir="ltr">
+              <span className="mb-2 text-[clamp(1rem,4vw,1.5rem)] font-bold text-[#E8DDBD]">الوقت الآن</span>
+              <span className="whitespace-nowrap font-mono text-[clamp(1.7rem,7vw,3.1rem)] font-semibold leading-none tracking-tight text-white tabular-nums" dir="ltr">
                 {timeString}
               </span>
-              <span className="mt-3 text-[clamp(0.78rem,3.1vw,1.1rem)] font-bold text-[#E5BD35]">
+              <span className="mt-3 text-[clamp(0.9rem,3.7vw,1.3rem)] font-bold text-[#E5BD35]">
                 انقضى {Math.round(safeProgress * 100)}%
               </span>
             </div>
