@@ -1,7 +1,7 @@
-# Release trigger: [publish-v1.0.22-test]
+# Release trigger: [publish-v1.0.23-test]
 # Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
-# Release trigger marker: v1.0.22-test — universal geofence/audio diagnostics
+# Release trigger marker: v1.0.23-test — universal geofence/audio diagnostics
 name: Build Android APK
 
 on:
@@ -1934,9 +1934,9 @@ jobs:
           set -euo pipefail
           test -s iqama-prayer-app.apk
           APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
-          RELEASE_NOTES="نسخة اختبارية تتضمن تحسين استئناف الاستماع للقرآن من موضع التوقف مع حفظ القارئ والسورة والموضع الصوتي، إضافة إلى إصلاحات سابقة. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
-          if gh release view v1.0.22-test >/dev/null 2>&1; then
-            echo "Release v1.0.22-test already exists; refusing to overwrite it."
+          RELEASE_NOTES="نسخة اختبارية تتضمن تحسينات تكيف الخطوط والتخطيطات في شاشات التطبيق والودجة مع أحجام خطوط Android المختلفة. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
+          if gh release view v1.0.23-test >/dev/null 2>&1; then
+            echo "Release v1.0.23-test already exists; refusing to overwrite it."
             exit 1
           fi
-          gh release create v1.0.22-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.22-test" --notes "$RELEASE_NOTES"
+          gh release create v1.0.23-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.23-test" --notes "$RELEASE_NOTES"
