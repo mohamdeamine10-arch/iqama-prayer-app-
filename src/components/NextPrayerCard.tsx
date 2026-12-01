@@ -108,7 +108,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
           <span className="mb-2 text-[clamp(0.85rem,3.5vw,1.25rem)] font-semibold text-[#E8DDBD]">
             الصلاة القادمة
           </span>
-          <h2 className="mb-3 max-w-full text-[clamp(2rem,8.5vw,3.8rem)] font-extrabold leading-[1.15] text-white">
+          <h2 className="mb-3 max-w-full whitespace-nowrap text-[clamp(1.5rem,5.8vw,2.5rem)] font-extrabold leading-[1.15] text-white">
             {nextPrayer.nameAr}
           </h2>
           <div className="mb-3 text-[clamp(2rem,8.3vw,3.8rem)] font-bold leading-none text-[#E9C34D]">
