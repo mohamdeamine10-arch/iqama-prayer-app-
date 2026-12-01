@@ -65,7 +65,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-[#122F24] via-[#0E261D] to-[#0A1B14] border border-[#D4AF37]/25 p-5 shadow-xl shadow-black/50 text-[#FAF8F5]">
+    <div className="relative rounded-3xl bg-gradient-to-b from-[#122F24] via-[#0E261D] to-[#0A1B14] border border-[#D4AF37]/25 p-5 shadow-xl shadow-black/50 text-[#FAF8F5]">
       {/* Subtle Islamic geometric background watermark decoration */}
       <div
         className="absolute -top-12 -left-12 w-48 h-48 opacity-5 pointer-events-none rounded-full border-[12px] border-[#D4AF37]"
@@ -77,7 +77,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
       />
 
       {/* Date Header Strip */}
-      <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#214D3D]/50 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-3 mb-4 border-b border-[#214D3D]/50 text-xs">
         <div className="flex items-center gap-1.5 text-[#E5C358] font-semibold">
           <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
           <span>{hijriDate.formatted}</span>
@@ -104,7 +104,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
             <span className="text-2xl font-bold text-[#E5C358]">
               {renderFormattedTime(nextPrayer.timeFormatted, true)}
             </span>
-            <span className="text-xs text-[#D9CCA7]/70 whitespace-nowrap">
+            <span className="text-xs text-[#D9CCA7]/70 whitespace-normal">
               (الإقامة {renderFormattedTime(nextPrayer.iqamaFormatted, false)})
             </span>
           </div>
@@ -190,7 +190,7 @@ export const NextPrayerCard: React.FC<NextPrayerCardProps> = ({
           {activeMuezzinName && (
             <button
               onClick={onOpenAdhanSelector}
-              className="px-2.5 py-1.5 rounded-xl bg-[#091A13] border border-[#214D3D] hover:border-[#D4AF37]/50 text-[11px] text-[#D9CCA7] truncate max-w-[140px] transition-colors"
+              className="px-2.5 py-1.5 rounded-xl bg-[#091A13] border border-[#214D3D] hover:border-[#D4AF37]/50 text-[11px] text-[#D9CCA7] whitespace-normal break-words max-w-full transition-colors"
               title={`المؤذن الحالي: ${activeMuezzinName} (انقر للتغيير)`}
             >
               {activeMuezzinName}
