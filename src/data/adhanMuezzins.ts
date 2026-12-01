@@ -13,18 +13,6 @@ export interface MuezzinItem {
 export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
   // Page 1
   {
-    id: 'makkah_haram',
-    nameAr: 'المسجد الحرام بمكة',
-    subTitle: 'مكة المكرمة - الحرم المكي الشريف',
-    audioPath: '/audio/makkah.mp3',
-  },
-  {
-    id: 'madinah_haram',
-    nameAr: 'المسجد النبوي',
-    subTitle: 'المدينة المنورة - الحرم النبوي الشريف',
-    audioPath: '/audio/madinah.mp3',
-  },
-  {
     id: 'surayhi_fajr',
     nameAr: 'أذان الفجر - الشيخ عبدالمجيد السريحي - المدينة المنورة',
     subTitle: 'من أجمل الأذانات من أرض المدينة - فجر السبت 6-8-1434هـ',
@@ -42,18 +30,6 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     nameAr: 'المسجد الأقصى',
     subTitle: 'القدس الشريف - الشيخ ناجي قزاز',
     audioPath: '/audio/aqsa.mp3',
-  },
-  {
-    id: 'abdulbasit',
-    nameAr: 'عبد الباسط عبد الصمد',
-    subTitle: 'الشيخ عبد الباسط محمد عبد الصمد - مصر',
-    audioPath: '/audio/abdulbasit.mp3',
-  },
-  {
-    id: 'minshawi',
-    nameAr: 'محمد صديق المنشاوي',
-    subTitle: 'الشيخ محمد صديق المنشاوي - مصر',
-    audioPath: '/audio/minshawi.mp3',
   },
   {
     id: 'alafasy',
@@ -74,19 +50,6 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     nameAr: 'عمر القزابري',
     subTitle: 'الشيخ عمر القزابري - مسجد الحسن الثاني بالدار البيضاء',
     audioPath: '/audio/qazabri.mp3',
-  },
-  {
-    id: 'qazabri_fajr',
-    nameAr: 'عمر القزابري (فجر)',
-    subTitle: 'أذان الفجر - الشيخ عمر القزابري',
-    audioPath: '/audio/qazabri.mp3',
-    isFajr: true,
-  },
-  {
-    id: 'marrouch',
-    nameAr: 'كمال محمد المروش',
-    subTitle: 'الشيخ كمال محمد المروش - المغرب',
-    audioPath: '/audio/marrouch.mp3',
   },
 
   // Page 2
@@ -143,31 +106,6 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     nameAr: 'محمود خليل الحصري',
     subTitle: 'الشيخ محمود خليل الحصري - أذان القاهرة',
     audioPath: '/audio/hussary.mp3',
-  },
-  {
-    id: 'shuaisha',
-    nameAr: 'أبو العينين شعيشع',
-    subTitle: 'الشيخ أبو العينين شعيشع - القاهرة، مصر',
-    audioPath: '/audio/shuaisha.mp3',
-  },
-  {
-    id: 'naina',
-    nameAr: 'أحمد نعينع',
-    subTitle: 'الشيخ أحمد نعينع - مصر',
-    audioPath: '/audio/naina.mp3',
-  },
-  {
-    id: 'naina_fajr',
-    nameAr: 'أحمد نعينع (فجر)',
-    subTitle: 'الشيخ أحمد نعينع - التسجيل الثاني (القاهرة)',
-    audioPath: '/audio/naina_fajr.mp3',
-    isFajr: true,
-  },
-  {
-    id: 'banna',
-    nameAr: 'محمود علي البنا',
-    subTitle: 'الشيخ محمود علي البنا - القاهرة، مصر',
-    audioPath: '/audio/banna.mp3',
   },
 
   {
@@ -249,6 +187,16 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
 ];
 
 const LEGACY_MUEZZIN_ID_MAP: Record<string, string> = {
+  makkah_haram: 'bukhari',
+  madinah_haram: 'bukhari',
+  abdulbasit: 'bukhari',
+  minshawi: 'bukhari',
+  qazabri_fajr: 'bukhari',
+  marrouch: 'bukhari',
+  shuaisha: 'bukhari',
+  naina: 'bukhari',
+  naina_fajr: 'bukhari',
+  banna: 'bukhari',
   makkah: 'makkah_haram',
   madinah: 'madinah_haram',
   aqsa: 'aqsa_mosque',
