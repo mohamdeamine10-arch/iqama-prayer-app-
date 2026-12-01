@@ -81,10 +81,10 @@ x = x.replace('android:orientation="horizontal">\n                  <TextView\n 
 # prayer labels to wrap and let dense clock fields shrink within their cells
 # on very large accessibility text settings instead of clipping.
 for view_id in ("widget_fajr_name", "widget_dhuhr_name", "widget_asr_name", "widget_maghrib_name", "widget_isha_name"):
-    pattern = r'(<TextView\\s+android:id="@\\+id/' + view_id + r'"[\\s\\S]*?)\\s+android:maxLines="1"'
-    x, _ = re.subn(pattern, r'\\1 android:breakStrategy="simple"', x, count=1)
+    pattern = r'(<TextView\s+android:id="@\+id/' + view_id + r'"[\s\S]*?)\s+android:maxLines="1"'
+    x, _ = re.subn(pattern, r'\1 android:breakStrategy="simple"', x, count=1)
 for view_id in ("widget_clock", "widget_prayer_name", "widget_prayer_time", "widget_countdown"):
-    pattern = r'(<(?:TextClock|TextView|Chronometer)\\s+android:id="@\\+id/' + view_id + r'"[\\s\\S]*?)(\\s*/>)'
+    pattern = r'(<(?:TextClock|TextView|Chronometer)\s+android:id="@\+id/' + view_id + r'"[\s\S]*?)(\s*/>)'
     def add_auto_size(match):
         attrs = match.group(1)
         if "android:autoSizeTextType" in attrs:
