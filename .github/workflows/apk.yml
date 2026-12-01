@@ -1,7 +1,7 @@
-# Release trigger: [publish-v1.0.21-test]
+# Release trigger: [publish-v1.0.22-test]
 # Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
-# Release trigger marker: v1.0.21-test — universal geofence/audio diagnostics
+# Release trigger marker: v1.0.22-test — universal geofence/audio diagnostics
 name: Build Android APK
 
 on:
@@ -1927,7 +1927,7 @@ jobs:
         continue-on-error: true
 
       - name: Publish APK to GitHub Releases
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-v1.0.21-test]'))
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/adhan-volume-mosque-gps' && contains(github.event.head_commit.message, '[publish-latest-apk]'))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -1935,8 +1935,8 @@ jobs:
           test -s iqama-prayer-app.apk
           APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
           RELEASE_NOTES="نسخة اختبارية تتضمن تحسين استئناف الاستماع للقرآن من موضع التوقف مع حفظ القارئ والسورة والموضع الصوتي، إضافة إلى إصلاحات سابقة. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
-          if gh release view v1.0.21-test >/dev/null 2>&1; then
-            echo "Release v1.0.21-test already exists; refusing to overwrite it."
+          if gh release view v1.0.22-test >/dev/null 2>&1; then
+            echo "Release v1.0.22-test already exists; refusing to overwrite it."
             exit 1
           fi
-          gh release create v1.0.21-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.21-test" --notes "$RELEASE_NOTES"
+          gh release create v1.0.22-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.22-test" --notes "$RELEASE_NOTES"
