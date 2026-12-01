@@ -29,7 +29,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   adhkarMorningReminderOffset: 10,
   adhkarEveningReminderOffset: 10,
   sunriseReminderOffset: 0,
-  adhanSound: 'makkah_haram',
+  adhanSound: 'bukhari',
   vibrate: true,
   silentInPrayer: true,
   prayerAlarmToggles: {
