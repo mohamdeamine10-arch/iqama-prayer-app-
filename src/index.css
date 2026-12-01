@@ -111,3 +111,78 @@ html {
   #root .text-2xl { font-size: 1.3rem; line-height: 1.4; }
   #root .text-xl { font-size: 1.15rem; line-height: 1.4; }
 }
+
+
+/* App-wide adaptive typography and layout: allow Android font scaling to
+   increase content height instead of clipping or forcing fixed rows. */
+html, body {
+  min-height: 100%;
+  width: 100%;
+  overflow-x: clip;
+}
+
+#root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+#root :where(main, section, article, header, nav, button, a, label, p, h1, h2, h3, h4, span, strong, small) {
+  min-width: 0;
+}
+
+#root :where(p, h1, h2, h3, h4, label, button, a, span) {
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: auto;
+}
+
+#root button,
+#root [role="button"] {
+  min-height: 2.75rem;
+  height: auto;
+  white-space: normal;
+  text-align: center;
+}
+
+#root :where(.tabular-nums, .font-mono) {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  #root main > :where(div) {
+    min-width: 0;
+  }
+  #root main .rounded-3xl,
+  #root main .rounded-2xl {
+    max-width: 100%;
+  }
+  #root main .flex-wrap {
+    row-gap: 0.65rem;
+  }
+  #root main .grid {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  #root main > div {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+  #root .text-3xl { font-size: 1.45rem; line-height: 1.35; }
+  #root .text-2xl { font-size: 1.2rem; line-height: 1.4; }
+  #root .text-xl { font-size: 1.08rem; line-height: 1.4; }
+}
+
+/* Large accessibility text: navigation grows vertically and labels may wrap. */
+@media (min-resolution: 1dppx) {
+  #root nav [aria-current="page"] span,
+  #root nav button span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    text-align: center;
+  }
+}
