@@ -1351,7 +1351,7 @@ export default function App() {
       <main className="flex-1 pb-24 max-w-md w-full mx-auto">
         {/* TAB 1: HOME SCREEN (الرئيسية) */}
         {activeTab === 'home' && (
-          <div className="px-4 py-4 space-y-4 animate-in fade-in duration-200">
+          <div className="px-3 sm:px-4 py-3 sm:py-4 space-y-3 sm:space-y-4 animate-in fade-in duration-200">
             {/* Hero Next Prayer Card with Countdown & Progress Ring */}
             <NextPrayerCard
               currentTime={currentTime}
