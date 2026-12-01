@@ -24,7 +24,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#07130F]/95 backdrop-blur-lg border-t border-[#1A382C] pb-safe">
-      <div className="max-w-md mx-auto grid grid-cols-4 h-16 items-center px-2">
+      <div className="max-w-md mx-auto grid grid-cols-4 min-h-16 h-auto items-stretch px-1 py-1 gap-0.5">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -33,7 +33,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
             <button
               key={tab.id}
               onClick={() => handleTabClick(tab.id)}
-              className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-all active:scale-95 ${
+              className={`flex min-w-0 flex-col items-center justify-center min-h-[48px] h-auto px-0.5 py-1 gap-0.5 transition-all active:scale-95 ${
                 isActive
                   ? 'text-[#D4AF37]'
                   : 'text-[#D9CCA7]/60 hover:text-[#FAF8F5]'
@@ -49,7 +49,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onChangeTab }) 
                 <Icon className="w-5 h-5" />
               </div>
               <span
-                className={`text-[11px] mt-0.5 tracking-tight ${
+                className={`text-[11px] leading-tight text-center whitespace-normal break-words mt-0.5 tracking-tight ${
                   isActive ? 'font-bold text-[#E5C358]' : 'font-medium'
                 }`}
               >
