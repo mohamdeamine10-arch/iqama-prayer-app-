@@ -608,12 +608,12 @@ export const QuranView: React.FC = () => {
 
               <button
                 onClick={() => setFontSize((size) => size >= 34 ? 18 : size + 2)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF37]/30 px-2 py-1 text-xs text-[#D9CCA7]"
+                className="inline-flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap rounded-lg border border-[#D4AF37]/30 px-2 py-1 text-xs text-[#D9CCA7]"
                 title="تكبير حجم خط المصحف"
                 aria-label={`حجم الخط الحالي ${fontSize} بكسل، اضغط للتكبير`}
               >
                 <Type className="w-4 h-4" />
-                <span>{fontSize}</span>
+                <span className="whitespace-nowrap tabular-nums">{fontSize}</span>
               </button>
             </div>
           </div>
@@ -627,11 +627,11 @@ export const QuranView: React.FC = () => {
                 onClick={() => setReaderThemeId(theme.id)}
                 aria-pressed={readerTheme.id === theme.id}
                 aria-label={`خلفية ${theme.name}`}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${readerTheme.id === theme.id ? 'border-[#D4AF37] ring-1 ring-[#D4AF37]' : 'border-[#496052]'}`}
+                title={theme.name}
+                className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition-transform ${readerTheme.id === theme.id ? 'border-[#D4AF37] ring-2 ring-[#D4AF37]/40 scale-105' : 'border-[#496052]'}`}
+                style={{ backgroundColor: theme.background }}
               >
-                <span className="h-4 w-4 rounded-full border border-black/20" style={{ backgroundColor: theme.background }} />
-                <span className="text-[#FAF8F5]">{theme.name}</span>
-                {readerTheme.id === theme.id && <Check className="h-3 w-3 text-[#E5C358]" />}
+                {readerTheme.id === theme.id && <Check className="h-4 w-4 text-[#D4AF37] drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]" />}
               </button>
             ))}
           </div>
