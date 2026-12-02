@@ -596,6 +596,8 @@ jobs:
 
                   if (getBridge() != null && getBridge().getWebView() != null) {
                       WebView webView = getBridge().getWebView();
+                      // Keep all WebView text at the app's designed scale, independent of Android font size.
+                      webView.getSettings().setTextZoom(100);
                       webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
                       webView.addJavascriptInterface(new IqamaNativeBridge(this), "AndroidNative");
                   }
