@@ -10,7 +10,6 @@ import { MosquesAndQiblaView } from './components/MosquesAndQiblaView';
 import { SettingsView } from './components/SettingsView';
 import { CitySelectorModal } from './components/CitySelectorModal';
 import { MonthlyCalendarModal } from './components/MonthlyCalendarModal';
-import { AndroidApkModal } from './components/AndroidApkModal';
 import { AndroidWidgetView } from './components/AndroidWidgetView';
 import { AdhanSelectorModal } from './components/AdhanSelectorModal';
 import { AdhkarLibrary } from './components/AdhkarLibrary';
@@ -101,7 +100,6 @@ export default function App() {
   // Modals
   const [isCityModalOpen, setIsCityModalOpen] = useState(false);
   const [isMonthlyCalendarOpen, setIsMonthlyCalendarOpen] = useState(false);
-  const [isApkModalOpen, setIsApkModalOpen] = useState(false);
   const [isAdhanModalOpen, setIsAdhanModalOpen] = useState(false);
   useEffect(() => {
     (window as any).__iqamaPrayerModalOpen = isAdhanModalOpen;
@@ -1265,7 +1263,6 @@ export default function App() {
         useGps={preferences.useGps}
         onOpenCitySelector={() => setIsCityModalOpen(true)}
         onOpenMonthlyCalendar={() => setIsMonthlyCalendarOpen(true)}
-        onOpenApkModal={() => setIsApkModalOpen(true)}
         isMuted={preferences.adhanSound === 'silent'}
         onToggleMute={handleToggleGlobalMute}
       />
@@ -1432,7 +1429,6 @@ export default function App() {
             preferences={preferences}
             onUpdatePreferences={setPreferences}
             onOpenCitySelector={() => setIsCityModalOpen(true)}
-            onOpenApkModal={() => setIsApkModalOpen(true)}
             onOpenAdhanModal={(prayerId) => {
               setAdhanModalPrayerId(prayerId || null);
               setIsAdhanModalOpen(true);
@@ -1481,12 +1477,6 @@ export default function App() {
         asrMethod={preferences.asrMethod}
         hijriOffset={preferences.hijriOffset}
         timeFormat={preferences.timeFormat}
-      />
-
-      {/* 6. Android APK Packaging Modal */}
-      <AndroidApkModal
-        isOpen={isApkModalOpen}
-        onClose={() => setIsApkModalOpen(false)}
       />
     </div>
   );
