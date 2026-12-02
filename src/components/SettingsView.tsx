@@ -355,7 +355,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Vibration and Notification */}
-        <div className="pt-2 border-t border-[#17382B]/60 flex items-center justify-between">
+        <div className="pt-2 border-t border-[#17382B]/60 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[#FAF8F5]">
             <Vibrate className="w-4 h-4 text-[#D4AF37]" />
             <span>الاهتزاز والتفاعل اللمسي (Haptic)</span>
@@ -495,10 +495,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             return (
               <div
                 key={item.id}
-                className="p-2.5 rounded-xl bg-[#081812] border border-[#173B2E] flex items-center justify-between"
+                className="min-w-0 p-2.5 rounded-xl bg-[#081812] border border-[#173B2E] flex items-center justify-between gap-1"
               >
-                <span className="font-bold text-[#FAF8F5]">{item.label}</span>
-                <div className="flex items-center gap-1.5">
+                <span className="shrink-0 whitespace-nowrap text-[11px] font-bold text-[#FAF8F5]">{item.label}</span>
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     onClick={() => updateIqamaOffset(prayerId, currentOffset - 5)}
                     className="w-6 h-6 rounded bg-[#143327] text-white flex items-center justify-center font-bold active:scale-90"
@@ -548,11 +548,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         <div className="pt-2 border-t border-[#17382B]/60 flex items-center justify-between">
-          <span className="text-[#FAF8F5]">تنسيق عرض الساعة:</span>
-          <div className="flex items-center gap-2">
+          <span className="shrink-0 whitespace-nowrap text-[13px] text-[#FAF8F5]">تنسيق عرض الساعة:</span>
+          <div className="flex shrink-0 items-center gap-1">
             <button
               onClick={() => onUpdatePreferences({ ...preferences, timeFormat: '12h' })}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+              className={`whitespace-nowrap px-2 py-1 rounded-lg text-[11px] font-medium transition-all ${
                 preferences.timeFormat === '12h'
                   ? 'bg-[#184232] text-[#D4AF37] border border-[#D4AF37]/50 font-bold'
                   : 'bg-[#081812] text-[#D9CCA7]/60'
