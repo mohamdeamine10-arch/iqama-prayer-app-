@@ -33,7 +33,6 @@ interface SettingsViewProps {
   preferences: UserPreferences;
   onUpdatePreferences: (newPrefs: UserPreferences) => void;
   onOpenCitySelector: () => void;
-  onOpenApkModal: () => void;
   onOpenAdhanModal: (prayerId?: PrayerId | null) => void;
   currentCountryName: string;
   recommendedMethodId: string;
@@ -43,7 +42,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   preferences,
   onUpdatePreferences,
   onOpenCitySelector,
-  onOpenApkModal,
   onOpenAdhanModal,
   currentCountryName,
   recommendedMethodId,
@@ -108,27 +106,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="flex items-center justify-between pb-1">
         <h3 className="text-base font-bold text-[#FAF8F5]">إعدادات التطبيق والمواقيت</h3>
         <span className="text-xs text-[#D9CCA7]/60">إقامة v1.2</span>
-      </div>
-
-      {/* APK Packaging Banner */}
-      <div
-        onClick={onOpenApkModal}
-        className="p-3.5 rounded-2xl bg-[#0D221A] border border-[#1F4536] flex items-center justify-between cursor-pointer hover:border-[#D4AF37]/40 transition-all shadow-sm group"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#143327] border border-[#235342] text-[#D9CCA7] flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5 text-[#D4AF37]" />
-          </div>
-          <div>
-            <span className="text-xs font-bold text-[#FAF8F5] block">
-              تغليف التطبيق كملف أندرويد (APK)
-            </span>
-            <span className="text-[11px] text-[#D9CCA7]/80">
-              دليل تشغيل الأذان التلقائي والـ Geofencing بالخلفية
-            </span>
-          </div>
-        </div>
-        <span className="text-xs text-[#D9CCA7]/80 group-hover:text-[#D4AF37]">عرض الدليل ←</span>
       </div>
 
       {/* 2. Calculation Method & Auto-Country Selection */}
