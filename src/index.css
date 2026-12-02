@@ -57,10 +57,11 @@
 .iqama-mosque-map .maplibregl-popup-content { color:#10271E; font-family:'Cairo',sans-serif; direction:rtl; text-align:right; border-radius:10px; }
 
 
-/* Keep Arabic and Latin text readable when Android's system font size is enlarged. */
+/* Keep the designed typography fixed when Android system font scaling changes.
+   Applies to all app screens, including the in-app widget preview. */
 html {
-  -webkit-text-size-adjust: auto;
-  text-size-adjust: auto;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 #root,
