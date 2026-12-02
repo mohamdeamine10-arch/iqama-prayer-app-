@@ -800,18 +800,6 @@ export const MosquesAndQiblaView: React.FC<MosquesAndQiblaViewProps> = ({
             </div>
           </div>
 
-          {/* Android Permissions & Background Geofencing Notice */}
-          <div className="p-3.5 rounded-2xl bg-[#091812] border border-[#1C4233] space-y-1.5 text-xs text-[#D9CCA7]/80">
-            <div className="flex items-center gap-1.5 text-[#E5C358] font-bold">
-              <ShieldAlert className="w-4 h-4 text-[#D4AF37]" />
-              <span>صلاحيات نظام أندرويد والعمل في الخلفية</span>
-            </div>
-            <p className="text-[11px] leading-relaxed text-[#D9CCA7]/70">
-              داخل متصفح الويب، يعمل رصد الموقع أثناء استخدام التطبيق. ولتفعيل ميزة وضع المسجد الصامت في خلفية نظام أندرويد بالكامل أثناء قفل الهاتف:
-              <br />
-              عند تحويل التطبيق لـ APK عبر Capacitor، يتكامل النظام مع خدمة <code>GeofencingClient</code> وصلاحية الوصول لسياسة عدم الإزعاج (<code>ACCESS_NOTIFICATION_POLICY</code>) ليتحول هاتف أندرويد بالكامل لوضع الصامت (Do Not Disturb) عند عبور عتبة المسجد دون الحاجة لفتح الشاشة.
-            </p>
-          </div>
         </div>
       )}
 
