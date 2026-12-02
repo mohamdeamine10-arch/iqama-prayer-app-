@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, CalendarDays, Volume2, VolumeX, LayoutGrid } from 'lucide-react';
+import { MapPin, CalendarDays, Volume2, VolumeX } from 'lucide-react';
 import { City } from '../types';
 import { IqamaLogo } from './IqamaLogo';
 
@@ -9,7 +9,6 @@ interface HeaderProps {
   useGps: boolean;
   onOpenCitySelector: () => void;
   onOpenMonthlyCalendar: () => void;
-  onOpenApkModal: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
 }
@@ -20,7 +19,6 @@ export const Header: React.FC<HeaderProps> = ({
   useGps,
   onOpenCitySelector,
   onOpenMonthlyCalendar,
-  onOpenApkModal,
   isMuted,
   onToggleMute,
 }) => {
@@ -72,16 +70,6 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="فتح جدول مواقيت الشهر الكامل"
           >
             <CalendarDays className="w-4 h-4" />
-          </button>
-
-          {/* Android Widget / APK Modal */}
-          <button
-            onClick={onOpenApkModal}
-            className="w-8 h-8 flex items-center justify-center rounded-xl text-[#D9CCA7] hover:text-[#D4AF37] hover:bg-[#122A21] active:scale-95 transition-all"
-            title="ودجات أندرويد وتغليف APK"
-            aria-label="ودجات أندرويد وتغليف APK"
-          >
-            <LayoutGrid className="w-4 h-4" />
           </button>
         </div>
       </div>
