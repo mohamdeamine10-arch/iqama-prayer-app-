@@ -888,7 +888,7 @@ export const QuranVoiceLocator: React.FC<{
           <h4 className="text-sm font-bold text-[#E5C358]">أين توقفت؟</h4>
           <p className="mt-1 text-[10px] text-[#D9CCA7]/70">استماع يدوي · بحث سياقي في كامل القرآن · قد تتطلب خدمة التعرف الصوتي اتصالاً بالإنترنت</p>
         </div>
-        <span className="rounded-lg bg-[#D4AF37] px-3 py-1 text-xs font-bold text-[#07130F]">5 ث</span>
+        <span dir="rtl" className="inline-flex min-w-max shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#D4AF37] px-3 py-1 text-xs font-bold leading-none text-[#07130F]">5 ث</span>
       </div>
       <div className="flex items-center gap-2">
         <button type="button" data-quran-voice-trigger="true" disabled={isStarting || !isCorpusReady} onClick={isListening ? stopListening : startListening} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold ${isListening ? 'bg-red-500/15 text-red-200 ring-1 ring-red-400/50' : 'bg-[#D4AF37] text-[#07130F]'} ${isStarting ? 'opacity-70' : ''}`}>
