@@ -874,9 +874,7 @@ export default function App() {
             });
           }
           if (prayerMs > nowMs + 2000 && preferences.adhanSound !== 'silent') {
-            const selectedSound = prayerId === 'fajr' && preferences.prayerAdhans?.fajr
-              ? preferences.prayerAdhans.fajr
-              : preferences.adhanSound;
+            const selectedSound = preferences.prayerAdhans?.[prayerId] || preferences.adhanSound;
             const muezzin = findMuezzinById(selectedSound);
             scheduled.push({
               id: idFor(prayerIndex * 2 + 1),
@@ -1149,16 +1147,17 @@ export default function App() {
         ? customAudio?.name || 'ملف صوتي خاص'
         : findMuezzinById(soundId)?.nameAr || '';
 
-    if (adhanModalPrayerId === 'fajr') {
+    if (adhanModalPrayerId) {
+      const prayerNames: Record<PrayerId, string> = { fajr: 'الفجر', sunrise: 'الشروق', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
       setPreferences((prev) => ({
         ...prev,
         prayerAdhans: {
           ...(prev.prayerAdhans || {}),
-          fajr: soundId,
+          [adhanModalPrayerId]: soundId,
         },
         ...(customAudio !== undefined ? { customAdhanAudio: customAudio } : {}),
       }));
-      setToastMessage(`تم حفظ صوت أذان الفجر: ${selectedName}`);
+      setToastMessage(`تم حفظ صوت أذان ${prayerNames[adhanModalPrayerId]}: ${selectedName}`);
     } else {
       setPreferences((prev) => ({
         ...prev,
@@ -1379,6 +1378,11 @@ export default function App() {
               prayers={prayerTimesData.prayers}
               alarms={preferences.prayerAlarmToggles}
               onToggleAlarm={handleToggleAlarm}
+              adhanSounds={preferences.prayerAdhans}
+              onOpenAdhanSelector={(prayer) => {
+                setAdhanModalPrayerId(prayer.id);
+                setIsAdhanModalOpen(true);
+              }}
               onPrayerClick={(prayer) => {
                 if (prayer.isPrayer) {
                   setAdhanModalPrayerId(prayer.id);
@@ -1448,8 +1452,8 @@ export default function App() {
         isOpen={isAdhanModalOpen}
         onClose={() => setIsAdhanModalOpen(false)}
         selectedSoundId={
-          adhanModalPrayerId === 'fajr'
-            ? preferences.prayerAdhans?.fajr || preferences.adhanSound
+          adhanModalPrayerId
+            ? preferences.prayerAdhans?.[adhanModalPrayerId] || preferences.adhanSound
             : preferences.adhanSound
         }
         customAudio={preferences.customAdhanAudio}
