@@ -25,6 +25,7 @@ interface AdhanSelectorModalProps {
   onClose: () => void;
   selectedSoundId: AdhanSoundType;
   customAudio?: { name: string; dataUrl: string } | null;
+  volumePercent?: number;
   prayerId?: PrayerId | null; // e.g. 'dhuhr' or null for global
   onSelectSound: (soundId: AdhanSoundType, customAudio?: { name: string; dataUrl: string } | null) => void;
 }
@@ -35,6 +36,7 @@ export const AdhanSelectorModal: React.FC<AdhanSelectorModalProps> = ({
   selectedSoundId,
   customAudio,
   prayerId,
+  volumePercent = 100,
   onSelectSound,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -104,7 +106,7 @@ export const AdhanSelectorModal: React.FC<AdhanSelectorModalProps> = ({
       return;
     }
     triggerHaptic('tap');
-    await playAdhanByType(muezzin.id);
+    await playAdhanByType(muezzin.id, null, volumePercent);
   };
 
   const handleToggleCustomPlay = async (e: React.MouseEvent) => {
@@ -116,7 +118,7 @@ export const AdhanSelectorModal: React.FC<AdhanSelectorModalProps> = ({
       return;
     }
     triggerHaptic('tap');
-    await playAdhanByType('custom', tempCustomAudio.dataUrl);
+    await playAdhanByType('custom', tempCustomAudio.dataUrl, volumePercent);
   };
 
   const handleSelectMuezzin = async (id: string) => {
@@ -128,7 +130,7 @@ export const AdhanSelectorModal: React.FC<AdhanSelectorModalProps> = ({
       }
       return;
     }
-    await playAdhanByType(id);
+    await playAdhanByType(id, null, volumePercent);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
