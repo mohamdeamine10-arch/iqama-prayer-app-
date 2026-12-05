@@ -59,8 +59,9 @@ function stopNativeAdhanPlayback(): void {
   }
 }
 
-function startNativeAdhanPlayback(audioFile: string): void {
+function startNativeAdhanPlayback(audioFile: string, volumePercent = 100): void {
   const native = (window as any).AndroidNative;
+  if (typeof native?.setAdhanVolume === 'function') native.setAdhanVolume(Math.max(0, Math.min(100, volumePercent)));
   if (typeof native?.playAdhanAudio === 'function') native.playAdhanAudio(audioFile);
 }
 
@@ -275,7 +276,8 @@ export function playBeepSound(): Promise<void> {
 
 // Resolve authentic audio path directly from OFFICIAL_MUEZZIN_LIST (single source of truth)
 
-export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?: string | null): Promise<void> {
+export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?: string | null, volumePercent = 100): Promise<void> {
+  const normalizedVolume = Math.max(0, Math.min(100, Number(volumePercent) || 0)) / 100;
   stopAnyActiveAudio();
 
   if (soundType === 'silent') {
@@ -297,7 +299,7 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
     try {
       if (!requestWebAdhanAudioFocus()) return;
       const audio = new Audio(src);
-      audio.volume = 1.0;
+      audio.volume = normalizedVolume;
       currentPlayingAudio = audio;
 
       audio.onended = () => {
@@ -332,7 +334,7 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
       try {
         currentPlayingAudio = null;
         notifyAudioState(true, normalizedId);
-        startNativeAdhanPlayback(localPath);
+        startNativeAdhanPlayback(localPath, volumePercent);
         return;
       } catch {
         notifyAudioState(false, null);
@@ -341,7 +343,7 @@ export async function playAdhanByType(soundType: AdhanSoundType, customAudioUrl?
     try {
       if (!requestWebAdhanAudioFocus()) return;
       const audio = new Audio(localPath);
-      audio.volume = 1.0;
+      audio.volume = normalizedVolume;
       currentPlayingAudio = audio;
 
       audio.onended = () => {
