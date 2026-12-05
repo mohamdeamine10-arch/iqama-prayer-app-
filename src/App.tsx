@@ -834,6 +834,7 @@ export default function App() {
     // Keep a rolling 14-day native schedule so reminders survive WebView closure.
     // The schedule is refreshed whenever the app opens or relevant settings/location change.
     const nowMs = Date.now();
+    try { native.setAdhanVolume?.(Math.max(0, Math.min(100, preferences.adhanVolume ?? 100))); } catch {}
     const cityName = customCoordsName || currentCity.nameAr;
     const scheduled: any[] = [];
     const prayerNames: Record<string, string> = {
@@ -932,6 +933,7 @@ export default function App() {
     preferences.asrMethod,
     preferences.advanceReminderMinutes,
     preferences.adhanSound,
+    preferences.adhanVolume,
     preferences.prayerAdhans,
     preferences.prayerAlarmToggles,
     preferences.notificationEnabled,
@@ -972,7 +974,8 @@ export default function App() {
           } else {
             playAdhanByType(
               soundForNextPrayer,
-              preferences.customAdhanAudio?.dataUrl
+              preferences.customAdhanAudio?.dataUrl,
+              preferences.adhanVolume ?? 100
             );
             if (preferences.vibrate) triggerHaptic('alarm');
             if (preferences.notificationEnabled) showPrayerNotification(title, body);
@@ -1134,7 +1137,7 @@ export default function App() {
       return;
     }
     triggerHaptic('tap');
-    await playAdhanByType(nextPrayerSoundId, preferences.customAdhanAudio?.dataUrl);
+    await playAdhanByType(nextPrayerSoundId, preferences.customAdhanAudio?.dataUrl, preferences.adhanVolume ?? 100);
   };
 
   const handleSelectAdhanSound = (
