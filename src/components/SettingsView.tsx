@@ -68,7 +68,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
     triggerHaptic('tap');
-    await playAdhanByType(normalized, preferences.customAdhanAudio?.dataUrl);
+    await playAdhanByType(normalized, preferences.customAdhanAudio?.dataUrl, preferences.adhanVolume ?? 100);
   };
 
   const handleIqamaPreview = async () => {
@@ -194,6 +194,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span>صوت الأذان والمؤذنين</span>
           </div>
           <span className="text-[10px] text-emerald-400">32 مؤذن وصيغة معتمدة ✓</span>
+        </div>
+
+        {/* Global Adhan volume */}
+        <div className="p-3 rounded-2xl bg-[#091A13] border border-[#1A382D] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="adhan-volume" className="text-xs font-bold text-[#FAF8F5]">مستوى صوت الأذان العام</label>
+            <span className="text-xs font-extrabold text-[#E5C358] tabular-nums">{Math.max(0, Math.min(100, preferences.adhanVolume ?? 100))}%</span>
+          </div>
+          <input id="adhan-volume" type="range" min="0" max="100" step="1"
+            value={Math.max(0, Math.min(100, preferences.adhanVolume ?? 100))}
+            onChange={(e) => onUpdatePreferences({ ...preferences, adhanVolume: Number(e.target.value) })}
+            className="w-full accent-[#D4AF37] cursor-pointer" aria-label="مستوى صوت الأذان" />
+          <div className="flex justify-between text-[10px] text-[#D9CCA7]/60"><span>0%</span><span>100%</span></div>
         </div>
 
         {/* Current Active Adhan Card */}
