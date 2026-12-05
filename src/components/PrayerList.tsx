@@ -189,7 +189,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                     {adhanSounds[prayer.id] === 'silent' ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                   </button>
                   <button
-                    onClick={() => onToggleAlarm(prayer.id)
+                    onClick={() => onToggleAlarm(prayer.id)}
                     className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95 shrink-0 ${
                       isAlarmOn
                         ? 'text-[#D4AF37] bg-[#173A2E] hover:bg-[#1E4A3B]'
