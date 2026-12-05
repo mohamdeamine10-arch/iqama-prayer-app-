@@ -1,8 +1,8 @@
-# Release trigger: [publish-v1.0.25-test]
+# Release trigger: [publish-latest-apk] on fix/adhan-volume-mosque-gps
 # Direct GitHub Release publishing is enabled by commit message marker [publish-latest-apk].
 # Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
-# Release trigger marker: v1.0.25-test — universal geofence/audio diagnostics
+# Release tag for current Adhan volume and Muezzin audio update: v1.0.26-test
 name: Build Android APK
 
 on:
@@ -1947,9 +1947,9 @@ jobs:
           set -euo pipefail
           test -s iqama-prayer-app.apk
           APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
-          RELEASE_NOTES="نسخة اختبارية تتضمن إصلاح توزيع بطاقة الصلاة الرئيسية وتنظيم عناصرها وأزرارها. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
-          if gh release view v1.0.25-test >/dev/null 2>&1; then
-            echo "Release v1.0.25-test already exists; refusing to overwrite it."
+          RELEASE_NOTES="نسخة اختبارية تتضمن شريط تحكم عام بمستوى صوت الأذان وإضافة ملفات المؤذنين الأربعة إلى قائمة الاختيار والمعاينة. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
+          if gh release view v1.0.26-test >/dev/null 2>&1; then
+            echo "Release v1.0.26-test already exists; refusing to overwrite it."
             exit 1
           fi
-          gh release create v1.0.25-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.25-test" --notes "$RELEASE_NOTES"
+          gh release create v1.0.26-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.26-test" --notes "$RELEASE_NOTES"
