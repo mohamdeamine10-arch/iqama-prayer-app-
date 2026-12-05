@@ -137,6 +137,8 @@ export interface UserPreferences {
   notificationEnabled: boolean;
   advanceReminderMinutes: number; // 0 = at adhan, 5, 10, 15
   adhanSound: AdhanSoundType;
+  /** Global Adhan playback volume, from 0 to 100 percent. */
+  adhanVolume: number;
   iqamaSoundEnabled?: boolean; // Play the bundled iqama recording when enabled
   adhkarMorningReminderEnabled: boolean;
   adhkarEveningReminderEnabled: boolean;
