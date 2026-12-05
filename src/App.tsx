@@ -873,7 +873,7 @@ export default function App() {
               audioFile: '',
             });
           }
-          if (prayerMs > nowMs + 2000 && preferences.adhanSound !== 'silent') {
+          if (prayerMs > nowMs + 2000 && (preferences.prayerAdhans?.[p.id] || preferences.adhanSound) !== 'silent') {
             const selectedSound = preferences.prayerAdhans?.[prayerId] || preferences.adhanSound;
             const muezzin = findMuezzinById(selectedSound);
             scheduled.push({
