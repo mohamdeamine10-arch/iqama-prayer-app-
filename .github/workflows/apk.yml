@@ -1,4 +1,5 @@
 # Release trigger: [publish-v1.0.25-test]
+# Direct GitHub Release publishing is enabled by commit message marker [publish-latest-apk].
 # Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
 # Release trigger marker: v1.0.25-test — universal geofence/audio diagnostics
