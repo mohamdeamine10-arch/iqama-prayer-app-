@@ -183,6 +183,30 @@ export const OFFICIAL_MUEZZIN_LIST: MuezzinItem[] = [
     nameAr: 'الأذان التركي - حافظ مصطفى أوزجان',
     subTitle: 'تسجيل من تركيا',
     audioPath: '/audio/adhan_turkey.mp3',
+  },
+  {
+    id: 'adhan_makkah_recording',
+    nameAr: 'أذان مكة المكرمة',
+    subTitle: 'تسجيل أذان مكة المكرمة',
+    audioPath: '/audio/adhan_makkah.mp3',
+  },
+  {
+    id: 'adhan_hamza_almajali',
+    nameAr: 'الشيخ حمزة المجالي',
+    subTitle: 'تسجيل صوتي إضافي',
+    audioPath: '/audio/adhan_extra_1.mp3',
+  },
+  {
+    id: 'adhan_riad_aljazairi',
+    nameAr: 'الشيخ رياض الجزائري',
+    subTitle: 'تسجيل صوتي إضافي',
+    audioPath: '/audio/adhan_extra_2.mp3',
+  },
+  {
+    id: 'adhan_mohamed_aldamerdash',
+    nameAr: 'محمد الدامرداش',
+    subTitle: 'تسجيل صوتي إضافي',
+    audioPath: '/audio/adhan_extra_3.mp3',
   }
 ];
 
