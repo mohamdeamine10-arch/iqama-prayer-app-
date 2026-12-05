@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, BellOff, Sun, Moon, Sunrise, Sunset, Clock, Sparkles } from 'lucide-react';
+import { Bell, BellOff, Sun, Moon, Sunrise, Sunset, Clock, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { PrayerId, PrayerItem } from '../types';
 
 interface PrayerListProps {
@@ -7,6 +7,8 @@ interface PrayerListProps {
   alarms: Record<PrayerId, boolean>;
   onToggleAlarm: (id: PrayerId) => void;
   onPrayerClick?: (prayer: PrayerItem) => void;
+  adhanSounds?: Partial<Record<PrayerId, string>>;
+  onOpenAdhanSelector?: (prayer: PrayerItem) => void;
 }
 
 export const PrayerList: React.FC<PrayerListProps> = ({
@@ -14,6 +16,8 @@ export const PrayerList: React.FC<PrayerListProps> = ({
   alarms,
   onToggleAlarm,
   onPrayerClick,
+  adhanSounds = {},
+  onOpenAdhanSelector,
 }) => {
   const getPrayerIcon = (id: PrayerId, status: string) => {
     const isGold = status === 'next';
@@ -175,8 +179,17 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                 </span>
 
                 {prayer.isPrayer ? (
+                  <>
                   <button
-                    onClick={() => onToggleAlarm(prayer.id)}
+                    onClick={() => { onOpenAdhanSelector?.(prayer); }}
+                    className="w-8 h-8 rounded-xl flex items-center justify-center text-[#D4AF37] bg-[#173A2E]/70 hover:bg-[#1E4A3B] shrink-0"
+                    title={adhanSounds[prayer.id] === 'silent' ? 'الأذان صامت لهذه الصلاة' : 'اختيار صوت الأذان لهذه الصلاة'}
+                    aria-label={`اختيار صوت أذان ${prayer.nameAr}`}
+                  >
+                    {adhanSounds[prayer.id] === 'silent' ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                  </button>
+                  <button
+                    onClick={() => onToggleAlarm(prayer.id)
                     className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all active:scale-95 shrink-0 ${
                       isAlarmOn
                         ? 'text-[#D4AF37] bg-[#173A2E] hover:bg-[#1E4A3B]'
@@ -187,6 +200,7 @@ export const PrayerList: React.FC<PrayerListProps> = ({
                   >
                     {isAlarmOn ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
                   </button>
+                  </>
                 ) : (
                   <div className="w-10 h-10 shrink-0" aria-hidden="true" />
                 )}
