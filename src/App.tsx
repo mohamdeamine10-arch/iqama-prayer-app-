@@ -1459,6 +1459,7 @@ export default function App() {
             : preferences.adhanSound
         }
         customAudio={preferences.customAdhanAudio}
+        volumePercent={preferences.adhanVolume ?? 100}
         prayerId={adhanModalPrayerId}
         onSelectSound={handleSelectAdhanSound}
       />
