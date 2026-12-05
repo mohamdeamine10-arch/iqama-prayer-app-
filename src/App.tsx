@@ -956,7 +956,8 @@ export default function App() {
         lastTriggeredPrayerRef.current = triggerKey;
 
         const isAlarmOn = preferences.prayerAlarmToggles[next.id] ?? true;
-        if (isAlarmOn && preferences.adhanSound !== 'silent') {
+        const soundForNextPrayer = preferences.prayerAdhans?.[next.id] || preferences.adhanSound;
+        if (isAlarmOn && soundForNextPrayer !== 'silent') {
           const title = `حان الآن موعد أذان ${next.nameAr}`;
           const body = `الله أكبر، حان وقت صلاة ${next.nameAr} في ${customCoordsName || currentCity.nameAr}`;
           const native = (window as any).AndroidNative;
@@ -970,9 +971,7 @@ export default function App() {
             } catch { showPrayerNotification(title, body); }
           } else {
             playAdhanByType(
-              next.id === 'fajr' && preferences.prayerAdhans?.fajr
-                ? preferences.prayerAdhans.fajr
-                : preferences.adhanSound,
+              soundForNextPrayer,
               preferences.customAdhanAudio?.dataUrl
             );
             if (preferences.vibrate) triggerHaptic('alarm');
