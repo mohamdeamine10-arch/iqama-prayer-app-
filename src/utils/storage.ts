@@ -30,6 +30,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   adhkarEveningReminderOffset: 10,
   sunriseReminderOffset: 0,
   adhanSound: 'qatami',
+  adhanVolume: 100,
   vibrate: true,
   silentInPrayer: true,
   prayerAlarmToggles: {
@@ -103,6 +104,7 @@ export function loadUserPreferences(): UserPreferences {
       ...DEFAULT_PREFERENCES,
       ...parsed,
       adhanSound: normalizedAdhanSound,
+      adhanVolume: Math.max(0, Math.min(100, Number(parsed.adhanVolume ?? DEFAULT_PREFERENCES.adhanVolume) || 0)),
       iqamaOffsets: {
         ...DEFAULT_PREFERENCES.iqamaOffsets,
         ...(parsed.iqamaOffsets || {}),
