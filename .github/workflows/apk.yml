@@ -2,7 +2,7 @@
 # Direct GitHub Release publishing is enabled by commit message marker [publish-latest-apk].
 # Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
-# Release tag for current Adhan volume and Muezzin audio update: v1.0.26-test
+# Release tag for current Adhan volume and Muezzin audio update: v1.0.27-test
 name: Build Android APK
 
 on:
@@ -1963,6 +1963,8 @@ jobs:
 
       - name: Inject Native Android Mosque Geofencing
         run: python3 scripts/prepare-android-geofencing.py
+      - name: Add direct background-location permission settings
+        run: python3 scripts/fix-background-location-settings.py
 
       - name: Apply verified prayer widget v2 fixes (robust XML matching v2)
         run: |
@@ -2001,7 +2003,6 @@ jobs:
           path: iqama-prayer-app.apk
           if-no-files-found: error
           retention-days: 30
-        continue-on-error: true
 
       - name: Publish APK to GitHub Releases
         if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/adhan-volume-mosque-gps' && contains(github.event.head_commit.message, '[publish-latest-apk]'))
@@ -2011,9 +2012,9 @@ jobs:
           set -euo pipefail
           test -s iqama-prayer-app.apk
           APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
-          RELEASE_NOTES="نسخة اختبارية تتضمن شريط تحكم عام بمستوى صوت الأذان وإضافة ملفات المؤذنين الأربعة إلى قائمة الاختيار والمعاينة. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
-          if gh release view v1.0.26-test >/dev/null 2>&1; then
-            echo "Release v1.0.26-test already exists; refusing to overwrite it."
+          RELEASE_NOTES="نسخة اختبارية تتضمن تحسين فتح إعداد إذن الموقع في الخلفية وصورة شرح عربية وخياري إيقاف الأذان بقلب الهاتف أو هزه. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
+          if gh release view v1.0.27-test >/dev/null 2>&1; then
+            echo "Release v1.0.27-test already exists; refusing to overwrite it."
             exit 1
           fi
-          gh release create v1.0.26-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.26-test" --notes "$RELEASE_NOTES"
+          gh release create v1.0.27-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.27-test" --notes "$RELEASE_NOTES"
