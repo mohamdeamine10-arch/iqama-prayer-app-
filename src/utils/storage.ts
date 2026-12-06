@@ -31,6 +31,8 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   sunriseReminderOffset: 0,
   adhanSound: 'qatami',
   adhanVolume: 100,
+  stopAdhanOnFlip: false,
+  stopAdhanOnShake: false,
   vibrate: true,
   silentInPrayer: true,
   prayerAlarmToggles: {
