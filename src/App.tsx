@@ -160,6 +160,7 @@ export default function App() {
   // Save preferences whenever they change
   useEffect(() => {
     saveUserPreferences(preferences);
+    try { (window as any).AndroidNative?.setAdhanMotionStopSettings?.(preferences.stopAdhanOnFlip === true, preferences.stopAdhanOnShake === true); } catch { /* Native bridge unavailable in browser preview. */ }
   }, [preferences]);
 
   // Live timer tick every second
@@ -1297,6 +1298,7 @@ export default function App() {
             <div className="mx-auto mb-3 w-14 h-14 rounded-2xl bg-[#184232] border border-[#D4AF37]/40 flex items-center justify-center text-[#E5C358] text-3xl">📍</div>
             <h3 className="text-lg font-extrabold text-[#FAF8F5] text-center">السماح بالموقع في الخلفية</h3>
             <p className="mt-2 text-sm leading-7 text-[#D9CCA7] text-center">حتى يكتشف إقامة دخولك إلى المسجد عندما تكون الشاشة مغلقة أو التطبيق في الخلفية، ستفتح صفحة إذن الموقع مباشرةً؛ اختر «السماح طوال الوقت» لتفعيل اكتشاف المساجد في الخلفية. لن يعمل الاكتشاف في الخلفية دون هذا الإذن.</p>
+            <img src="/assets/location-permission-guide.svg" alt="شرح خطوات تفعيل السماح بالموقع طوال الوقت من إعدادات تطبيق إقامة" className="mt-3 w-full rounded-2xl border border-[#D4AF37]/30" />
             <button onClick={() => { try { (window as any).AndroidNative?.requestBackgroundLocationPermission?.(); } catch {} }} className="mt-4 w-full rounded-xl bg-[#D4AF37] py-3 font-bold text-[#07130F]">السماح بالموقع طوال الوقت</button>
           </div>
         </div>
