@@ -139,6 +139,8 @@ export interface UserPreferences {
   adhanSound: AdhanSoundType;
   /** Global Adhan playback volume, from 0 to 100 percent. */
   adhanVolume: number;
+  stopAdhanOnFlip?: boolean;
+  stopAdhanOnShake?: boolean;
   iqamaSoundEnabled?: boolean; // Play the bundled iqama recording when enabled
   adhkarMorningReminderEnabled: boolean;
   adhkarEveningReminderEnabled: boolean;
