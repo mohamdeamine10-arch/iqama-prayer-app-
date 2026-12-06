@@ -967,6 +967,11 @@ jobs:
                   }
 
                   @JavascriptInterface
+                  public void setAdhanMotionStopSettings(boolean stopOnFlip, boolean stopOnShake) {
+                      context.getSharedPreferences("iqama_motion_settings", Context.MODE_PRIVATE).edit().putBoolean("stop_on_flip", stopOnFlip).putBoolean("stop_on_shake", stopOnShake).apply();
+                  }
+
+                  @JavascriptInterface
                   public boolean hasDndPermission() {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                           NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -1104,6 +1109,10 @@ jobs:
           import android.media.AudioFocusRequest;
           import android.media.AudioManager;
           import android.media.MediaPlayer;
+          import android.hardware.Sensor;
+          import android.hardware.SensorEvent;
+          import android.hardware.SensorEventListener;
+          import android.hardware.SensorManager;
           import android.os.Build;
           import android.os.IBinder;
           import android.os.PowerManager;
@@ -1120,6 +1129,12 @@ jobs:
               private PowerManager.WakeLock playbackWakeLock;
               private AudioManager audioManager;
               private AudioFocusRequest audioFocusRequest;
+              private SensorManager motionSensorManager;
+              private Sensor accelerometer;
+              private SensorEventListener motionSensorListener;
+              private long lastMotionStopAt = 0L;
+              private long faceDownSince = 0L;
+              private float previousAcceleration = 0f;
 
               @Override public void onCreate() {
                   super.onCreate();
@@ -1197,6 +1212,53 @@ jobs:
                   activateVolumeStopSession();
               }
 
+              private void registerAdhanMotionSensors() {
+                  android.content.SharedPreferences prefs = getSharedPreferences("iqama_motion_settings", MODE_PRIVATE);
+                  final boolean stopOnFlip = prefs.getBoolean("stop_on_flip", false);
+                  final boolean stopOnShake = prefs.getBoolean("stop_on_shake", false);
+                  if (!stopOnFlip && !stopOnShake) return;
+                  motionSensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
+                  if (motionSensorManager == null) return;
+                  accelerometer = motionSensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+                  if (accelerometer == null) return;
+                  motionSensorListener = new SensorEventListener() {
+                      @Override public void onSensorChanged(SensorEvent event) {
+                          if (player == null || event == null || event.values == null || event.values.length < 3) return;
+                          long now = System.currentTimeMillis();
+                          float x = event.values[0], y = event.values[1], z = event.values[2];
+                          if (stopOnFlip) {
+                              if (z < -7.5f && Math.abs(x) < 5.0f && Math.abs(y) < 5.0f) {
+                                  if (faceDownSince == 0L) faceDownSince = now;
+                                  if (now - faceDownSince >= 700L) { stopAdhanFromMotion(now); return; }
+                              } else faceDownSince = 0L;
+                          }
+                          if (stopOnShake) {
+                              float magnitude = (float) Math.sqrt(x*x + y*y + z*z);
+                              float delta = Math.abs(magnitude - previousAcceleration);
+                              previousAcceleration = magnitude;
+                              if (delta > 13.0f) { stopAdhanFromMotion(now); return; }
+                          }
+                      }
+                      @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+                  };
+                  motionSensorManager.registerListener(motionSensorListener, accelerometer, SensorManager.SENSOR_DELAY_GAME);
+              }
+
+              private void stopAdhanFromMotion(long now) {
+                  if (now - lastMotionStopAt < 1500L) return;
+                  lastMotionStopAt = now;
+                  Log.i("IqamaAdhan", "Stopping active Adhan from phone motion");
+                  finishPlayback();
+              }
+
+              private void unregisterAdhanMotionSensors() {
+                  if (motionSensorManager != null && motionSensorListener != null) {
+                      try { motionSensorManager.unregisterListener(motionSensorListener); } catch (Exception ignored) {}
+                  }
+                  motionSensorListener = null; accelerometer = null; motionSensorManager = null;
+                  faceDownSince = 0L; previousAcceleration = 0f;
+              }
+
               private void playAsset(String file) {
                   stopPlayback();
                   acquirePlaybackWakeLock();
@@ -1238,6 +1300,7 @@ jobs:
                       player.setOnPreparedListener(mp -> {
                           try {
                               mp.start();
+                              registerAdhanMotionSensors();
                               Log.i("IqamaAdhan", "Adhan playback started: " + name);
                               MainActivity.dispatchAdhanPlaybackState(true);
                           } catch (Exception error) {
@@ -1274,6 +1337,7 @@ jobs:
                   playbackWakeLock = null;
               }
               private void stopPlayback() {
+                  unregisterAdhanMotionSensors();
                   if (player != null) {
                       try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) {}
                       try { player.release(); } catch (Exception ignored) {}
