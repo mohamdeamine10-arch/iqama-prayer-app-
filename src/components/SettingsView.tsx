@@ -344,6 +344,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
+        {/* Stop the active Adhan using phone motion */}
+        <div className="pt-3 border-t border-[#17382B]/60 space-y-3">
+          <div className="text-xs font-bold text-[#E5C358]">إيقاف الأذان بحركة الهاتف</div>
+          <div className="flex items-center justify-between gap-3"><div><div className="text-[#FAF8F5]">قلب الهاتف على وجهه</div><div className="text-[10px] text-[#D9CCA7]/60 mt-1">يوقف الأذان الجاري عند وضع الهاتف ووجهه إلى الأسفل</div></div><input type="checkbox" checked={preferences.stopAdhanOnFlip === true} onChange={(e) => onUpdatePreferences({ ...preferences, stopAdhanOnFlip: e.target.checked })} className="w-5 h-5 accent-[#D4AF37] shrink-0" aria-label="إيقاف الأذان عند قلب الهاتف" /></div>
+          <div className="flex items-center justify-between gap-3"><div><div className="text-[#FAF8F5]">هز الهاتف</div><div className="text-[10px] text-[#D9CCA7]/60 mt-1">يوقف الأذان الجاري عند هز الهاتف بقوة</div></div><input type="checkbox" checked={preferences.stopAdhanOnShake === true} onChange={(e) => onUpdatePreferences({ ...preferences, stopAdhanOnShake: e.target.checked })} className="w-5 h-5 accent-[#D4AF37] shrink-0" aria-label="إيقاف الأذان عند هز الهاتف" /></div>
+          <p className="text-[10px] leading-5 text-[#D9CCA7]/60">تعمل هذه الخيارات أثناء تشغيل الأذان فقط، ولا توقف تنبيهات الصلاة أو الإشعارات الأخرى.</p>
+        </div>
+
         {/* Vibration and Notification */}
         <div className="pt-2 border-t border-[#17382B]/60 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-[#FAF8F5]">
