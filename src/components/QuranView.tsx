@@ -408,7 +408,7 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
         const startMs = Number(Array.isArray(timing) ? timing[1] : timing.start_ms);
         const endMs = Number(Array.isArray(timing) ? timing[2] : timing.end_ms);
         if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) throw new Error('invalid-warsh-ayah-timing');
-        audioTimingsRef.current = timings;
+        audioTimingsRef.current = timings.map((item: any) => ({ ayah: Number(Array.isArray(item) ? item[0] : item.ayah), start_time: Number(Array.isArray(item) ? item[1] : item.start_ms), end_time: Number(Array.isArray(item) ? item[2] : item.end_ms) }));
         if (!audioRef.current) audioRef.current = new Audio(audioUrl); else audioRef.current.src = audioUrl;
         const player = audioRef.current;
         player.onloadedmetadata = () => { if (audioRef.current !== player) return; player.currentTime = startMs / 1000; verseAudioEnd.current = endMs / 1000; player.play().then(() => setIsPlayingAudio(true)).catch(() => setIsPlayingAudio(false)); };
