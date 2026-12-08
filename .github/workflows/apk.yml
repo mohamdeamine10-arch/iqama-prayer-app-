@@ -2,7 +2,7 @@
 # Direct GitHub Release publishing is enabled by commit message marker [publish-latest-apk].
 # Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
-# Release tag for current Adhan volume and Muezzin audio update: v1.0.28-test
+# Release tag for current Adhan volume and Muezzin audio update: v1.0.29-test
 name: Build Android APK
 
 on:
@@ -2007,10 +2007,11 @@ jobs:
           set -euo pipefail
           test -s iqama-prayer-app.apk
           APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
-          echo "Publishing Quran Hafs/Warsh and fixed-font widget build v1.0.28-test."
+          echo "Publishing Warsh font and ayah-audio correction build v1.0.29-test."
+          echo "Publishing Quran Hafs/Warsh and fixed-font widget build v1.0.29-test."
           RELEASE_NOTES="نسخة اختبارية تتضمن إضافة مصحف ورش عن نافع مع تلاوة ياسين الجزائري، وتثبيت حجم خط الودجة، وتحسين أدوات القراءة. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
-          if gh release view v1.0.28-test >/dev/null 2>&1; then
-            echo "Release v1.0.28-test already exists; refusing to overwrite it."
+          if gh release view v1.0.29-test >/dev/null 2>&1; then
+            echo "Release v1.0.29-test already exists; refusing to overwrite it."
             exit 1
           fi
-          gh release create v1.0.28-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.28-test" --notes "$RELEASE_NOTES"
+          gh release create v1.0.29-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.29-test" --notes "$RELEASE_NOTES"
