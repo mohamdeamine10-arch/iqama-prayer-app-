@@ -12,6 +12,23 @@ const QURAN_READER_THEMES = [
   { id: 'sage', name: 'أخضر هادئ', background: '#E8F0E8', foreground: '#243328', border: '#C8D5C8', accent: '#496B4D' },
 ] as const;
 
+let warshMushafFontPromise: Promise<void> | null = null;
+const ensureWarshMushafFont = async (): Promise<void> => {
+  if (document.fonts.check('18px IqamaWarsh')) return;
+  if (!warshMushafFontPromise) {
+    warshMushafFontPromise = (async () => {
+      const response = await fetch('https://api.quranpedia.net/v1/mushafs/4');
+      if (!response.ok) throw new Error('تعذر تحميل بيانات خط مصحف ورش');
+      const metadata = await response.json();
+      if (!metadata?.font_file) throw new Error('مصدر خط ورش غير متوفر');
+      const font = new FontFace('IqamaWarsh', 'url(' + metadata.font_file + ')', { display: 'swap' });
+      await font.load();
+      document.fonts.add(font);
+    })().catch(error => { warshMushafFontPromise = null; throw error; });
+  }
+  await warshMushafFontPromise;
+};
+
 export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'hafs' }) => {
   const [search, setSearch] = useState('');
   const [selectedSurah, setSelectedSurah] = useState<SurahSummary | null>(null);
@@ -167,6 +184,7 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
 
     if (mushaf === 'warsh') {
       try {
+        await ensureWarshMushafFont();
         const response = await fetch(`https://api.quranpedia.net/v1/mushafs/4/${surah.number}`);
         if (!response.ok) throw new Error('warsh-mushaf-unavailable');
         const payload = await response.json();
@@ -366,6 +384,42 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
   const playSelectedAyah = async (ayah: Ayah) => {
     if (!selectedSurah) return;
     try {
+      if (mushaf === 'warsh') {
+        const recitersResponse = await fetch('https://api.mp3quran.net/v4/reciters?q=%D9%8A%D8%A7%D8%B3%D9%8A%D9%86');
+        if (!recitersResponse.ok) throw new Error('warsh-reciter-search');
+        const recitersPayload = await recitersResponse.json();
+        const reciter = (Array.isArray(recitersPayload?.data) ? recitersPayload.data : []).find((item: any) => /ياسين|yassin|yassen/i.test(String(item.name || '') + ' ' + String(item.name_latin || '')));
+        if (!reciter?.code) { window.alert('لم يعثر مصدر التوقيت على تسجيل ياسين الجزائري. يمكنك الاستماع إلى السورة كاملة من زر التشغيل العلوي.'); return; }
+        const recitationsResponse = await fetch('https://api.mp3quran.net/v4/recitations?reciter=' + encodeURIComponent(reciter.code));
+        if (!recitationsResponse.ok) throw new Error('warsh-recitation-list');
+        const recitationsPayload = await recitationsResponse.json();
+        const recitation = (Array.isArray(recitationsPayload?.data) ? recitationsPayload.data : []).find((item: any) => item.has_ayah_timings === true && (Array.isArray(item.riwayahs) ? item.riwayahs : []).some((rawi: any) => /warsh/i.test(String(rawi.code || '') + ' ' + String(rawi.name || ''))));
+        if (!recitation?.code) { window.alert('تسجيل ياسين الجزائري برواية ورش متوفر للاستماع الكامل، لكن مصدر التوقيت لا يوفر توقيت الآيات له حالياً.'); return; }
+        const base = 'https://api.mp3quran.net/v4/recitations/' + encodeURIComponent(recitation.code) + '/surahs/' + selectedSurah.number;
+        const results = await Promise.all([fetch(base), fetch(base + '/ayah-timings')]);
+        if (!results[0].ok || !results[1].ok) throw new Error('warsh-ayah-timings');
+        const surahPayload = await results[0].json();
+        const timingPayload = await results[1].json();
+        const audioUrl = surahPayload?.data?.files?.original?.url;
+        const timings = timingPayload?.data?.ayahs;
+        if (!audioUrl || !Array.isArray(timings)) throw new Error('warsh-timing-data');
+        const timing = timings.find((item: any) => Number(Array.isArray(item) ? item[0] : item.ayah) === ayah.numberInSurah);
+        if (!timing) { window.alert('توقيت هذه الآية غير متوفر في التسجيل. يمكنك الاستماع إلى السورة كاملة من زر التشغيل العلوي.'); return; }
+        const startMs = Number(Array.isArray(timing) ? timing[1] : timing.start_ms);
+        const endMs = Number(Array.isArray(timing) ? timing[2] : timing.end_ms);
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) throw new Error('invalid-warsh-ayah-timing');
+        audioTimingsRef.current = timings;
+        if (!audioRef.current) audioRef.current = new Audio(audioUrl); else audioRef.current.src = audioUrl;
+        const player = audioRef.current;
+        player.onloadedmetadata = () => { if (audioRef.current !== player) return; player.currentTime = startMs / 1000; verseAudioEnd.current = endMs / 1000; player.play().then(() => setIsPlayingAudio(true)).catch(() => setIsPlayingAudio(false)); };
+        player.ontimeupdate = () => { if (audioRef.current !== player) return; persistAudioPosition(); if (verseAudioEnd.current !== null && player.currentTime >= verseAudioEnd.current) stopAudio(); };
+        setCurrentAyahPlaying(ayah.numberInSurah);
+        const initialPosition = { surahNumber: selectedSurah.number, ayahNumber: ayah.numberInSurah, currentTime: startMs / 1000, reciter: 'ياسين الجزائري' };
+        setAudioPosition(initialPosition);
+        try { localStorage.setItem('iqama_quran_audio_position', JSON.stringify(initialPosition)); } catch {}
+        return;
+      }
+
       const response = await fetch('https://mp3quran.net/api/v3/ayat_timing/reads');
       if (!response.ok) throw new Error('reads');
       const reads = await response.json();
@@ -762,7 +816,7 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
             ) : (
               <div
                 className="font-amiri leading-[2.6] text-justify select-text"
-                style={{ fontSize: `${fontSize}px` }}
+                style={{ fontSize: `${fontSize}px`, fontFamily: mushaf === 'warsh' ? 'IqamaWarsh, serif' : undefined }}
               >
                 {ayahs.map((ayah, index) => {
                   // If verse starts with basmala and it's not Fatiha, trim basmala for inline flow
@@ -823,7 +877,7 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
                 <div className="text-center py-3 font-amiri text-2xl text-[#E5C358]">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
               )}
               <div className="p-5 rounded-3xl bg-[#0D221A] border border-[#1F4536] text-[#FAF8F5]">
-                <div className="font-amiri leading-[2.6] text-justify select-text" style={{ fontSize: `${fontSize}px` }}>
+                <div className="font-amiri leading-[2.6] text-justify select-text" style={{ fontSize: `${fontSize}px`, fontFamily: mushaf === 'warsh' ? 'IqamaWarsh, serif' : undefined }}>
                   {nextAyahs.map(ayah => {
                     let text = ayah.textAr;
                     if (surah.number !== 1 && ayah.numberInSurah === 1 && text.startsWith('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ')) {
