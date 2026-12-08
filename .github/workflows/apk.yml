@@ -2,7 +2,7 @@
 # Direct GitHub Release publishing is enabled by commit message marker [publish-latest-apk].
 # Rebuild after adding the Android PrintManager import
 # Rebuild after correcting native widget bridge generation
-# Release tag for current Adhan volume and Muezzin audio update: v1.0.27-test
+# Release tag for current Adhan volume and Muezzin audio update: v1.0.28-test
 name: Build Android APK
 
 on:
@@ -1971,6 +1971,9 @@ jobs:
           python3 scripts/fix-native-widget-v2.py
           echo "Native widget v2 validation completed."
 
+      - name: Keep Android widget font size fixed across system font settings
+        run: python3 scripts/fix-widget-font-scale.py
+
       - name: Apply Adhan interruption and hardware volume stop controls
         run: |
           python3 scripts/fix-adhan-controls.py
@@ -2004,9 +2007,9 @@ jobs:
           set -euo pipefail
           test -s iqama-prayer-app.apk
           APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
-          RELEASE_NOTES="نسخة اختبارية تتضمن تحسين فتح إعداد إذن الموقع في الخلفية وصورة شرح عربية وخياري إيقاف الأذان بقلب الهاتف أو هزه. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
-          if gh release view v1.0.27-test >/dev/null 2>&1; then
-            echo "Release v1.0.27-test already exists; refusing to overwrite it."
+          RELEASE_NOTES="نسخة اختبارية تتضمن إضافة مصحف ورش عن نافع مع تلاوة ياسين الجزائري، وتثبيت حجم خط الودجة، وتحسين أدوات القراءة. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
+          if gh release view v1.0.28-test >/dev/null 2>&1; then
+            echo "Release v1.0.28-test already exists; refusing to overwrite it."
             exit 1
           fi
-          gh release create v1.0.27-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.27-test" --notes "$RELEASE_NOTES"
+          gh release create v1.0.28-test iqama-prayer-app.apk --target "$GITHUB_SHA" --title "إقامة - نسخة اختبارية v1.0.28-test" --notes "$RELEASE_NOTES"
