@@ -2007,6 +2007,7 @@ jobs:
           set -euo pipefail
           test -s iqama-prayer-app.apk
           APK_SHA256="$(sha256sum iqama-prayer-app.apk | cut -d ' ' -f 1)"
+          echo "Publishing Quran Hafs/Warsh and fixed-font widget build v1.0.28-test."
           RELEASE_NOTES="نسخة اختبارية تتضمن إضافة مصحف ورش عن نافع مع تلاوة ياسين الجزائري، وتثبيت حجم خط الودجة، وتحسين أدوات القراءة. Commit: ${GITHUB_SHA}\nSHA-256: ${APK_SHA256}"
           if gh release view v1.0.28-test >/dev/null 2>&1; then
             echo "Release v1.0.28-test already exists; refusing to overwrite it."
