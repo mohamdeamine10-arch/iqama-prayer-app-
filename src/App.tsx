@@ -1,5 +1,6 @@
 import { App as CapacitorApp } from '@capacitor/app';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { BookOpen } from 'lucide-react';
 import { Header } from './components/Header';
 import { NextPrayerCard } from './components/NextPrayerCard';
 import { PrayerList } from './components/PrayerList';
@@ -48,6 +49,15 @@ export default function App() {
     try { return localStorage.getItem('iqama_quran_mushaf') === 'warsh' ? 'warsh' : 'hafs'; } catch { return 'hafs'; }
   });
   const openQuranMushafChooser = () => setShowQuranMushafChooser(true);
+  useEffect(() => {
+    const closeQuranChooserOnBack = (event: Event) => {
+      if (!showQuranMushafChooser) return;
+      event.preventDefault();
+      setShowQuranMushafChooser(false);
+    };
+    window.addEventListener('iqama:back', closeQuranChooserOnBack);
+    return () => window.removeEventListener('iqama:back', closeQuranChooserOnBack);
+  }, [showQuranMushafChooser]);
   const chooseQuranMushaf = (mushaf: 'hafs' | 'warsh') => {
     setQuranMushaf(mushaf);
     try { localStorage.setItem('iqama_quran_mushaf', mushaf); } catch {}
