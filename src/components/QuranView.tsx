@@ -12,7 +12,7 @@ const QURAN_READER_THEMES = [
   { id: 'sage', name: 'أخضر هادئ', background: '#E8F0E8', foreground: '#243328', border: '#C8D5C8', accent: '#496B4D' },
 ] as const;
 
-export const QuranView: React.FC = () => {
+export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'hafs' }) => {
   const [search, setSearch] = useState('');
   const [selectedSurah, setSelectedSurah] = useState<SurahSummary | null>(null);
   const [ayahs, setAyahs] = useState<Ayah[]>([]);
@@ -138,12 +138,12 @@ export const QuranView: React.FC = () => {
   const [currentAyahPlaying, setCurrentAyahPlaying] = useState<number | null>(null);
   const [actionAyah, setActionAyah] = useState<Ayah | null>(null);
   const [tafsirText, setTafsirText] = useState<string | null>(null);
-  const [selectedReciter, setSelectedReciter] = useState(() => { try { return localStorage.getItem('iqama_quran_reciter') || 'مشاري العفاسي'; } catch { return 'مشاري العفاسي'; } });
+  const [selectedReciter, setSelectedReciter] = useState(() => { if (mushaf === 'warsh') return 'ياسين الجزائري'; try { return localStorage.getItem('iqama_quran_reciter') || 'مشاري العفاسي'; } catch { return 'مشاري العفاسي'; } });
   const [audioPosition, setAudioPosition] = useState<{ surahNumber: number; ayahNumber: number | null; currentTime: number; reciter: string } | null>(() => { try { const raw = localStorage.getItem('iqama_quran_audio_position'); return raw ? JSON.parse(raw) : null; } catch { return null; } });
   const audioTimingsRef = useRef<Array<{ ayah: number; start_time: number; end_time: number }>>([]);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const verseAudioEnd = useRef<number | null>(null);
-  const reciterOptions = ['ياسين الجزائري','مشاري العفاسي','الدوسري','سعد الغامدي','سعود الشريم','عبدالرحمن السديس','المنشاوي – تلاوة عادية'];
+  const reciterOptions = mushaf === 'warsh' ? ['ياسين الجزائري'] : ['مشاري العفاسي','الدوسري','سعد الغامدي','سعود الشريم','عبدالرحمن السديس','المنشاوي – تلاوة عادية'];
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Filter surahs
@@ -164,6 +164,31 @@ export const QuranView: React.FC = () => {
     setSelectedSurah(surah);
     setIsLoadingAyahs(true);
     stopAudio();
+
+    if (mushaf === 'warsh') {
+      try {
+        const response = await fetch(`https://api.quranpedia.net/v1/mushafs/4/${surah.number}`);
+        if (!response.ok) throw new Error('warsh-mushaf-unavailable');
+        const payload = await response.json();
+        const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.ayahs) ? payload.ayahs : []);
+        if (!rows.length || rows.some((item: any) => !item?.text || !Number.isFinite(Number(item.number)))) throw new Error('warsh-mushaf-incomplete');
+        const mapped: Ayah[] = rows.map((item: any) => ({
+          number: Number(item.id ?? item.number),
+          numberInSurah: Number(item.number),
+          textAr: String(item.text),
+          page: Number(item.page_number) || undefined,
+        }));
+        setAyahs(mapped);
+        setCurrentMushafPage(mapped[0]?.page ?? null);
+        setIsLoadingAyahs(false);
+        return;
+      } catch {
+        setAyahs([]);
+        setIsLoadingAyahs(false);
+        window.alert('تعذر تحميل نص مصحف ورش الموثق حالياً. تحقق من الإنترنت ثم أعد المحاولة.');
+        return;
+      }
+    }
 
     // Check preloaded first
     const preloaded = PRELOADED_SURAHS[surah.number];
@@ -218,6 +243,14 @@ export const QuranView: React.FC = () => {
     if (!nextSurah) return;
     nextSurahLoadingRef.current = true;
     try {
+      if (mushaf === 'warsh') {
+        const response = await fetch(`https://api.quranpedia.net/v1/mushafs/4/${nextSurah.number}`);
+        if (!response.ok) throw new Error('warsh-next-surah');
+        const payload = await response.json();
+        const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.ayahs) ? payload.ayahs : []);
+        if (!rows.length || rows.some((item: any) => !item?.text || !Number.isFinite(Number(item.number)))) throw new Error('warsh-next-incomplete');
+        mapped = rows.map((item: any) => ({ number: Number(item.id ?? item.number), numberInSurah: Number(item.number), textAr: String(item.text), page: Number(item.page_number) || undefined }));
+      } else {
       const preloaded = PRELOADED_SURAHS[nextSurah.number];
       let mapped: Ayah[] = [];
       if (preloaded && preloaded.length === nextSurah.numberOfAyahs) {
@@ -231,6 +264,7 @@ export const QuranView: React.FC = () => {
           number: a.number, numberInSurah: a.numberInSurah, textAr: a.text,
           juz: a.juz, hizbQuarter: a.hizbQuarter, page: a.page,
         }));
+      }
       }
       setFollowingSurahs(previous => previous.some(item => item.surah.number === nextSurah.number)
         ? previous : [...previous, { surah: nextSurah, ayahs: mapped }]);
@@ -314,9 +348,16 @@ export const QuranView: React.FC = () => {
     setActionAyah(ayah);
     setTafsirText('جاري تحميل التفسير...');
     try {
-      const response = await fetch(`https://api.alquran.cloud/v1/ayah/${ayah.number}/ar.muyassar`);
-      const data = await response.json();
-      setTafsirText(data?.data?.text || 'التفسير غير متوفر حالياً.');
+      if (mushaf === 'warsh') {
+        const response = await fetch(`https://api.quranpedia.net/v1/ayah/${selectedSurah?.number}/${ayah.numberInSurah}/book/2012`);
+        const data = await response.json();
+        const parts = Array.isArray(data?.content) ? data.content.map((part: any) => part.text).filter(Boolean) : [];
+        setTafsirText(parts.join('\n\n') || 'التفسير غير متوفر حالياً.');
+      } else {
+        const response = await fetch(`https://api.alquran.cloud/v1/ayah/${ayah.number}/ar.muyassar`);
+        const data = await response.json();
+        setTafsirText(data?.data?.text || 'التفسير غير متوفر حالياً.');
+      }
     } catch { setTafsirText('تعذر تحميل التفسير. تحقق من اتصال الإنترنت.'); }
   };
 
@@ -369,6 +410,7 @@ export const QuranView: React.FC = () => {
     'المنشاوي – تلاوة عادية': ['محمد صديق المنشاوي', 'المنشاوي']
   };
   const findSelectedRead = async (reciterName: string = selectedReciter) => {
+    if (mushaf === 'warsh' && reciterName === 'ياسين الجزائري') return { folder_url: 'https://cdn.mp3quran.net/audio/yassen-jazairi/r1/' };
     // Minshawi's ordinary full-surah recitation is listed in the general reciter catalog.
     if (reciterName === 'المنشاوي – تلاوة عادية') {
       const response = await fetch('https://mp3quran.net/api/v3/reciters?language=ar');
@@ -539,11 +581,10 @@ export const QuranView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => (document.querySelector('[data-quran-voice-trigger]') as HTMLButtonElement | null)?.click()} className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF37]/50 bg-[#143327] px-3 py-2 text-xs font-bold text-[#E5C358]" aria-label="بدء الاستماع لتحديد موضع التوقف" title="أين توقفت؟">
                   <Mic className="h-4 w-4" />
-                  <span>استماع</span>
                 </button>
                 <span className="text-xs text-[#D9CCA7]">وضع القراءة الكاملة</span>
               </div>
-              <button onClick={(event) => { event.stopPropagation(); hideReaderControls(); }} onTouchStart={(event) => event.stopPropagation()} className="p-2 rounded-lg text-[#D9CCA7]" aria-label="إخفاء الأدوات">إخفاء</button>
+              <button onClick={(event) => { event.stopPropagation(); hideReaderControls(); }} onTouchStart={(event) => event.stopPropagation()} className="p-2 rounded-lg text-[#D9CCA7]" aria-label="إظهار أدوات القراءة"><ArrowRight className="h-5 w-5" /></button>
             </div>
           )}
           {!isFullscreen && selectedSurah && (
@@ -642,7 +683,7 @@ export const QuranView: React.FC = () => {
               <Volume2 className="w-4 h-4 text-[#D4AF37]" />
               <div>
                 <span className="text-xs font-bold text-[#FAF8F5] block">
-                  تلاوة الشيخ {selectedReciter}
+                  تلاوة الشيخ {mushaf === 'warsh' ? 'ياسين الجزائري · ورش عن نافع' : selectedReciter}
                 </span>
                 <span className="text-[10px] text-[#D9CCA7]/60">
                   {isPlayingAudio ? 'جاري الاستماع الآن...' : 'انقر للاستماع إلى السورة كاملة'}
@@ -664,12 +705,12 @@ export const QuranView: React.FC = () => {
 
           <div className="px-3 py-2 rounded-xl bg-[#0D221A] border border-[#1F4536] flex items-center gap-2">
             <label htmlFor="quran-reciter" className="text-xs text-[#D9CCA7] shrink-0">القارئ:</label>
-            <select id="quran-reciter" value={selectedReciter} onChange={event => { persistAudioPosition(); setSelectedReciter(event.target.value); try { localStorage.setItem('iqama_quran_reciter', event.target.value); } catch {} stopAudio(); }} className="flex-1 min-w-0 bg-[#081812] border border-[#D4AF37]/40 rounded-lg px-2 py-2 text-xs text-[#FAF8F5]">
+            <select id="quran-reciter" value={mushaf === 'warsh' ? 'ياسين الجزائري' : selectedReciter} disabled={mushaf === 'warsh'} onChange={event => { persistAudioPosition(); setSelectedReciter(event.target.value); try { localStorage.setItem('iqama_quran_reciter', event.target.value); } catch {} stopAudio(); }} className="flex-1 min-w-0 bg-[#081812] border border-[#D4AF37]/40 rounded-lg px-2 py-2 text-xs text-[#FAF8F5]">
               {reciterOptions.map(name => <option key={name} value={name}>{name}</option>)}
             </select>
           </div>
 
-          <QuranVoiceLocator
+          {mushaf === 'hafs' && <QuranVoiceLocator
               onMatches={setVoiceMatches}
               onSelectMatch={(match) => {
                 setVoiceMatches([match]);
@@ -683,7 +724,7 @@ export const QuranView: React.FC = () => {
                 const node = readerScrollRef.current?.querySelector(`[data-ayah-number="${match.ayahNumber}"]`) as HTMLElement | null;
                 node?.scrollIntoView({ block: 'center', behavior: 'smooth' });
               }}
-            />
+            />}
           {actionAyah && (
             <div className="fixed inset-0 z-[220] bg-black/70 flex items-end sm:items-center justify-center p-3" onClick={() => { setActionAyah(null); setTafsirText(null); }}>
               <div className="w-full max-w-md rounded-2xl bg-[#0D221A] border border-[#D4AF37]/50 p-4 space-y-3" onClick={event => event.stopPropagation()}>
