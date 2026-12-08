@@ -43,6 +43,17 @@ export default function App() {
 
   // Navigation
   const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [showQuranMushafChooser, setShowQuranMushafChooser] = useState(false);
+  const [quranMushaf, setQuranMushaf] = useState<'hafs' | 'warsh'>(() => {
+    try { return localStorage.getItem('iqama_quran_mushaf') === 'warsh' ? 'warsh' : 'hafs'; } catch { return 'hafs'; }
+  });
+  const openQuranMushafChooser = () => setShowQuranMushafChooser(true);
+  const chooseQuranMushaf = (mushaf: 'hafs' | 'warsh') => {
+    setQuranMushaf(mushaf);
+    try { localStorage.setItem('iqama_quran_mushaf', mushaf); } catch {}
+    setShowQuranMushafChooser(false);
+    setActiveTab('quran');
+  };
   const [showWelcome, setShowWelcome] = useState(true);
 
   useEffect(() => {
@@ -1402,13 +1413,13 @@ export default function App() {
             <QiyamCard
               midnightFormatted={prayerTimesData.midnightFormatted}
               lastThirdFormatted={prayerTimesData.lastThirdFormatted}
-              onOpenQuran={() => setActiveTab('quran')}
+              onOpenQuran={openQuranMushafChooser}
             />
           </div>
         )}
 
         {/* TAB 2: QURAN SCREEN (القرآن الكريم) */}
-        {activeTab === 'quran' && <QuranView />}
+        {activeTab === 'quran' && <QuranView key={quranMushaf} mushaf={quranMushaf} />}
 
         {/* TAB 3: MOSQUES, AUTO-SILENT & QIBLA */}
         {activeTab === 'mosques' && (
@@ -1448,7 +1459,28 @@ export default function App() {
       </main>
 
       {/* Bottom Navigation */}
-      <BottomNav activeTab={activeTab} onChangeTab={setActiveTab} />
+      <BottomNav activeTab={activeTab} onChangeTab={(tab) => tab === 'quran' ? openQuranMushafChooser() : setActiveTab(tab)} />
+
+      {showQuranMushafChooser && (
+        <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/75 p-5" onClick={() => setShowQuranMushafChooser(false)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="quran-mushaf-title" className="w-full max-w-sm rounded-3xl border border-[#D4AF37]/60 bg-[#0D221A] p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-5 text-center">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#D4AF37]/50 bg-[#143327] text-[#E5C358]"><BookOpen className="h-7 w-7" /></div>
+              <h2 id="quran-mushaf-title" className="text-xl font-bold text-[#FAF8F5]">اختر رواية المصحف</h2>
+              <p className="mt-2 text-sm text-[#D9CCA7]">اختر الرواية التي تريد القراءة بها</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => chooseQuranMushaf('hafs')} className="rounded-2xl border border-[#D4AF37]/50 bg-[#143327] p-4 text-center text-[#FAF8F5] transition hover:bg-[#1A4434]">
+                <BookOpen className="mx-auto mb-2 h-7 w-7 text-[#E5C358]" /><span className="block text-lg font-bold">حفص</span><span className="mt-1 block text-xs text-[#D9CCA7]">المصحف الحالي</span>
+              </button>
+              <button type="button" onClick={() => chooseQuranMushaf('warsh')} className="rounded-2xl border border-[#D4AF37]/50 bg-[#143327] p-4 text-center text-[#FAF8F5] transition hover:bg-[#1A4434]">
+                <BookOpen className="mx-auto mb-2 h-7 w-7 text-[#E5C358]" /><span className="block text-lg font-bold">ورش</span><span className="mt-1 block text-xs text-[#D9CCA7]">ورش عن نافع</span>
+              </button>
+            </div>
+            <button type="button" onClick={() => setShowQuranMushafChooser(false)} className="mt-4 w-full rounded-xl border border-[#D4AF37]/30 py-2.5 text-sm text-[#D9CCA7]">إلغاء</button>
+          </section>
+        </div>
+      )}
 
       {/* MODALS */}
       {/* 1. Authentic Adhan Selector Modal (Matching Salaat First 32+ Muezzins) */}
