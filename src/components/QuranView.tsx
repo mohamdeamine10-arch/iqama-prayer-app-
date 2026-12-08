@@ -178,6 +178,7 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
           textAr: String(item.text),
           page: Number(item.page_number) || undefined,
         }));
+        setSelectedSurah({ ...surah, numberOfAyahs: mapped.length });
         setAyahs(mapped);
         setCurrentMushafPage(mapped[0]?.page ?? null);
         setIsLoadingAyahs(false);
@@ -243,6 +244,7 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
     if (!nextSurah) return;
     nextSurahLoadingRef.current = true;
     try {
+      let mapped: Ayah[] = [];
       if (mushaf === 'warsh') {
         const response = await fetch(`https://api.quranpedia.net/v1/mushafs/4/${nextSurah.number}`);
         if (!response.ok) throw new Error('warsh-next-surah');
@@ -252,7 +254,6 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
         mapped = rows.map((item: any) => ({ number: Number(item.id ?? item.number), numberInSurah: Number(item.number), textAr: String(item.text), page: Number(item.page_number) || undefined }));
       } else {
       const preloaded = PRELOADED_SURAHS[nextSurah.number];
-      let mapped: Ayah[] = [];
       if (preloaded && preloaded.length === nextSurah.numberOfAyahs) {
         mapped = preloaded.map(ayah => ({ ...ayah }));
       } else {
@@ -266,8 +267,9 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
         }));
       }
       }
+      const displayedSurah = mushaf === 'warsh' ? { ...nextSurah, numberOfAyahs: mapped.length } : nextSurah;
       setFollowingSurahs(previous => previous.some(item => item.surah.number === nextSurah.number)
-        ? previous : [...previous, { surah: nextSurah, ayahs: mapped }]);
+        ? previous : [...previous, { surah: displayedSurah, ayahs: mapped }]);
     } catch {
       // Keep the current Surah intact; retry when the reader reaches the end again.
     } finally {
@@ -443,11 +445,12 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
     if (!audioPosition) return;
     const surah = SURAH_LIST.find(item => item.number === audioPosition.surahNumber);
     if (!surah) return;
-    setSelectedReciter(audioPosition.reciter || selectedReciter);
-    try { localStorage.setItem('iqama_quran_reciter', audioPosition.reciter || selectedReciter); } catch {}
+    const resumeReciter = mushaf === 'warsh' ? 'ياسين الجزائري' : (audioPosition.reciter || selectedReciter);
+    setSelectedReciter(resumeReciter);
+    try { localStorage.setItem('iqama_quran_reciter', resumeReciter); } catch {}
     await openSurah(surah);
     try {
-      const read = await findSelectedRead(audioPosition.reciter || selectedReciter);
+      const read = await findSelectedRead(resumeReciter);
       if (!read?.folder_url) throw new Error('reciter-unavailable');
       const folderBase = String(read.folder_url).replace(/^http:/, 'https:');
       const folder = folderBase.endsWith('/') ? folderBase : folderBase + '/';
@@ -456,7 +459,7 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
       if (response.ok) {
         const payload = await response.json();
         const reads = Array.isArray(payload) ? payload : (payload.reads || payload.data || []);
-        const aliases = reciterAliases[audioPosition.reciter] || [audioPosition.reciter];
+        const aliases = reciterAliases[resumeReciter] || [resumeReciter];
         const timingRead = reads.find((item: any) => aliases.some(alias => String(item.name || '').includes(alias)) && item.id);
         if (timingRead) {
           const timingResponse = await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${surah.number}&read=${timingRead.id}`);
