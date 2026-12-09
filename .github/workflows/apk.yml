@@ -2014,14 +2014,8 @@ jobs:
           ls -lh iqama-prayer-app.apk
           sha256sum iqama-prayer-app.apk
 
-      - name: Upload APK as short-lived workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: iqama-prayer-app-v1.0.29-test
-          path: iqama-prayer-app.apk
-          if-no-files-found: error
-          retention-days: 1
-
+      # APK is published directly from the runner to GitHub Releases.
+      # Do not upload Actions artifacts: repository storage quota is exhausted.
       - name: Publish APK to GitHub Releases
         if: github.ref == 'refs/heads/fix/adhan-volume-mosque-gps' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-latest-apk]')))
         env:
