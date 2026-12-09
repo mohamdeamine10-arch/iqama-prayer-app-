@@ -126,7 +126,7 @@ export const WarshSvgMushaf: React.FC<{ initialPage?: number; onAyahSelect?: (su
     }
   };
 
-  const sanitizedSvg = useMemo(() => svg.replace(/<script[\\s\\S]*?<\\/script>/gi, '').replace(/\\son[a-z]+\\s*=\\s*(["']).*?\\1/gi, ''), [svg]);
+  const sanitizedSvg = useMemo(() => svg.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son[a-z]+\s*=\s*(["']).*?\1/gi, ''), [svg]);
 
   return (
     <section className="space-y-3 rounded-2xl border border-[#D4AF37]/40 bg-[#0D221A] p-3" dir="rtl">
