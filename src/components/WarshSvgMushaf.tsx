@@ -8,7 +8,6 @@ const STORE_NAME = 'pages';
 const PAGE_COUNT = 604;
 
 interface StoredPage { page: number; svg: string; savedAt: number; }
-interface ManifestFile { path?: string; size?: number; bytes?: number; }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 function openDb(): Promise<IDBDatabase> {
