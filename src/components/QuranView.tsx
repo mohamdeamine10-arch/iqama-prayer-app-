@@ -827,7 +827,6 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
           )}
 
           {!(mushaf === 'warsh' && showWarshPageView) && (
-          {/* Verses Container */}
           <div
             className={isFullscreen ? "px-2 py-4 space-y-4" : "p-5 rounded-3xl border space-y-4"}
             style={{ backgroundColor: readerTheme.background, color: readerTheme.foreground, borderColor: readerTheme.border }}
