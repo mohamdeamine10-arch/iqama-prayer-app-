@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, BookOpen, Play, Pause, Bookmark, Volume2, ArrowRight, Type, Check, Mic } from 'lucide-react';
 import { QuranOfflineDownload, QuranVoiceLocator, normalizeQuranArabic } from './QuranEnhancements';
+import { WarshSvgMushaf } from './WarshSvgMushaf';
 import type { QuranWordMatch } from './QuranEnhancements';
 import { SURAH_LIST, PRELOADED_SURAHS } from '../data/quranData';
 import { SurahSummary, Ayah } from '../types';
@@ -57,6 +58,7 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
   }, [readerTheme.id]);
   const [showReaderControls, setShowReaderControls] = useState(false);
   const [currentMushafPage, setCurrentMushafPage] = useState<number | null>(null);
+  const [showWarshPageView, setShowWarshPageView] = useState(false);
   const [voiceMatches, setVoiceMatches] = useState<QuranWordMatch[]>([]);
   const readerScrollRef = useRef<HTMLDivElement | null>(null);
   const pendingResumeAyah = useRef<number | null>(null);
@@ -795,8 +797,28 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
               </div>
             </div>
           )}
+          {mushaf === 'warsh' && (
+            <div className="flex items-center gap-2 rounded-xl border border-[#D4AF37]/40 bg-[#0D221A] p-2">
+              <button type="button" onClick={() => setShowWarshPageView(false)} aria-pressed={!showWarshPageView} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold ${!showWarshPageView ? 'bg-[#D4AF37] text-[#07130F]' : 'text-[#D9CCA7]'}`}>عرض النص</button>
+              <button type="button" onClick={() => setShowWarshPageView(true)} aria-pressed={showWarshPageView} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold ${showWarshPageView ? 'bg-[#D4AF37] text-[#07130F]' : 'text-[#D9CCA7]'}`}>صفحات المصحف الأصلية</button>
+            </div>
+          )}
+          {mushaf === 'warsh' && showWarshPageView && (
+            <WarshSvgMushaf
+              initialPage={currentMushafPage ?? ayahs[0]?.page ?? 1}
+              onAyahSelect={(surahNumber, ayahNumber, pageNumber) => {
+                setCurrentMushafPage(pageNumber);
+                saveReadingPosition(surahNumber, ayahNumber);
+                if (surahNumber !== selectedSurah.number) {
+                  const targetSurah = SURAH_LIST.find(item => item.number === surahNumber);
+                  if (targetSurah) pendingResumeAyah.current = ayahNumber;
+                  if (targetSurah) void openSurah(targetSurah);
+                }
+              }}
+            />
+          )}
           {/* Basmala Banner (except Surah At-Tawba) */}
-          {selectedSurah.number !== 9 && (
+          {!(mushaf === 'warsh' && showWarshPageView) && selectedSurah.number !== 9 && (
             <div className="text-center py-4 px-2">
               <div className="font-amiri text-2xl" style={{ color: readerTheme.accent }}>
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
@@ -804,6 +826,7 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
             </div>
           )}
 
+          {!(mushaf === 'warsh' && showWarshPageView) && (
           {/* Verses Container */}
           <div
             className={isFullscreen ? "px-2 py-4 space-y-4" : "p-5 rounded-3xl border space-y-4"}
@@ -867,7 +890,8 @@ export const QuranView: React.FC<{ mushaf?: 'hafs' | 'warsh' }> = ({ mushaf = 'h
               </div>
             )}
           </div>
-          {followingSurahs.map(({ surah, ayahs: nextAyahs }) => (
+          )}
+          {!(mushaf === 'warsh' && showWarshPageView) && followingSurahs.map(({ surah, ayahs: nextAyahs }) => (
             <section key={surah.number} className="mt-6 space-y-3 border-t border-[#D4AF37]/30 pt-5">
               <div className="rounded-2xl bg-[#0D221A] border border-[#D4AF37]/40 p-3 text-center">
                 <h3 className="font-bold text-[#E5C358]">سورة {surah.nameAr}</h3>
