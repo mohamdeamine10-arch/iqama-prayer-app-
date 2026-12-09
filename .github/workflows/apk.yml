@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build-apk:
@@ -1984,6 +1985,20 @@ jobs:
       - name: Apply native call, Qibla and custom mosque persistence fixes
         run: python3 scripts/fix-native-call-qibla-storage.py
 
+      - name: Reclaim Actions artifact storage (keep newest two only)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mapfile -t ARTIFACT_IDS < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[].id')
+          echo "Found ${#ARTIFACT_IDS[@]} workflow artifacts."
+          if [ "${#ARTIFACT_IDS[@]}" -gt 2 ]; then
+            for ((i=2; i<${#ARTIFACT_IDS[@]}; i++)); do
+              echo "Deleting old Actions artifact ${ARTIFACT_IDS[$i]}"
+              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT_IDS[$i]}"
+            done
+          fi
+
       - name: Build APK with Gradle
 
         run: |
@@ -1998,6 +2013,14 @@ jobs:
           test -s iqama-prayer-app.apk
           ls -lh iqama-prayer-app.apk
           sha256sum iqama-prayer-app.apk
+
+      - name: Upload APK as short-lived workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iqama-prayer-app-v1.0.29-test
+          path: iqama-prayer-app.apk
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Publish APK to GitHub Releases
         if: github.ref == 'refs/heads/fix/adhan-volume-mosque-gps' && ((github.event_name == 'workflow_dispatch' && inputs.publish_release == 'true') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-latest-apk]')))
